@@ -11,7 +11,20 @@ const DIMENSION_LABEL: Record<string, string> = {
     cooperation: 'Cooperation',
 };
 
-export const TrustPanel: React.FC<{ trust: TrustResult }> = ({ trust }) => {
+export const TrustPanel: React.FC<{ trust: TrustResult | null }> = ({ trust }) => {
+    if (trust === null) {
+        return (
+            <div className="bg-white/50 rounded-xl p-4 border border-white/30 space-y-3">
+                <h4 className="font-medium text-primary">Supplier Trust Score</h4>
+                <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-lg text-xs text-amber-800 max-w-md mx-auto text-left">
+                    <strong>Score withheld — insufficient evidence.</strong>
+                    <br />
+                    No trust score yet. This supplier has no validated evidence, so no trust record exists.
+                </div>
+            </div>
+        );
+    }
+
     const weightFor = (key: string): number =>
         (trust.weights as Record<string, number>)[key] ?? 0;
 
