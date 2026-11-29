@@ -742,7 +742,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             processingDate: toIsoDateOrNull(b.processingDate),
             harvestDate: b.sourceType === 'OWN_FARM'
                 ? (blockHarvestDateById.get(String(b.blockId)) || null)
-                : toIsoDateOrNull(b.createdAt),
+                : (toIsoDateOrNull(b.harvestDate) ?? toIsoDateOrNull(b.createdAt)),
             shippedAt: toIsoDateOrNull(trace?.createdAt),
             receivedAt: toIsoDateOrNull(trace?.receivedAt),
             qualityGrade: b.qualityGrade,
@@ -776,6 +776,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             kernelMoistureContent: inspected ? b.kernelMoistureContent ?? null : null,
             kernelNutCountPerKg: inspected ? b.kernelNutCountPerKg ?? null : null,
             kernelDefectiveRate: inspected ? b.kernelDefectiveRate ?? null : null,
+            brokenKernels: inspected ? b.brokenKernels ?? null : null,
             overallScore: inspected ? Math.round((b.qualityScore ?? 0) * 10) / 10 : null,
             testResults: inspected ? { aflatoxin: testResults.aflatoxin ?? null, heavyMetals: testResults.heavyMetals ?? null, pesticideResidue: testResults.pesticideResidue ?? null } : null,
 

@@ -177,7 +177,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     const qualityMetrics = [
         { label: 'Moisture Content', value: displayMoisture, unit: '%', max: 10, good: true },
         { label: 'Foreign Matter', value: displayDefective, unit: '%', max: 10, good: true },
-        { label: 'Broken Kernels', value: batch.kernelRatio ? 100 - batch.kernelRatio : null, unit: '%', max: 100, good: true },
+        { label: 'Broken Kernels', value: batch.brokenKernels ?? null, unit: '%', max: 100, good: true },
         { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, good: true },
     ];
 
@@ -583,9 +583,9 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                                     </Typography>
                                     <div className="space-y-2">
                                         {[
-                                            { label: 'Aflatoxin', value: batch.testResults.aflatoxin, unit: 'ppb', limit: 4 },
-                                            { label: 'Heavy Metals', value: batch.testResults.heavyMetals, unit: 'ppb', limit: 0.5 },
-                                            { label: 'Pesticide Residue', value: batch.testResults.pesticideResidue, unit: 'ppb', limit: 0.5 },
+                                            { label: 'Aflatoxin', value: batch.testResults.aflatoxin, unit: 'ppb', limit: 10 },
+                                            { label: 'Cadmium', value: batch.testResults.heavyMetals, unit: 'ppb', limit: 200 },
+                                            { label: 'Pesticide Residue', value: batch.testResults.pesticideResidue, unit: 'ppb', limit: 10 },
                                         ].map((t, i) => {
                                             const passed = t.value != null && t.value < t.limit;
                                             return (

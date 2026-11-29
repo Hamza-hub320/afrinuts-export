@@ -65,6 +65,7 @@ export interface MyBatch {
     kernelMoistureContent?: number;
     kernelNutCountPerKg?: number;
     kernelDefectiveRate?: number;
+    brokenKernels?: number;
     overallScore?: number;
     rawWeightKg?: number;
     kernelWeightKg?: number;

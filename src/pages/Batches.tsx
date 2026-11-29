@@ -144,21 +144,21 @@ const READINESS_RULES = {
         metrics: [
             {
                 label: 'EU Compliant',
-                filter: (b: any) => (b.aflatoxinPpb ?? 99) < 4,
+                filter: (b: any) => (b.aflatoxinPpb ?? 99) < 10,
                 icon: FaGlobeEurope,
                 color: 'text-blue-500',
-                hint: 'Aflatoxin < 4ppb'
+                hint: 'Aflatoxin < 10ppb'
             },
             {
                 label: 'Export Ready',
-                filter: (b: any) => b.kernelQualityScore >= 95 && b.defectiveRate < 5 && (b.aflatoxinPpb ?? 99) < 4,
+                filter: (b: any) => b.kernelQualityScore >= 95 && b.defectiveRate < 5 && (b.aflatoxinPpb ?? 99) < 10,
                 icon: FaShip,
                 color: 'text-primary',
                 hint: 'Kernel grade ≥95%, compliant'
             },
             {
                 label: 'Needs Review',
-                filter: (b: any) => b.defectiveRate > 5 || (b.aflatoxinPpb ?? 99) >= 4,
+                filter: (b: any) => b.defectiveRate > 5 || (b.aflatoxinPpb ?? 99) >= 10,
                 icon: FaSearch,
                 color: 'text-amber-500',
                 hint: 'High defects or aflatoxin'
@@ -1070,9 +1070,9 @@ const Batches: React.FC = () => {
                                                                 {
                                                                     label: 'Aflatoxin',
                                                                     value: selectedBatch?.aflatoxinPpb,
-                                                                    limit: 4,
+                                                                    limit: 10,
                                                                     unit: 'ppb',
-                                                                    limitLabel: '< 4 ppb (EU)',
+                                                                    limitLabel: '< 10 ppb (EU)',
                                                                 },
                                                                 {
                                                                     label: 'Cadmium',
