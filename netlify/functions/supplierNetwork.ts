@@ -578,7 +578,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         trustBySupplier: Record<string, TrustResult>;
         batchesBySupplier: Record<string, any[]>;
     }> {
-        const [suppliersSnap, batchesSnap, commitmentsSnap, inspectionsSnap] = await Promise.all([
+        const [suppliersSnap, batchesSnap, kernelBatchesSnap, commitmentsSnap, inspectionsSnap] = await Promise.all([
             db.collection('farms').doc(fid).collection('suppliers').get(),
             db.collection('farms').doc(fid).collection('rcn_quality_batches')
                 .select(
@@ -587,6 +587,15 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
                     'processingDate'                                       // <-- S8-C1
+                )
+                .get(),
+            db.collection('farms').doc(fid).collection('kernel_quality_batches')
+                .select(
+                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
+                    'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
+                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
+                    'processingDate'
                 )
                 .get(),
             db.collection('farms').doc(fid).collection('supplier_commitments')
@@ -628,6 +637,30 @@ export const handler: Handler = async (event: HandlerEvent) => {
             };
         });
 
+        const kernelBatches = kernelBatchesSnap.docs.map(d => {
+            const data = d.data();
+            return {
+                id: d.id,
+                supplierId: data.supplierId,
+                productType: data.productType,
+                weightKg: data.weightKg,
+                qualityScore: data.qualityScore,
+                rcnQualityScore: data.rcnQualityScore,
+                defectiveRate: data.defectiveRate,
+                moistureContent: data.moistureContent,
+                korGPerKg: data.korGPerKg,
+                nutCountPerKg: data.nutCountPerKg,
+                foreignMatter: data.foreignMatter,
+                aflatoxinPpb: data.aflatoxinPpb,
+                heavyMetalsPpb: data.heavyMetalsPpb,
+                pesticideResiduePpb: data.pesticideResiduePpb,
+                farmOsMonitored: data.farmOsMonitored,
+                verifiedAt: data.verifiedAt,
+                processingDate: data.processingDate,
+                testResults: data.testResults,
+            };
+        });
+
         const groupBy = (arr: any[], key = 'supplierId') => {
             const out: Record<string, any[]> = {};
             arr.forEach(item => {
@@ -638,6 +671,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         };
 
         const batchesBySupplier = groupBy(batches);
+        const allBatchesBySupplier = groupBy([...batches, ...kernelBatches]);
 
         const validatedCommitments = commitmentsSnap.docs
             .map(d => ({firestoreId: d.id, ...d.data()} as any))
@@ -673,7 +707,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     isCertified: s.isCertified,
                     certificationType: s.certificationType,
                 },
-                batches: batchesBySupplier[s.id] || [],
+                batches: allBatchesBySupplier[s.id] || [],
                 commitments: commitmentsBySupplier[s.id] || [],
                 inspections: inspectionsBySupplier[s.id] || [],
             };
@@ -785,21 +819,41 @@ export const handler: Handler = async (event: HandlerEvent) => {
         // 3. Batches for the row-level aggregates (volume / KOR / RCN).
         //    Same projection loadTrustMap uses today. Not the point of S8
         //    to slim this further — that's a follow-up.
-        const batchesSnap = await db.collection('farms').doc(fid)
-            .collection('rcn_quality_batches')
-            .select(
-                'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
-                'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
-                'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
-                'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
-            )
-            .get();
+        const [batchesSnap, kernelBatchesSnap] = await Promise.all([
+            db.collection('farms').doc(fid)
+                .collection('rcn_quality_batches')
+                .select(
+                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
+                    'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
+                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
+                )
+                .get(),
+            db.collection('farms').doc(fid)
+                .collection('kernel_quality_batches')
+                .select(
+                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
+                    'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
+                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
+                )
+                .get(),
+        ]);
 
         const batchesBySupplier: Record<string, any[]> = {};
         batchesSnap.docs.forEach(d => {
             const data: any = d.data();
             const k = String(data.supplierId);
             (batchesBySupplier[k] = batchesBySupplier[k] || []).push({
+                id: d.id,
+                ...data,
+            });
+        });
+        const allBatchesBySupplier: Record<string, any[]> = {...batchesBySupplier};
+        kernelBatchesSnap.docs.forEach(d => {
+            const data: any = d.data();
+            const k = String(data.supplierId);
+            (allBatchesBySupplier[k] = allBatchesBySupplier[k] || []).push({
                 id: d.id,
                 ...data,
             });
@@ -845,7 +899,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 )
                 : null;
 
-            const annualVolumeKg = supplierBatches.reduce(
+            const annualVolumeKg = (allBatchesBySupplier[s.id] || []).reduce(
                 (sum: number, b: any) => sum + (b.weightKg || 0),
                 0
             );
