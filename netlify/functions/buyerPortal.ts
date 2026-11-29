@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
+import { buyerDocuments } from './_lib/traceDocuments';
 
 if (!getApps().length) {
     initializeApp({
@@ -793,15 +794,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             farmer: buildGatedFarmer(supplier),
 
 
-            documents: {
-                coo: docs.certificateOfOrigin || docs.coo || docs.qualityCertificate || null,
-                phyto: docs.phytosanitary || docs.phyto || null,
-                billOfLading: docs.billOfLading || null,
-                packingList: docs.packingList || null,
-                invoice: docs.commercialInvoice || docs.invoice || null,
-                insurance: docs.insurance || null,
-                compliancePack: '/documents/compliance-pack.pdf',
-            },
+            documents: buyerDocuments(docs),
 
             digitalSignature: verificationCode ? {
                 code: verificationCode,
