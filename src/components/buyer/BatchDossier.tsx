@@ -176,7 +176,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
 
     const qualityMetrics = [
         { label: 'Moisture Content', value: displayMoisture, unit: '%', max: 10, good: true },
-        { label: 'Foreign Matter', value: displayDefective, unit: '%', max: 10, good: true },
+        { label: 'Defective Rate', value: displayDefective, unit: '%', max: 10, good: true },
         { label: 'Broken Kernels', value: batch.brokenKernels ?? null, unit: '%', max: 100, good: true },
         { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, good: true },
     ];
