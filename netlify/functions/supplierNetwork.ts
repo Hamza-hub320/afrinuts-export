@@ -579,7 +579,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
     }> {
         const [suppliersSnap, batchesSnap, commitmentsSnap, inspectionsSnap] = await Promise.all([
             db.collection('farms').doc(fid).collection('suppliers').get(),
-            db.collection('farms').doc(fid).collection('quality_batches')
+            db.collection('farms').doc(fid).collection('rcn_quality_batches')
                 .select(
                     'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
@@ -785,7 +785,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         //    Same projection loadTrustMap uses today. Not the point of S8
         //    to slim this further — that's a follow-up.
         const batchesSnap = await db.collection('farms').doc(fid)
-            .collection('quality_batches')
+            .collection('rcn_quality_batches')
             .select(
                 'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
                 'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
@@ -995,7 +995,7 @@ async function buildNetworkSummary(fid: string) {
     if (needsFallback) {
         // PRE-S8-C1 PATH — live scan. Same projection as before.
         const batchesSnap = await db.collection('farms').doc(fid)
-            .collection('quality_batches')
+            .collection('rcn_quality_batches')
             .select(
                 'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
                 'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',

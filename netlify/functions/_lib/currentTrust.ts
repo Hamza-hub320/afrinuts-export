@@ -112,7 +112,7 @@ export async function recomputeAndWriteCurrent(
     const [supplierDoc, batchesSnap, commitmentsSnap, inspectionsSnap] = await Promise.all([
         farmRef.collection('suppliers').doc(supplierId).get(),
         Number.isFinite(numericSupplierId)
-            ? farmRef.collection('quality_batches').where('supplierId', '==', numericSupplierId).get()
+            ? farmRef.collection('rcn_quality_batches').where('supplierId', '==', numericSupplierId).get()
             : Promise.resolve({ docs: [] as any[] } as any),
         Number.isFinite(numericSupplierId)
             ? farmRef.collection('supplier_commitments').where('supplierId', '==', numericSupplierId).get()

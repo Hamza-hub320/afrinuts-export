@@ -668,12 +668,14 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
     const rawRevenues: any[] = [];
 
     for (const chunk of chunks) {
-        const [bSnap, tSnap, rSnap] = await Promise.all([
-            db.collection('farms').doc(fid).collection('quality_batches').where('batchNumber', 'in', chunk).get(),
+        const [rcnBatchSnap, kernelBatchSnap, tSnap, rSnap] = await Promise.all([
+            db.collection('farms').doc(fid).collection('rcn_quality_batches').where('batchNumber', 'in', chunk).get(),
+            db.collection('farms').doc(fid).collection('kernel_quality_batches').where('batchNumber', 'in', chunk).get(),
             db.collection('farms').doc(fid).collection('batch_traceability').where('batchNumber', 'in', chunk).get(),
             db.collection('farms').doc(fid).collection('revenues').where('batchNumber', 'in', chunk).get(),
         ]);
-        bSnap.docs.forEach(doc => rawBatches.push({ id: doc.id, ...doc.data() }));
+        [...rcnBatchSnap.docs, ...kernelBatchSnap.docs]
+            .forEach(doc => rawBatches.push({ id: doc.id, ...doc.data() }));
         tSnap.docs.forEach(doc => rawTraces.push({ id: doc.id, ...doc.data() }));
         rSnap.docs.forEach(doc => rawRevenues.push({ id: doc.id, ...doc.data() }));
     }
@@ -770,6 +772,10 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             defectiveRate: inspected ? b.defectiveRate : null,
             kernelRatio: inspected ? b.kernelRatio : null,
             nutCount: inspected ? b.nutCountPerKg : null,
+            productType: b.productType || null,
+            kernelMoistureContent: inspected ? b.kernelMoistureContent ?? null : null,
+            kernelNutCountPerKg: inspected ? b.kernelNutCountPerKg ?? null : null,
+            kernelDefectiveRate: inspected ? b.kernelDefectiveRate ?? null : null,
             overallScore: inspected ? Math.round((b.qualityScore ?? 0) * 10) / 10 : null,
             testResults: inspected ? { aflatoxin: testResults.aflatoxin ?? null, heavyMetals: testResults.heavyMetals ?? null, pesticideResidue: testResults.pesticideResidue ?? null } : null,
 
@@ -1536,16 +1542,17 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
             // ── Action: list all available batches (admin only) ────
             if (action === 'admin_listBatches') {
-                const snapshot = await db
-                    .collection('farms').doc(fid)
-                    .collection('quality_batches')
-                    .orderBy('processingDate', 'desc')
-                    // Over-fetch a little so the post-filter still returns a useful page
-                    // when some batches are rejected.
-                    .limit(150)
-                    .get();
+                const [rcnSnapshot, kernelSnapshot] = await Promise.all([
+                    db.collection('farms').doc(fid).collection('rcn_quality_batches')
+                        .orderBy('processingDate', 'desc').limit(150).get(),
+                    db.collection('farms').doc(fid).collection('kernel_quality_batches')
+                        .orderBy('processingDate', 'desc').limit(150).get(),
+                ]);
+                const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                    .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
+                    .slice(0, 150);
 
-                const batches = snapshot.docs
+                const batches = batchDocs
                     .map(doc => {
                         const data = doc.data();
                         return {

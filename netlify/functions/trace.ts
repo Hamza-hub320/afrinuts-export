@@ -79,16 +79,22 @@ function requestId(event: HandlerEvent): string {
 // ============================================================
 
 async function fetchBatchDetails(fid: string, batchNumber: string) {
-    const batchSnapshot = await db
-        .collection('farms').doc(fid)
-        .collection('quality_batches')
-        .where('batchNumber', '==', batchNumber)
-        .limit(1)
-        .get();
+    const [rcnBatchSnapshot, kernelBatchSnapshot] = await Promise.all([
+        db.collection('farms').doc(fid)
+            .collection('rcn_quality_batches')
+            .where('batchNumber', '==', batchNumber)
+            .limit(1)
+            .get(),
+        db.collection('farms').doc(fid)
+            .collection('kernel_quality_batches')
+            .where('batchNumber', '==', batchNumber)
+            .limit(1)
+            .get(),
+    ]);
 
-    if (batchSnapshot.empty) return null;
+    const batchDoc = rcnBatchSnapshot.docs[0] || kernelBatchSnapshot.docs[0];
+    if (!batchDoc) return null;
 
-    const batchDoc = batchSnapshot.docs[0];
     const batchData = { id: batchDoc.id, ...batchDoc.data() } as any;
 
     let supplier: any = null;

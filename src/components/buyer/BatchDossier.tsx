@@ -67,6 +67,10 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     useEffect(() => setBulkReceivedAt(master?.receivedAt || null), [master?.masterBatchNumber, master?.receivedAt]);
 
     const status = batch.status || 'PENDING';
+    const isKernel = batch.productType === 'KERNEL';
+    const displayMoisture = isKernel ? (batch.kernelMoistureContent ?? batch.moistureContent) : batch.moistureContent;
+    const displayNutCount = isKernel ? (batch.kernelNutCountPerKg ?? batch.nutCount) : batch.nutCount;
+    const displayDefective = isKernel ? (batch.kernelDefectiveRate ?? batch.defectiveRate) : batch.defectiveRate;
     const locationWithheld = batch.farmer?.locationWithheld === true;
     const displayLocation = locationWithheld || batch.farmer?.consentShared?.location !== true
         ? "Côte d'Ivoire · Odienné region"
@@ -85,9 +89,9 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     const departed = Boolean(departedAt);
     const received = Boolean(receivedAt);
     const qualityMeasures = [
-        batch.moistureContent != null ? `Moisture ${batch.moistureContent}%` : '',
-        batch.defectiveRate != null ? `Defects ${batch.defectiveRate}%` : '',
-        batch.nutCount != null ? `Nut count ${batch.nutCount}/kg` : '',
+        displayMoisture != null ? `Moisture ${displayMoisture}%` : '',
+        displayDefective != null ? `Defects ${displayDefective}%` : '',
+        displayNutCount != null ? `Nut count ${displayNutCount}/kg` : '',
     ].filter(Boolean).join(' · ');
     const journeySteps = [
         { icon: GiFruitTree, title: 'Harvest & Collection', detail: harvestedAt || '—', sub: harvestedAt ? displayLocation : '', status: harvestedAt ? 'complete' : 'active' },
@@ -171,10 +175,10 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     };
 
     const qualityMetrics = [
-        { label: 'Moisture Content', value: batch.moistureContent, unit: '%', max: 10, good: true },
-        { label: 'Foreign Matter', value: batch.defectiveRate, unit: '%', max: 10, good: true },
+        { label: 'Moisture Content', value: displayMoisture, unit: '%', max: 10, good: true },
+        { label: 'Foreign Matter', value: displayDefective, unit: '%', max: 10, good: true },
         { label: 'Broken Kernels', value: batch.kernelRatio ? 100 - batch.kernelRatio : null, unit: '%', max: 100, good: true },
-        { label: 'Nut Count', value: batch.nutCount, unit: '/kg', max: 250, good: true },
+        { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, good: true },
     ];
 
     return (
@@ -684,10 +688,10 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                             </Typography>
                             <div className="space-y-3">
                                 {[
-                                    { label: 'Moisture', value: batch.moistureContent, unit: '%', max: 10, color: 'bg-primary' },
-                                    { label: 'Nut Count', value: batch.nutCount, unit: '/kg', max: 250, color: 'bg-blue-500' },
+                                    { label: 'Moisture', value: displayMoisture, unit: '%', max: 10, color: 'bg-primary' },
+                                    { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, color: 'bg-blue-500' },
                                     { label: 'Kernel Ratio', value: batch.kernelRatio, unit: '%', max: 55, color: 'bg-accent' },
-                                    { label: 'Defects', value: batch.defectiveRate, unit: '%', max: 10, color: 'bg-red-500' },
+                                    { label: 'Defects', value: displayDefective, unit: '%', max: 10, color: 'bg-red-500' },
                                 ]
                                     .filter((m) => m.value != null)
                                     .map((metric, i) => (

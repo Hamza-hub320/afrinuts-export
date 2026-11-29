@@ -247,17 +247,21 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'getSupplierQualityBatches' && supplierId) {
-            const snapshot = await db
-                .collection('farms').doc(fid)
-                .collection('quality_batches')
-                .where('supplierId', '==', parseInt(supplierId))
-                .orderBy('processingDate', 'desc')
-                .get();
+            const [rcnSnapshot, kernelSnapshot] = await Promise.all([
+                db.collection('farms').doc(fid).collection('rcn_quality_batches')
+                    .where('supplierId', '==', parseInt(supplierId))
+                    .orderBy('processingDate', 'desc').get(),
+                db.collection('farms').doc(fid).collection('kernel_quality_batches')
+                    .where('supplierId', '==', parseInt(supplierId))
+                    .orderBy('processingDate', 'desc').get(),
+            ]);
 
-            const batches = snapshot.docs.map(doc => ({
+            const batches = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
+                .map(doc => ({
                 id: doc.id,
                 ...doc.data(),
-            }));
+                }));
 
             return {
                 statusCode: 200,
@@ -300,14 +304,17 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'getAllBatches') {
-            const snapshot = await db
-                .collection('farms').doc(fid)
-                .collection('quality_batches')
-                .orderBy('processingDate', 'desc')
-                .limit(50)
-                .get();
+            const [rcnSnapshot, kernelSnapshot] = await Promise.all([
+                db.collection('farms').doc(fid).collection('rcn_quality_batches')
+                    .orderBy('processingDate', 'desc').limit(50).get(),
+                db.collection('farms').doc(fid).collection('kernel_quality_batches')
+                    .orderBy('processingDate', 'desc').limit(50).get(),
+            ]);
+            const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
+                .slice(0, 50);
 
-            const batches = snapshot.docs.map(doc => ({
+            const batches = batchDocs.map(doc => ({
                 id: doc.id,
                 ...doc.data(),
             }));
@@ -320,11 +327,12 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'getBatchDetail' && params.batchId) {
-            const batchDoc = await db
-                .collection('farms').doc(fid)
-                .collection('quality_batches')
-                .doc(params.batchId)
-                .get();
+            let batchDoc = await db.collection('farms').doc(fid)
+                .collection('rcn_quality_batches').doc(params.batchId).get();
+            if (!batchDoc.exists) {
+                batchDoc = await db.collection('farms').doc(fid)
+                    .collection('kernel_quality_batches').doc(params.batchId).get();
+            }
 
             if (!batchDoc.exists) {
                 return {
@@ -822,7 +830,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
         if (action === 'getSuppliersWithTrust') {
             const suppliersSnap = await db.collection('farms').doc(fid).collection('suppliers').get();
-            const batchesSnap = await db.collection('farms').doc(fid).collection('quality_batches').get();
+            const batchesSnap = await db.collection('farms').doc(fid).collection('rcn_quality_batches').get();
             const allCommitmentsSnap = await db.collection('farms').doc(fid).collection('supplier_commitments').get();
             const allInspectionsSnap = await db.collection('farms').doc(fid).collection('supplier_inspections').get();
 
