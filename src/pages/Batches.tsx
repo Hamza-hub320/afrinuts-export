@@ -72,6 +72,10 @@ interface Batch {
     qualityScore: number;
     rcnQualityScore?: number;
     kernelQualityScore?: number;           // Phase 2 — stays 0
+    kernelMoistureContent?: number;
+    kernelNutCountPerKg?: number;
+    kernelDefectiveRate?: number;
+    kernelOutputKg?: number;
 
     // Evidence
     inspectedBy?: string;
@@ -168,6 +172,7 @@ const Batches: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterGrade, setFilterGrade] = useState('All');
+    const [filterType, setFilterType] = useState('All');
     const [tablePage, setTablePage] = useState(1);
     const TABLE_PAGE_SIZE = 20;
     const [selectedBatch, setSelectedBatch] = useState<Batch | null>(null);
@@ -233,12 +238,14 @@ const Batches: React.FC = () => {
             b.batchNumber.toLowerCase().includes(query) ||
             supplierName.toLowerCase().includes(query);
         const matchGrade = filterGrade === 'All' || b.qualityGrade === filterGrade;
-        return matchSearch && matchGrade;
+        const matchType = filterType === 'All'
+            || (filterType === 'KERNEL' ? b.productType === 'KERNEL' : b.productType !== 'KERNEL');
+        return matchSearch && matchGrade && matchType;
     });
 
     useEffect(() => {
         setTablePage(1);
-    }, [searchQuery, filterGrade]);
+    }, [searchQuery, filterGrade, filterType]);
 
     const totalBatches = batches.length;
     const premiumBatches = batches.filter(b => b.qualityGrade === 'PREMIUM').length;
@@ -277,6 +284,7 @@ const Batches: React.FC = () => {
     }
 
     const gradeFilters = ['All', 'PREMIUM', 'STANDARD', 'REJECT'];
+    const typeFilters = ['All', 'RCN', 'KERNEL'];
 
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
@@ -745,6 +753,27 @@ const Batches: React.FC = () => {
                             );
                         })}
                     </div>
+                    <div className="flex flex-wrap gap-2">
+                        {typeFilters.map(type => {
+                            const isActive = filterType === type;
+                            const baseClasses = "px-4 py-2 rounded-full text-sm font-medium transition-all border";
+                            const colorClasses = isActive
+                                ? 'bg-primary text-white border-primary shadow-md'
+                                : "bg-white/60 text-gray-600 hover:bg-white/80 border-gray-200";
+
+                            return (
+                                <motion.button
+                                    key={type}
+                                    onClick={() => setFilterType(type)}
+                                    className={`${baseClasses} ${colorClasses}`}
+                                    whileHover={{ y: -2 }}
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    {type === 'All' ? 'All Types' : type === 'KERNEL' ? 'Kernel' : 'RCN'}
+                                </motion.button>
+                            );
+                        })}
+                    </div>
                     </div>
 
                     {/* Batch Table — GlassCard container (S7 table precedent) */}
@@ -770,7 +799,7 @@ const Batches: React.FC = () => {
                                             <th className="pb-2 font-medium text-gray-600">Weight</th>
                                             <th className="pb-2 font-medium text-gray-600">Grade</th>
                                             <th className="pb-2 font-medium text-gray-600">KOR g/kg</th>
-                                            <th className="pb-2 font-medium text-gray-600">RCN Score</th>
+                                            <th className="pb-2 font-medium text-gray-600">Score</th>
                                             <th className="pb-2 font-medium text-gray-600">Moisture</th>
                                             <th className="pb-2 font-medium text-gray-600">Defects</th>
                                             <th className="pb-2 font-medium text-gray-600">Risk</th>
@@ -796,8 +825,16 @@ const Batches: React.FC = () => {
                                                         ? 'bg-red-100 text-red-700'
                                                         : 'bg-blue-100 text-blue-700';
 
-                                            const score =
-                                                (batch.rcnQualityScore ?? batch.qualityScore) || 0;
+                                            const isKernel = batch.productType === 'KERNEL';
+                                            const displayMoisture = isKernel
+                                                ? (batch.kernelMoistureContent ?? batch.moistureContent)
+                                                : batch.moistureContent;
+                                            const displayDefective = isKernel
+                                                ? (batch.kernelDefectiveRate ?? batch.defectiveRate)
+                                                : batch.defectiveRate;
+                                            const score = isKernel
+                                                ? (batch.kernelQualityScore ?? batch.qualityScore) || 0
+                                                : (batch.rcnQualityScore ?? batch.qualityScore) || 0;
                                             const kor = batch.korGPerKg || 0;
 
                                             return (
@@ -809,7 +846,12 @@ const Batches: React.FC = () => {
                                                     <td className="py-3">
                                                         <div className="flex items-center gap-2">
                                                             <div>
-                                                                <div className="font-medium text-gray-900">{batch.batchNumber}</div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="font-medium text-gray-900">{batch.batchNumber}</span>
+                                                                    {isKernel
+                                                                        ? <span className="px-1.5 py-0.5 bg-violet-100 text-violet-700 text-[10px] rounded-full font-medium">KERNEL</span>
+                                                                        : <span className="px-1.5 py-0.5 bg-slate-100 text-slate-700 text-[10px] rounded-full font-medium">RCN</span>}
+                                                                </div>
                                                                 <div className="text-[11px] text-gray-500">
                                                                     {new Date(batch.processingDate).toLocaleDateString()}
                                                                 </div>
@@ -843,18 +885,18 @@ const Batches: React.FC = () => {
                                                     <td className="py-3 text-sm text-gray-700">
                                                         {score > 0 ? score.toFixed(1) : '—'}
                                                     </td>
-                                                    <td className={`py-3 text-sm ${batch.moistureContent > 7 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>
-                                                        {batch.moistureContent > 0 ? `${batch.moistureContent.toFixed(1)}%` : 'Pending'}
+                                                    <td className={`py-3 text-sm ${displayMoisture > 7 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>
+                                                        {displayMoisture > 0 ? `${displayMoisture.toFixed(1)}%` : 'Pending'}
                                                     </td>
-                                                    <td className={`py-3 text-sm ${batch.defectiveRate > 5 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>
-                                                        {batch.defectiveRate > 0 ? `${batch.defectiveRate.toFixed(1)}%` : 'Pending'}
+                                                    <td className={`py-3 text-sm ${displayDefective > 5 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>
+                                                        {displayDefective > 0 ? `${displayDefective.toFixed(1)}%` : 'Pending'}
                                                     </td>
                                                     <td className="py-3 text-xs">
                                                         <div className="flex gap-1.5">
-                                                            {batch.defectiveRate > 5 && (
+                                                            {displayDefective > 5 && (
                                                                 <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-medium">▲ defects</span>
                                                             )}
-                                                            {batch.moistureContent > 7 && (
+                                                            {displayMoisture > 7 && (
                                                                 <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-medium">▲ moisture</span>
                                                             )}
                                                         </div>
@@ -914,6 +956,13 @@ const Batches: React.FC = () => {
                                             <div className="space-y-6">
                                                 {/* Quality Metrics — Phase 1 RCN */}
                                                 {(() => {
+                                                    const isKernel = selectedBatch?.productType === 'KERNEL';
+                                                    const displayMoisture = isKernel
+                                                        ? (selectedBatch?.kernelMoistureContent ?? selectedBatch?.moistureContent)
+                                                        : selectedBatch?.moistureContent;
+                                                    const displayNutCount = isKernel
+                                                        ? (selectedBatch?.kernelNutCountPerKg ?? selectedBatch?.nutCountPerKg)
+                                                        : selectedBatch?.nutCountPerKg;
                                                     const isInspected = (selectedBatch?.qualityScore ?? 0) > 0
                                                         || (selectedBatch?.moistureContent ?? 0) > 0
                                                         || (selectedBatch?.kernelRatio ?? 0) > 0;
@@ -944,10 +993,10 @@ const Batches: React.FC = () => {
                                                                 },
                                                                 {
                                                                     label: 'Moisture',
-                                                                    value: (selectedBatch?.moistureContent ?? 0) > 0
-                                                                        ? `${selectedBatch!.moistureContent.toFixed(1)}%`
+                                                                    value: (displayMoisture ?? 0) > 0
+                                                                        ? `${displayMoisture!.toFixed(1)}%`
                                                                         : '—',
-                                                                    color: (selectedBatch?.moistureContent ?? 0) > 7 ? 'text-red-600' : 'text-blue-600'
+                                                                    color: (displayMoisture ?? 0) > 7 ? 'text-red-600' : 'text-blue-600'
                                                                 },
                                                                 {
                                                                     label: 'KOR (g/kg)',
@@ -958,8 +1007,8 @@ const Batches: React.FC = () => {
                                                                 },
                                                                 {
                                                                     label: 'Nut Count /kg',
-                                                                    value: (selectedBatch?.nutCountPerKg ?? 0) > 0
-                                                                        ? String(selectedBatch!.nutCountPerKg)
+                                                                    value: (displayNutCount ?? 0) > 0
+                                                                        ? String(displayNutCount)
                                                                         : '—',
                                                                     color: 'text-amber-600'
                                                                 },
