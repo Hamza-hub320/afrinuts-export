@@ -847,6 +847,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 return {
                     id: d.id,
                     supplierId: data.supplierId,
+                    productType: data.productType,
                     weightKg: data.weightKg,
                     qualityGrade: data.qualityGrade,
                     rcnQualityScore: data.rcnQualityScore,

@@ -581,7 +581,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             db.collection('farms').doc(fid).collection('suppliers').get(),
             db.collection('farms').doc(fid).collection('quality_batches')
                 .select(
-                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
@@ -608,6 +608,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             return {
                 id: d.id,
                 supplierId: data.supplierId,
+                productType: data.productType,
                 weightKg: data.weightKg,
                 qualityScore: data.qualityScore,
                 rcnQualityScore: data.rcnQualityScore,

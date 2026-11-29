@@ -20,6 +20,7 @@ export interface TrustInput {
     };
     batches: Array<{
         id?: string | number;
+        productType?: string;
         weightKg?: number;
         qualityScore?: number;
         rcnQualityScore?: number;
@@ -249,16 +250,18 @@ function classifyConfidence(count: number): TrustResult['confidence'] {
 }
 
 export function computeTrustScore(input: TrustInput): TrustResult {
-    const verifiedTransactions = input.batches.filter(b => b.verifiedAt && b.verifiedAt > 0).length;
-    const capacityKg = input.batches.reduce((s, b) => s + (b.weightKg || 0), 0);
+    const batches = input.batches.filter(b => b.productType !== 'KERNEL');
+    const trustInput = { ...input, batches };
+    const verifiedTransactions = batches.filter(b => b.verifiedAt && b.verifiedAt > 0).length;
+    const capacityKg = batches.reduce((s, b) => s + (b.weightKg || 0), 0);
 
     const dimensions = {
-        quality: computeQuality(input.batches),
-        delivery: computeDelivery(input),
-        traceability: computeTraceability(input),
-        compliance: computeCompliance(input),
-        sustainability: computeSustainability(input),
-        cooperation: computeCooperation(input),
+        quality: computeQuality(batches),
+        delivery: computeDelivery(trustInput),
+        traceability: computeTraceability(trustInput),
+        compliance: computeCompliance(trustInput),
+        sustainability: computeSustainability(trustInput),
+        cooperation: computeCooperation(trustInput),
     };
 
     // Critical risk control — framework rule: critical fail is a separate warning, never averaged.

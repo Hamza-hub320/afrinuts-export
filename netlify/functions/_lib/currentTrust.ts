@@ -134,6 +134,7 @@ export async function recomputeAndWriteCurrent(
         return {
             id: d.id,
             supplierId: data.supplierId,
+            productType: data.productType,
             weightKg: data.weightKg,
             qualityScore: data.qualityScore,
             rcnQualityScore: data.rcnQualityScore,
