@@ -260,16 +260,19 @@ function classifyConfidence(count: number): TrustResult['confidence'] {
 
 export function computeTrustScoreServer(input: TrustInput): TrustResult {
     const batches = input.batches.filter(b => b.productType !== 'KERNEL');
+    const rcnGradedBatches = input.batches.filter(b =>
+        typeof b.rcnQualityScore === 'number' && b.rcnQualityScore > 0
+    );
     const allBatches = input.batches;
     const trustInput = { ...input, batches };
     const deliveryInput = { ...input, batches: allBatches };
-    const verifiedTransactions = batches.filter(b => b.verifiedAt && b.verifiedAt > 0).length;
+    const verifiedTransactions = rcnGradedBatches.filter(b => b.verifiedAt && b.verifiedAt > 0).length;
     const capacityKg = allBatches.reduce((s, b) => s + (b.weightKg || 0), 0);
 
     const dimensions = {
-        quality: computeQuality(batches),
+        quality: computeQuality(rcnGradedBatches),
         delivery: computeDelivery(deliveryInput),
-        traceability: computeTraceability(trustInput),
+        traceability: computeTraceability({ ...input, batches: rcnGradedBatches }),
         compliance: computeCompliance(trustInput),
         sustainability: computeSustainability(trustInput),
         cooperation: computeCooperation(trustInput),
