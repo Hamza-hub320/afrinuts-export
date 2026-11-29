@@ -254,6 +254,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         flagDetails: (trust as any).flagDetails ?? [],
                         hasCriticalViolation: trust.hasCriticalViolation ?? false,
                         scoringVersion: 'v2.0',
+                        capacityKg: trust.capacityKg ?? 0,
                         computedAt: calculatedAt,
                         overallSortable: overall ?? -1,
                         evidenceCounts: {
@@ -819,6 +820,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     flagDetails: trustDoc.flagDetails ?? [],
                     hasCriticalViolation: !!trustDoc.hasCriticalViolation,
                     scoringVersion: trustDoc.scoringVersion,
+                    capacityKg: trustDoc.capacityKg ?? 0,
                 }
                 : null;
 
@@ -975,6 +977,7 @@ async function buildNetworkSummary(fid: string) {
             flagDetails: doc.flagDetails ?? [],
             hasCriticalViolation: !!doc.hasCriticalViolation,
             scoringVersion: doc.scoringVersion,
+            capacityKg: doc.capacityKg ?? 0,
         };
     });
 

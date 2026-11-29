@@ -82,6 +82,7 @@ export async function writeCurrentDoc(
             flagDetails: (trust as any).flagDetails ?? [],
             hasCriticalViolation: trust.hasCriticalViolation ?? false,
             scoringVersion: SCORING_VERSION,
+            capacityKg: trust.capacityKg ?? 0,
             computedAt: Date.now(),
             overallSortable: trust.overall ?? -1,
             evidenceCounts,

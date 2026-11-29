@@ -122,7 +122,7 @@ export const TrustPanel: React.FC<{ trust: TrustResult | null }> = ({ trust }) =
             {/* Capacity — deliberately separate from trust */}
             <div className="pt-2 border-t border-gray-200 flex justify-between text-xs">
                 <span className="text-gray-500">Capacity (separate from trust)</span>
-                <span className="font-medium">{(trust.capacityKg / 1000).toFixed(1)}T</span>
+                <span className="font-medium">{((trust.capacityKg ?? 0) / 1000).toFixed(1)}T</span>
             </div>
 
             <p className="text-[10px] text-gray-400 leading-snug pt-2 border-t border-gray-200">
