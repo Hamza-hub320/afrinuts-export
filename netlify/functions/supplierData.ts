@@ -157,13 +157,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
             }
             const actorDoc = await db.collection('users').doc(decoded.uid).get();
             const actorRole = actorDoc.exists ? (actorDoc.data()?.role as string) : null;
-            if (!actorRole || (actorRole !== 'OWNER' && actorRole !== 'MANAGER')) {
+            if (!actorRole || (actorRole !== 'OWNER' && actorRole !== 'MANAGER' && actorRole !== 'CEO')) {
                 return {
                     ok: false,
                     response: {
                         statusCode: 403,
                         headers,
-                        body: JSON.stringify({ error: 'Manager or Owner required' }),
+                        body: JSON.stringify({ error: 'Manager, Owner or CEO required' }),
                     },
                 };
             }
