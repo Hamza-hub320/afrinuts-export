@@ -121,7 +121,10 @@ const Financials: React.FC = () => {
     const [selectedExpense, setSelectedExpense] = useState<any>(null);
     const [supplierCapacity, setSupplierCapacity] = useState<number>(0);
     const [supplierCount, setSupplierCount] = useState<number>(0);
+    const [suppliers, setSuppliers] = useState<any[]>([]);
+    const [supplierPage, setSupplierPage] = useState(1);
     const [batchesBySupplier, setBatchesBySupplier] = useState<Record<string, any[]>>({});
+    const SUPPLIER_ITEMS_PER_PAGE = 10;
 
 
     useEffect(() => {
@@ -154,6 +157,7 @@ const Financials: React.FC = () => {
                 const suppliersList = suppliersData.suppliers || [];
 
                 setSupplierCount(suppliersList.length);
+                setSuppliers(suppliersList);
                 setBatchesBySupplier(batchesData);
 
                 setRevenues(revenuesList);
@@ -259,6 +263,63 @@ const Financials: React.FC = () => {
     const totalExpenses = expenses.reduce((sum: number, e: any) => sum + (e.amount || 0), 0);
     const netProfit = totalRevenue - totalExpenses;
     const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+
+    const supplierFinancialMap = new Map<number, { name: string; procurement: number; revenue: number }>();
+    suppliers.forEach(supplier => {
+        const id = Number(supplier.id);
+        if (!Number.isFinite(id)) return;
+        supplierFinancialMap.set(id, {
+            name: supplier.name || supplier.supplierName || `Supplier #${id}`,
+            procurement: 0,
+            revenue: 0,
+        });
+    });
+
+    expenses.forEach(expense => {
+        const id = Number(expense.supplierId);
+        if (!Number.isFinite(id) || id === 0) return;
+        if (!supplierFinancialMap.has(id)) {
+            supplierFinancialMap.set(id, {
+                name: expense.supplierName || `Supplier #${id}`,
+                procurement: 0,
+                revenue: 0,
+            });
+        }
+        supplierFinancialMap.get(id)!.procurement += expense.amount || 0;
+    });
+
+    revenues.forEach(revenue => {
+        const id = Number(revenue.supplierId);
+        if (!Number.isFinite(id) || id === 0) return;
+        if (!supplierFinancialMap.has(id)) {
+            supplierFinancialMap.set(id, {
+                name: revenue.supplierName || `Supplier #${id}`,
+                procurement: 0,
+                revenue: 0,
+            });
+        }
+        supplierFinancialMap.get(id)!.revenue += revenue.totalAmount || 0;
+    });
+
+    const totalFarmOperationalCost = expenses
+        .filter(expense => expense.category !== 'PROCUREMENT')
+        .reduce((sum, expense) => sum + (expense.amount || 0), 0);
+    const afriNutsId = 10;
+    if (supplierFinancialMap.has(afriNutsId)) {
+        supplierFinancialMap.get(afriNutsId)!.procurement = totalFarmOperationalCost;
+    }
+
+    const supplierFinancialRows = Array.from(supplierFinancialMap.entries())
+        .sort((a, b) => (b[1].revenue - b[1].procurement) - (a[1].revenue - a[1].procurement));
+    const supplierFinancialTotalPages = Math.max(1, Math.ceil(supplierFinancialRows.length / SUPPLIER_ITEMS_PER_PAGE));
+    const supplierFinancialPageRows = supplierFinancialRows.slice(
+        (supplierPage - 1) * SUPPLIER_ITEMS_PER_PAGE,
+        supplierPage * SUPPLIER_ITEMS_PER_PAGE,
+    );
+    const supplierFinancialShowingFrom = supplierFinancialRows.length === 0
+        ? 0
+        : (supplierPage - 1) * SUPPLIER_ITEMS_PER_PAGE + 1;
+    const supplierFinancialShowingTo = Math.min(supplierPage * SUPPLIER_ITEMS_PER_PAGE, supplierFinancialRows.length);
 
     const expensesByCategory = expenses.reduce((acc: any, e: any) => {
         acc[e.category] = (acc[e.category] || 0) + e.amount;
@@ -429,167 +490,104 @@ const Financials: React.FC = () => {
                                 <div className="hidden md:block overflow-x-auto mt-3">
                                     <table className="w-full text-sm">
                                         <thead>
-                                        <tr className="border-b border-gray-200 text-left">
-                                            <th className="pb-2 font-medium text-gray-600">Supplier</th>
-                                            <th className="pb-2 font-medium text-gray-600 text-right">Procurement</th>
-                                            <th className="pb-2 font-medium text-gray-600 text-right">Revenue</th>
-                                            <th className="pb-2 font-medium text-gray-600 text-right">Margin</th>
-                                            <th className="pb-2 font-medium text-gray-600 text-center">Efficiency</th>
-                                        </tr>
+                                            <tr className="border-b border-gray-200 text-left">
+                                                <th className="pb-2 font-medium text-gray-600">Supplier</th>
+                                                <th className="pb-2 font-medium text-gray-600 text-right">Procurement</th>
+                                                <th className="pb-2 font-medium text-gray-600 text-right">Revenue</th>
+                                                <th className="pb-2 font-medium text-gray-600 text-right">Margin</th>
+                                                <th className="pb-2 font-medium text-gray-600 text-center">Efficiency</th>
+                                            </tr>
                                         </thead>
                                         <tbody>
-                                        {(() => {
-                                            // Group expenses and revenues by supplier
-                                            const supplierMap = new Map<number, { name: string; procurement: number; revenue: number }>();
-
-                                            // Calculate total farm-wide operational cost (for AfriNuts own farm)
-                                            const totalFarmOperationalCost = expenses
-                                                .filter(e => e.category !== 'PROCUREMENT')
-                                                .reduce((sum, e) => sum + (e.amount || 0), 0);
-
-                                            expenses.forEach(e => {
-                                                if (e.supplierId) {
-                                                    if (!supplierMap.has(e.supplierId)) {
-                                                        supplierMap.set(e.supplierId, {
-                                                            name: e.supplierName || `Supplier #${e.supplierId}`,
-                                                            procurement: 0,
-                                                            revenue: 0
-                                                        });
-                                                    }
-                                                    supplierMap.get(e.supplierId)!.procurement += e.amount || 0;
-                                                }
-                                            });
-
-                                            revenues.forEach(r => {
-                                                if (r.supplierId) {
-                                                    if (!supplierMap.has(r.supplierId)) {
-                                                        supplierMap.set(r.supplierId, {
-                                                            name: r.supplierName || `Supplier #${r.supplierId}`,
-                                                            procurement: 0,
-                                                            revenue: 0
-                                                        });
-                                                    }
-                                                    supplierMap.get(r.supplierId)!.revenue += r.totalAmount || 0;
-                                                }
-                                            });
-
-                                            // Set AfriNuts own farm procurement to farm-wide operational cost
-                                            const afriNutsId = 10;
-                                            if (supplierMap.has(afriNutsId)) {
-                                                supplierMap.get(afriNutsId)!.procurement = totalFarmOperationalCost;
-                                            }
-
-                                            return Array.from(supplierMap.entries())
-                                                .sort((a, b) => (b[1].revenue - b[1].procurement) - (a[1].revenue - a[1].procurement))
-                                                .map(([id, data]) => {
-                                                    const margin = data.revenue - data.procurement;
-                                                    const efficiency = data.procurement > 0 ? (data.revenue / data.procurement).toFixed(1) : '—';
-                                                    const isOwnFarm = id === afriNutsId;
-                                                    return (
-                                                        <tr key={id} className={`border-b border-gray-100 last:border-0 hover:bg-white/20 ${isOwnFarm ? 'bg-green-50/30' : ''}`}>
-                                                            <td className="py-2 font-medium">
-                                                                {data.name}
-                                                                {isOwnFarm && (
-                                                                    <span className="ml-2 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] rounded-full">Own Farm</span>
-                                                                )}
-                                                            </td>
-                                                            <td className="py-2 text-right">
-                                                                {new Intl.NumberFormat('fr-FR').format(data.procurement)} FCFA
-                                                                {isOwnFarm && (
-                                                                    <div className="text-[10px] text-gray-400">farm operational cost</div>
-                                                                )}
-                                                            </td>
-                                                            <td className="py-2 text-right">{new Intl.NumberFormat('fr-FR').format(data.revenue)} FCFA</td>
-                                                            <td className={`py-2 text-right font-medium ${margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                                {new Intl.NumberFormat('fr-FR').format(margin)} FCFA
-                                                            </td>
-                                                            <td className="py-2 text-center">
-                                                                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${Number(efficiency) > 2 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                                                     {efficiency}x
-                                                                </span>
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                });
-                                        })()}
+                                            {supplierFinancialPageRows.map(([id, data]) => {
+                                                const margin = data.revenue - data.procurement;
+                                                const efficiency = data.procurement > 0 ? (data.revenue / data.procurement).toFixed(1) : '—';
+                                                const isOwnFarm = id === afriNutsId;
+                                                return (
+                                                    <tr key={id} className={`border-b border-gray-100 last:border-0 hover:bg-white/20 ${isOwnFarm ? 'bg-green-50/30' : ''}`}>
+                                                        <td className="py-2 font-medium">
+                                                            {data.name}
+                                                            {isOwnFarm && <span className="ml-2 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] rounded-full">Own Farm</span>}
+                                                        </td>
+                                                        <td className="py-2 text-right">
+                                                            {new Intl.NumberFormat('fr-FR').format(data.procurement)} FCFA
+                                                            {isOwnFarm && <div className="text-[10px] text-gray-400">farm operational cost</div>}
+                                                        </td>
+                                                        <td className="py-2 text-right">{new Intl.NumberFormat('fr-FR').format(data.revenue)} FCFA</td>
+                                                        <td className={`py-2 text-right font-medium ${margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {new Intl.NumberFormat('fr-FR').format(margin)} FCFA
+                                                        </td>
+                                                        <td className="py-2 text-center">
+                                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${Number(efficiency) > 2 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                                                                {efficiency}x
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                            {supplierFinancialRows.length === 0 && (
+                                                <tr><td colSpan={5} className="py-8 text-center text-sm text-gray-500">No suppliers found.</td></tr>
+                                            )}
                                         </tbody>
                                     </table>
                                 </div>
                                 {/* Mobile Cards */}
                                 <div className="md:hidden space-y-3 mt-3">
-                                    {(() => {
-                                        const supplierMap = new Map<number, { name: string; procurement: number; revenue: number }>();
-                                        const totalFarmOperationalCost = expenses
-                                            .filter(e => e.category !== 'PROCUREMENT')
-                                            .reduce((sum, e) => sum + (e.amount || 0), 0);
-
-                                        expenses.forEach(e => {
-                                            if (e.supplierId) {
-                                                if (!supplierMap.has(e.supplierId)) {
-                                                    supplierMap.set(e.supplierId, { name: e.supplierName || `Supplier #${e.supplierId}`, procurement: 0, revenue: 0 });
-                                                }
-                                                supplierMap.get(e.supplierId)!.procurement += e.amount || 0;
-                                            }
-                                        });
-
-                                        revenues.forEach(r => {
-                                            if (r.supplierId) {
-                                                if (!supplierMap.has(r.supplierId)) {
-                                                    supplierMap.set(r.supplierId, { name: r.supplierName || `Supplier #${r.supplierId}`, procurement: 0, revenue: 0 });
-                                                }
-                                                supplierMap.get(r.supplierId)!.revenue += r.totalAmount || 0;
-                                            }
-                                        });
-
-                                        const afriNutsId = 10;
-                                        if (supplierMap.has(afriNutsId)) {
-                                            supplierMap.get(afriNutsId)!.procurement = totalFarmOperationalCost;
-                                        }
-
-                                        return Array.from(supplierMap.entries())
-                                            .sort((a, b) => (b[1].revenue - b[1].procurement) - (a[1].revenue - a[1].procurement))
-                                            .map(([id, data]) => {
-                                                const margin = data.revenue - data.procurement;
-                                                const efficiency = data.procurement > 0 ? (data.revenue / data.procurement).toFixed(1) : '—';
-                                                const isOwnFarm = id === afriNutsId;
-                                                return (
-                                                    <motion.div
-                                                        key={id}
-                                                        className={`bg-white/40 backdrop-blur-sm rounded-xl p-4 border ${isOwnFarm ? 'border-green-300 bg-green-50/30' : 'border-white/30'}`}
-                                                        whileHover={{ y: -2 }}
-                                                    >
-                                                        <div className="flex items-center justify-between mb-3">
-                                <span className="font-medium text-primary text-sm">
-                                    {data.name}
-                                    {isOwnFarm && (
-                                        <span className="ml-2 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] rounded-full">Own Farm</span>
-                                    )}
-                                </span>
-                                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${Number(efficiency) > 2 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                    {efficiency}x
-                                </span>
-                                                        </div>
-                                                        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                                                            <div>
-                                                                <span className="text-gray-500">Procurement</span>
-                                                                <p className="font-medium text-gray-700">{new Intl.NumberFormat('fr-FR').format(data.procurement)} FCFA</p>
-                                                                {isOwnFarm && <p className="text-[10px] text-gray-400">farm operational cost</p>}
-                                                            </div>
-                                                            <div>
-                                                                <span className="text-gray-500">Revenue</span>
-                                                                <p className="font-medium text-gray-700">{new Intl.NumberFormat('fr-FR').format(data.revenue)} FCFA</p>
-                                                            </div>
-                                                            <div className="col-span-2 pt-2 border-t border-gray-100">
-                                                                <span className="text-gray-500">Margin</span>
-                                                                <p className={`font-semibold text-sm ${margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                                    {new Intl.NumberFormat('fr-FR').format(margin)} FCFA
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    </motion.div>
-                                                );
-                                            });
-                                    })()}
+                                    {supplierFinancialPageRows.map(([id, data]) => {
+                                        const margin = data.revenue - data.procurement;
+                                        const efficiency = data.procurement > 0 ? (data.revenue / data.procurement).toFixed(1) : '—';
+                                        const isOwnFarm = id === afriNutsId;
+                                        return (
+                                            <motion.div
+                                                key={id}
+                                                className={`bg-white/40 backdrop-blur-sm rounded-xl p-4 border ${isOwnFarm ? 'border-green-300 bg-green-50/30' : 'border-white/30'}`}
+                                                whileHover={{ y: -2 }}
+                                            >
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <span className="font-medium text-primary text-sm">
+                                                        {data.name}
+                                                        {isOwnFarm && <span className="ml-2 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] rounded-full">Own Farm</span>}
+                                                    </span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${Number(efficiency) > 2 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                                                        {efficiency}x
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                                    <div>
+                                                        <span className="text-gray-500">Procurement</span>
+                                                        <p className="font-medium text-gray-700">{new Intl.NumberFormat('fr-FR').format(data.procurement)} FCFA</p>
+                                                        {isOwnFarm && <p className="text-[10px] text-gray-400">farm operational cost</p>}
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-gray-500">Revenue</span>
+                                                        <p className="font-medium text-gray-700">{new Intl.NumberFormat('fr-FR').format(data.revenue)} FCFA</p>
+                                                    </div>
+                                                    <div className="col-span-2 pt-2 border-t border-gray-100">
+                                                        <span className="text-gray-500">Margin</span>
+                                                        <p className={`font-semibold text-sm ${margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {new Intl.NumberFormat('fr-FR').format(margin)} FCFA
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </motion.div>
+                                        );
+                                    })}
+                                    {supplierFinancialRows.length === 0 && <div className="py-8 text-center text-sm text-gray-500">No suppliers found.</div>}
+                                </div>
+                                <div className="flex items-center justify-between mt-4 text-xs text-gray-600">
+                                    <span>Showing {supplierFinancialShowingFrom}–{supplierFinancialShowingTo} of {supplierFinancialRows.length}</span>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            disabled={supplierPage <= 1}
+                                            onClick={() => setSupplierPage(page => Math.max(1, page - 1))}
+                                            className="px-3 py-1.5 rounded-full border border-gray-300 disabled:opacity-40"
+                                        >Prev</button>
+                                        <button
+                                            disabled={supplierPage >= supplierFinancialTotalPages}
+                                            onClick={() => setSupplierPage(page => Math.min(supplierFinancialTotalPages, page + 1))}
+                                            className="px-3 py-1.5 rounded-full border border-gray-300 disabled:opacity-40"
+                                        >Next</button>
+                                    </div>
                                 </div>
                             </InfoCard>
                         </motion.div>
