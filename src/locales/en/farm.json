@@ -151,12 +151,43 @@
     "narrative": {
       "nursery": {
         "title": "The Nursery is Growing",
-        "description": "4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March. First harvest: around 2029.",
+        "description": "4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March 2027. First harvest: around 2029.",
         "highlight": "{{seedlings}} blocks in the nursery · {{trees}} young trees · survival {{survival}}%"
+      },
+      "producing": {
+        "title": "The Orchard is Producing",
+        "description": "Our cashew trees are bearing fruit. Each harvest brings us closer to our vision of premium Ivorian cashews on the global market.",
+        "someBlocks": "{{harvested}} of {{total}} blocks are producing — the rest are maturing.",
+        "allBlocks": "All {{count}} blocks have been harvested — the farm is at full production."
+      },
+      "maturing": {
+        "title": "Trees are Maturing",
+        "description": "Our young cashew trees are developing strong root systems. First flowering is expected soon as we enter the next growth phase.",
+        "highlight": "{{blocks}} blocks planted · trees {{months}} months into establishment"
+      },
+      "growing": {
+        "title": "The Orchard is Taking Root",
+        "description": "Young cashew seedlings are being nurtured across our farm. Each tree represents a long-term investment in Ivorian agriculture.",
+        "highlight": "{{blocks}} blocks planted · {{trees}} trees in the ground"
+      },
+      "preparing": {
+        "title": "Land is Being Prepared",
+        "description": "Our team is clearing and preparing the land for planting. Every hectare is being carefully readied for cashew cultivation.",
+        "highlight": "{{active}} of {{total}} blocks under development"
+      },
+      "beginning": {
+        "title": "A Farm is Born",
+        "description": "We are at the beginning of an ambitious journey — transforming family land into a world-class cashew farm in the heart of Ivory Coast.",
+        "highlight": "{{total}} hectares of potential ready to be unlocked"
       }
     },
     "timeline": {
-      "seedlings": "Seedlings in Nursery"
+      "seedlings": "Seedlings in Nursery",
+      "title": "Farm Development Timeline",
+      "cleared": "Land Cleared",
+      "plowed": "Soil Plowed",
+      "planted": "Trees Planted",
+      "harvested": "First Harvest"
     },
     "journey": {
       "title": "From Seed to Harvest",
@@ -188,7 +219,30 @@
     "blocksPlantedLabel": "Blocks Planted",
     "sustainability": "Sustainability",
     "sustainabilityDesc": "Organic practices across {{blocks}} blocks. Survival rate exceeds industry average of 85%.",
-    "lastSync": "Data updates in real-time • Last sync: {{time}}"
+    "lastSync": "Data updates in real-time • Last sync: {{time}}",
+    "location": "Odienné, Ivory Coast",
+    "metrics": {
+      "blocks": "Blocks Under Cultivation",
+      "trees": "Cashew Trees",
+      "survival": "Tree Survival Rate",
+      "progress": "Farm Progress",
+      "harvested": "Total Harvested"
+    },
+    "seasonal": {
+      "title": "Seasonal Insight",
+      "flowering": "Flowering season is underway — a critical period for pollination and nut development.",
+      "development": "Cashew apples are forming on the trees — the nuts are developing inside each fruit.",
+      "harvest": "Harvest season — the busiest time on the farm as we collect, dry, and sort the cashew crop.",
+      "maintenance": "Maintenance season — our team is pruning trees, preparing land, and maintaining farm infrastructure."
+    },
+    "activity": {
+      "title": "Recent Farm Activity",
+      "planted": "{{count}} block(s) planted with cashew seedlings.",
+      "harvested": "{{count}} block(s) have been harvested, producing {{volume}} of cashews.",
+      "lastHarvest": "Most recent harvest: {{date}}"
+    },
+    "footer": "Data updates automatically as farm operations progress. This page reflects the current state of our farm in real time.",
+    "loading": "Connecting to farm..."
   },
   "farmOs": {
     "title": "AfriNuts Farm OS — Access for team members",

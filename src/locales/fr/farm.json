@@ -151,12 +151,43 @@
     "narrative": {
       "nursery": {
         "title": "La pépinière grandit",
-        "description": "4 200 graines de cajou ont été semées en sacs de pépinière le 7 août 2026. 3 500 jeunes arbres poussent bien — 100 par parcelle — avec 700 graines de réserve en couverture. Le défrichage est en cours et les arbres seront transplantés en mars. Première récolte : vers 2029.",
+        "description": "4 200 graines de cajou ont été semées en sacs de pépinière le 7 août 2026. 3 500 jeunes arbres poussent bien — 100 par parcelle — avec 700 graines de réserve en couverture. Le défrichage est en cours et les arbres seront transplantés en mars 2027. Première récolte : vers 2029.",
         "highlight": "{{seedlings}} parcelles en pépinière · {{trees}} jeunes arbres · survie {{survival}} %"
+      },
+      "producing": {
+        "title": "Le verger produit",
+        "description": "Nos cajouiers portent leurs fruits. Chaque récolte nous rapproche de notre vision : des noix de cajou ivoiriennes premium sur le marché mondial.",
+        "someBlocks": "{{harvested}} parcelles sur {{total}} sont en production — les autres mûrissent.",
+        "allBlocks": "Les {{count}} parcelles ont toutes été récoltées — la ferme est en pleine production."
+      },
+      "maturing": {
+        "title": "Les arbres grandissent",
+        "description": "Nos jeunes cajouiers développent un système racinaire solide. La première floraison est attendue bientôt, à l'entrée de la prochaine phase de croissance.",
+        "highlight": "{{blocks}} parcelles plantées · arbres en place depuis {{months}} mois"
+      },
+      "growing": {
+        "title": "Le verger prend racine",
+        "description": "De jeunes plants de cajou sont soignés sur toute notre ferme. Chaque arbre est un investissement à long terme dans l'agriculture ivoirienne.",
+        "highlight": "{{blocks}} parcelles plantées · {{trees}} arbres en terre"
+      },
+      "preparing": {
+        "title": "La terre se prépare",
+        "description": "Notre équipe défriche et prépare la terre pour la plantation. Chaque hectare est soigneusement préparé pour la culture du cajou.",
+        "highlight": "{{active}} parcelles sur {{total}} en cours d'aménagement"
+      },
+      "beginning": {
+        "title": "Une ferme est née",
+        "description": "Nous sommes au début d'un parcours ambitieux — transformer la terre familiale en une ferme de cajou de classe mondiale, au cœur de la Côte d'Ivoire.",
+        "highlight": "{{total}} hectares de potentiel à révéler"
       }
     },
     "timeline": {
-      "seedlings": "Plants en pépinière"
+      "seedlings": "Plants en pépinière",
+      "title": "Chronologie du développement de la ferme",
+      "cleared": "Terre défrichée",
+      "plowed": "Sol labouré",
+      "planted": "Arbres plantés",
+      "harvested": "Première récolte"
     },
     "journey": {
       "title": "De la graine à la récolte",
@@ -188,7 +219,30 @@
     "blocksPlantedLabel": "Blocs Plantés",
     "sustainability": "Durabilité",
     "sustainabilityDesc": "Pratiques biologiques sur {{blocks}} blocs. Le taux de survie dépasse la moyenne du secteur de 85 %.",
-    "lastSync": "Les données se mettent à jour en temps réel • Dernière synchronisation : {{time}}"
+    "lastSync": "Les données se mettent à jour en temps réel • Dernière synchronisation : {{time}}",
+    "location": "Odienné, Côte d'Ivoire",
+    "metrics": {
+      "blocks": "Parcelles en culture",
+      "trees": "Cajouiers",
+      "survival": "Taux de survie des arbres",
+      "progress": "Avancement de la ferme",
+      "harvested": "Total récolté"
+    },
+    "seasonal": {
+      "title": "Le point de saison",
+      "flowering": "La floraison est en cours — une période critique pour la pollination et le développement des noix.",
+      "development": "Les pommes de cajou se forment sur les arbres — les noix se développent à l'intérieur de chaque fruit.",
+      "harvest": "Saison des récoltes — la période la plus chargée à la ferme : collecte, séchage et tri de la récolte de cajou.",
+      "maintenance": "Saison d'entretien — notre équipe taille les arbres, prépare la terre et entretient les infrastructures de la ferme."
+    },
+    "activity": {
+      "title": "Activité récente de la ferme",
+      "planted": "{{count}} parcelle(s) plantée(s) de jeunes cajouiers.",
+      "harvested": "{{count}} parcelle(s) récoltée(s), produisant {{volume}} de noix de cajou.",
+      "lastHarvest": "Dernière récolte : {{date}}"
+    },
+    "footer": "Les données se mettent à jour automatiquement au fur et à mesure des travaux. Cette page reflète l'état actuel de notre ferme en temps réel.",
+    "loading": "Connexion à la ferme…"
   },
   "farmOs": {
     "title": "AfriNuts Farm OS — Accès pour les membres de l'équipe",

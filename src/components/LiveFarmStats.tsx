@@ -157,7 +157,7 @@ const LiveFarmStats: React.FC = () => {
             return {
                 stage: 'nursery',
                 title: t('liveStats.narrative.nursery.title', 'The Nursery is Growing'),
-                description: t('liveStats.narrative.nursery.description', '4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March. First harvest: around 2029.'),
+                description: t('liveStats.narrative.nursery.description', '4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March 2027. First harvest: around 2029.'),
                 highlight: t('liveStats.narrative.nursery.highlight', '{{seedlings}} blocks in the nursery · {{trees}} young trees · survival {{survival}}%', {
                     seedlings: formatNumber(seedlingBlocks),
                     trees: formatNumber(seedlingBlocks * 100),
@@ -201,7 +201,7 @@ const LiveFarmStats: React.FC = () => {
                 <motion.div variants={fadeIn}>
                     <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-2">
                         <FaMapMarkerAlt className="inline mr-2 text-accent" />
-                        Odienné, Ivory Coast
+                        {t('liveStats.location', 'Odienné, Ivory Coast')}
                     </Typography>
                 </motion.div>
                 <motion.h2 variants={fadeIn} className="font-display text-3xl md:text-4xl text-primary mb-3">
@@ -321,8 +321,8 @@ const LiveFarmStats: React.FC = () => {
                         {(() => {
                             const journeySteps = [
                                 { key: 'seedlings', label: t('liveStats.timeline.seedlings', 'Seedlings in Nursery'), count: seedlingBlocks + clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaSeedling, status: 'SEEDLING', iconColor: 'text-green-600', barColor: 'bg-green-500' },
-                                { key: 'cleared', label: t('liveStats.timeline.cleared', 'Land Cleared'), count: clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaTractor, status: 'CLEARED', iconColor: 'text-orange-600', barColor: 'bg-orange-500' },
-                                { key: 'plowed', label: t('liveStats.timeline.plowed', 'Soil Plowed'), count: plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaLeaf, status: 'PLOWED', iconColor: 'text-blue-600', barColor: 'bg-blue-500' },
+                                { key: 'cleared', label: t('liveStats.timeline.cleared', 'Land Cleared'), count: clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaSeedling, status: 'CLEARED', iconColor: 'text-orange-600', barColor: 'bg-orange-500' },
+                                { key: 'plowed', label: t('liveStats.timeline.plowed', 'Soil Plowed'), count: plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaTractor, status: 'PLOWED', iconColor: 'text-blue-600', barColor: 'bg-blue-500' },
                                 { key: 'planted', label: t('liveStats.timeline.planted', 'Trees Planted'), count: plantedBlocks + harvestedBlocks, icon: FaTree, status: 'PLANTED', iconColor: 'text-green-600', barColor: 'bg-green-500' },
                                 { key: 'harvested', label: t('liveStats.timeline.harvested', 'First Harvest'), count: harvestedBlocks, icon: FaTractor, status: 'HARVESTED', iconColor: 'text-amber-600', barColor: 'bg-amber-500' },
                             ];
