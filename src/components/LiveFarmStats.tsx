@@ -13,6 +13,7 @@ import { motion } from 'framer-motion';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import Section from './Section/Section';
 import { GiFarmer } from 'react-icons/gi';
+import nurserySeedlingsImage from '@/assets/images/nursery-seedlings.webp';
 
 interface Block {
     id: number;
@@ -22,6 +23,7 @@ interface Block {
     plantedDate?: number;
     clearedDate?: number;
     plowedDate?: number;
+    seedlingDate?: number;
     harvestCount?: number;
     totalHarvestQuantity?: number;
     lastHarvestDate?: number;
@@ -48,7 +50,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
 const isDevelopment = import.meta.env.DEV;
 
 const LiveFarmStats: React.FC = () => {
-    const { t } = useTranslation('farm');
+    const { t, i18n } = useTranslation('farm');
     const [blocks, setBlocks] = useState<Block[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -95,17 +97,20 @@ const LiveFarmStats: React.FC = () => {
 
     // Compute dynamic stats from blocks
     const totalBlocks = blocks.length || 35;
+    const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
     const clearedBlocks = blocks.filter(b => b.status === 'CLEARED').length;
     const plowedBlocks = blocks.filter(b => b.status === 'PLOWED').length;
     const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
     const harvestedBlocks = blocks.filter(b => b.status === 'HARVESTED').length;
-    const activeBlocks = clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks;
+    const activeBlocks = seedlingBlocks + clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks;
     const undevelopedBlocks = totalBlocks - activeBlocks;
+    const numberLocale = i18n.resolvedLanguage?.startsWith('fr') ? 'fr-FR' : 'en-US';
+    const formatNumber = (value: number) => new Intl.NumberFormat(numberLocale).format(value);
 
-    const totalTreesPlanted = (plantedBlocks + harvestedBlocks) * 100;
-    const avgSurvivalRate = (plantedBlocks + harvestedBlocks) > 0
-        ? blocks.filter(b => b.status === 'PLANTED' || b.status === 'HARVESTED')
-        .reduce((sum, b) => sum + (b.survivalRate || 0), 0) / (plantedBlocks + harvestedBlocks)
+    const totalTreesPlanted = (seedlingBlocks + plantedBlocks + harvestedBlocks) * 100;
+    const avgSurvivalRate = (seedlingBlocks + plantedBlocks + harvestedBlocks) > 0
+        ? blocks.filter(b => b.status === 'SEEDLING' || b.status === 'PLANTED' || b.status === 'HARVESTED')
+        .reduce((sum, b) => sum + (b.survivalRate || 0), 0) / (seedlingBlocks + plantedBlocks + harvestedBlocks)
         : 0;
     const totalHarvested = blocks.reduce((sum, b) => sum + (b.totalHarvestQuantity || 0), 0);
     const totalHarvestCount = blocks.reduce((sum, b) => sum + (b.harvestCount || 0), 0);
@@ -146,6 +151,18 @@ const LiveFarmStats: React.FC = () => {
                 description: t('liveStats.narrative.growing.description',
                     'Young cashew seedlings are being nurtured across our farm. Each tree represents a long-term investment in Ivorian agriculture.'),
                 highlight: t('liveStats.narrative.growing.highlight', '{{blocks}} blocks planted · {{trees}} trees in the ground', { blocks: plantedBlocks, trees: plantedBlocks * 100 }),
+            };
+        }
+        if (seedlingBlocks > 0) {
+            return {
+                stage: 'nursery',
+                title: t('liveStats.narrative.nursery.title', 'The Nursery is Growing'),
+                description: t('liveStats.narrative.nursery.description', '4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March. First harvest: around 2029.'),
+                highlight: t('liveStats.narrative.nursery.highlight', '{{seedlings}} blocks in the nursery · {{trees}} young trees · survival {{survival}}%', {
+                    seedlings: formatNumber(seedlingBlocks),
+                    trees: formatNumber(seedlingBlocks * 100),
+                    survival: avgSurvivalRate.toFixed(0),
+                }),
             };
         }
         if (plowedBlocks > 0 || clearedBlocks > 0) {
@@ -215,7 +232,7 @@ const LiveFarmStats: React.FC = () => {
                     },
                     {
                         label: t('liveStats.metrics.trees', 'Cashew Trees'),
-                        value: totalTreesPlanted.toLocaleString(),
+                        value: formatNumber(totalTreesPlanted),
                         icon: FaTree,
                         color: 'text-green-600'
                     },
@@ -267,8 +284,9 @@ const LiveFarmStats: React.FC = () => {
                     iconColor="text-primary"
                     showInfoBadge={false}
                 >
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-3">
                         {[
+                            { stage: 'seedlings', label: t('liveStats.timeline.seedlings', 'Seedlings in Nursery'), count: seedlingBlocks + clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, total: totalBlocks, icon: FaSeedling, color: 'text-green-600', bg: 'bg-green-50' },
                             { stage: 'cleared', label: t('liveStats.timeline.cleared', 'Land Cleared'), count: clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, total: totalBlocks, icon: FaSeedling, color: 'text-orange-500', bg: 'bg-orange-50' },
                             { stage: 'plowed', label: t('liveStats.timeline.plowed', 'Soil Plowed'), count: plowedBlocks + plantedBlocks + harvestedBlocks, total: totalBlocks, icon: FaTractor, color: 'text-blue-500', bg: 'bg-blue-50' },
                             { stage: 'planted', label: t('liveStats.timeline.planted', 'Trees Planted'), count: plantedBlocks + harvestedBlocks, total: totalBlocks, icon: FaTree, color: 'text-green-500', bg: 'bg-green-50' },
@@ -287,6 +305,82 @@ const LiveFarmStats: React.FC = () => {
                     </div>
                 </InfoCard>
             </motion.div>
+
+            {/* Farm journey strip — permanent as blocks advance */}
+            <section className="mb-8 rounded-2xl border border-primary/15 bg-white p-5 shadow-lg sm:p-7">
+                <div className="mb-5 text-center">
+                    <h3 className="font-display text-2xl font-bold text-primary">
+                        {t('liveStats.journey.title', 'From Seed to Harvest')}
+                    </h3>
+                    <p className="mx-auto mt-2 max-w-3xl text-sm text-gray-600 sm:text-base">
+                        {t('liveStats.journey.subtitle', 'Every block travels the same road — from nursery bag to first harvest.')}
+                    </p>
+                </div>
+                <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr] lg:items-stretch">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                        {(() => {
+                            const journeySteps = [
+                                { key: 'seedlings', label: t('liveStats.timeline.seedlings', 'Seedlings in Nursery'), count: seedlingBlocks + clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaSeedling, status: 'SEEDLING', iconColor: 'text-green-600', barColor: 'bg-green-500' },
+                                { key: 'cleared', label: t('liveStats.timeline.cleared', 'Land Cleared'), count: clearedBlocks + plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaTractor, status: 'CLEARED', iconColor: 'text-orange-600', barColor: 'bg-orange-500' },
+                                { key: 'plowed', label: t('liveStats.timeline.plowed', 'Soil Plowed'), count: plowedBlocks + plantedBlocks + harvestedBlocks, icon: FaLeaf, status: 'PLOWED', iconColor: 'text-blue-600', barColor: 'bg-blue-500' },
+                                { key: 'planted', label: t('liveStats.timeline.planted', 'Trees Planted'), count: plantedBlocks + harvestedBlocks, icon: FaTree, status: 'PLANTED', iconColor: 'text-green-600', barColor: 'bg-green-500' },
+                                { key: 'harvested', label: t('liveStats.timeline.harvested', 'First Harvest'), count: harvestedBlocks, icon: FaTractor, status: 'HARVESTED', iconColor: 'text-amber-600', barColor: 'bg-amber-500' },
+                            ];
+                            const stageRank: Record<string, number> = {
+                                SEEDLING: 0, CLEARED: 1, PLOWED: 2, PLANTED: 3, HARVESTED: 4,
+                            };
+                            const currentIndex = blocks.reduce((earliest, block) => {
+                                const rank = stageRank[block.status];
+                                return rank === undefined ? earliest : Math.min(earliest, rank);
+                            }, journeySteps.length);
+
+                            return journeySteps.map((step, index) => {
+                                const isComplete = currentIndex < journeySteps.length && index < currentIndex;
+                                const isCurrent = index === currentIndex;
+                                const isFuture = index > currentIndex;
+                                const Icon = step.icon;
+                                const colorClass = isFuture ? 'text-gray-400' : step.iconColor;
+                                const cardClass = isComplete
+                                    ? 'border-green-200 bg-green-50'
+                                    : isCurrent
+                                        ? 'border-green-500 bg-white ring-2 ring-green-200'
+                                        : 'border-gray-200 bg-gray-50 opacity-55';
+                                const barClass = isFuture ? 'bg-gray-300' : step.barColor;
+
+                                return (
+                                    <div key={step.key} className={`relative self-start rounded-xl border p-3 text-center transition-colors sm:p-4 ${cardClass}`}>
+                                        <div className="mb-2 flex h-5 justify-end">
+                                            {isCurrent && (
+                                                <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-800">
+                                                    {t('liveStats.journey.now', 'Now')}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {isComplete
+                                            ? <FaCheckCircle className="mx-auto mb-2 text-2xl text-green-600" aria-hidden="true" />
+                                            : <Icon className={`mx-auto mb-2 text-2xl ${colorClass}`} aria-hidden="true" />}
+                                        <div className={`text-sm font-semibold ${isFuture ? 'text-gray-400' : 'text-gray-800'}`}>{step.label}</div>
+                                        <div className={`mt-1 text-lg font-bold ${isFuture ? 'text-gray-400' : 'text-gray-800'}`}>{step.count}/{totalBlocks}</div>
+                                        <div className="mt-2 h-1.5 w-full rounded-full bg-gray-200">
+                                            <div className={`h-1.5 rounded-full ${barClass}`} style={{ width: `${Math.min(100, (step.count / totalBlocks) * 100)}%` }} />
+                                        </div>
+                                    </div>
+                                );
+                            });
+                        })()}
+                    </div>
+                    <figure className="flex min-h-64 flex-col overflow-hidden rounded-xl bg-gray-100">
+                        <img
+                            src={nurserySeedlingsImage}
+                            alt={t('liveStats.journey.photoCaption', 'Filling seedling bags in the nursery — August 2026, Odienné')}
+                            className="h-64 w-full flex-1 object-cover"
+                        />
+                        <figcaption className="bg-white px-4 py-3 text-sm text-gray-600">
+                            {t('liveStats.journey.photoCaption', 'Filling seedling bags in the nursery — August 2026, Odienné')}
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
 
             {/* Seasonal Insight */}
             <motion.div

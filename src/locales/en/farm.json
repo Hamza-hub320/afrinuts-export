@@ -148,6 +148,22 @@
     "button": "Explore Our Vision"
   },
   "liveStats": {
+    "narrative": {
+      "nursery": {
+        "title": "The Nursery is Growing",
+        "description": "4,200 cashew seeds went into nursery bags on 7 August 2026. 3,500 young trees are growing strong — 100 per block — with 700 spare seeds as cover. Land clearing is under way, and the trees move into the ground in March. First harvest: around 2029.",
+        "highlight": "{{seedlings}} blocks in the nursery · {{trees}} young trees · survival {{survival}}%"
+      }
+    },
+    "timeline": {
+      "seedlings": "Seedlings in Nursery"
+    },
+    "journey": {
+      "title": "From Seed to Harvest",
+      "subtitle": "Every block travels the same road — from nursery bag to first harvest.",
+      "now": "Now",
+      "photoCaption": "Filling seedling bags in the nursery — August 2026, Odienné"
+    },
     "title": "Live Farm Dashboard",
     "subtitle": "Live from AfriNuts Farm – where data meets the soil",
     "devMode": "Development Mode - Using Mock Data",

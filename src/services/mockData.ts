@@ -280,27 +280,13 @@ export const mockSupplierRevenues = [
 export const mockBlocks = Array.from({ length: 35 }, (_, i) => {
     const row = String.fromCharCode(65 + Math.floor(i / 7)); // A-E
     const col = (i % 7) + 1;
-    // More realistic distribution based on actual farm progress
-    let status;
-    if (i < 5) status = 'PLANTED';
-    else if (i < 10) status = 'PLOWED';
-    else if (i < 15) status = 'CLEARED';
-    else status = 'NOT_CLEARED';
-
-    // Randomize some statuses for realism
-    if (i === 7) status = 'PLANTED';
-    if (i === 12) status = 'PLANTED';
-    if (i === 18) status = 'PLOWED';
-
     return {
         id: i + 1,
         blockName: `${row}${col}`,
         hectareSize: 1.0,
-        status: status,
-        survivalRate: status === 'PLANTED' ? 85 + Math.random() * 10 : 0,
-        clearedDate: status !== 'NOT_CLEARED' ? Date.now() - Math.random() * 30 * 86400000 : null,
-        plowedDate: status === 'PLOWED' || status === 'PLANTED' ? Date.now() - Math.random() * 20 * 86400000 : null,
-        plantedDate: status === 'PLANTED' ? Date.now() - Math.random() * 10 * 86400000 : null,
+        status: 'SEEDLING',
+        survivalRate: 100,
+        seedlingDate: 1786104000000,
     };
 });
 

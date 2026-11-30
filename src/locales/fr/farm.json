@@ -148,6 +148,22 @@
     "button": "Explorer Notre Vision"
   },
   "liveStats": {
+    "narrative": {
+      "nursery": {
+        "title": "La pépinière grandit",
+        "description": "4 200 graines de cajou ont été semées en sacs de pépinière le 7 août 2026. 3 500 jeunes arbres poussent bien — 100 par parcelle — avec 700 graines de réserve en couverture. Le défrichage est en cours et les arbres seront transplantés en mars. Première récolte : vers 2029.",
+        "highlight": "{{seedlings}} parcelles en pépinière · {{trees}} jeunes arbres · survie {{survival}} %"
+      }
+    },
+    "timeline": {
+      "seedlings": "Plants en pépinière"
+    },
+    "journey": {
+      "title": "De la graine à la récolte",
+      "subtitle": "Chaque parcelle suit le même chemin — du sac de pépinière à la première récolte.",
+      "now": "En cours",
+      "photoCaption": "Remplissage des sacs de pépinière — août 2026, Odienné"
+    },
     "title": "Tableau de Bord de la Ferme en Direct",
     "subtitle": "En direct de la Ferme AfriNuts – là où les données rencontrent le sol",
     "devMode": "Mode Développement - Utilisation de Données Simulées",
