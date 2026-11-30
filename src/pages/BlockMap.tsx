@@ -27,7 +27,7 @@ const isDevelopment = import.meta.env.DEV;
 interface Block {
     id: number;
     blockName: string;
-    status: 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED';
+    status: 'SEEDLING' | 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED';
     survivalRate: number;
     harvestCount?: number;
     lastHarvestDate?: number;
@@ -37,6 +37,7 @@ interface Block {
     clearedDate?: number;
     plowedDate?: number;
     plantedDate?: number;
+    seedlingDate?: number;
 }
 
 interface Photo {
@@ -53,6 +54,7 @@ interface Photo {
 const getStatusIcon = (status: string) => {
     switch (status) {
         case 'HARVESTED': return <FaTractor className="text-amber-500" />;
+        case 'SEEDLING': return <FaSeedling className="text-green-400" />;
         case 'PLANTED': return <FaTree className="text-green-500" />;
         case 'PLOWED': return <FaTractor className="text-blue-500" />;
         case 'CLEARED': return <FaSeedling className="text-orange-500" />;
@@ -62,6 +64,12 @@ const getStatusIcon = (status: string) => {
 
 const getStatusColor = (status: string) => {
     switch (status) {
+        case 'SEEDLING': return {
+            bg: 'from-lime-50 to-green-50',
+            border: 'border-lime-300 hover:border-lime-400',
+            badge: 'bg-lime-500/20 text-lime-700',
+            icon: 'bg-lime-500/10 text-lime-600'
+        };
         case 'PLANTED': return {
             bg: 'from-green-50 to-emerald-50',
             border: 'border-green-300 hover:border-green-400',
@@ -184,11 +192,12 @@ const BlockMap: React.FC = () => {
             .sort((a, b) => parseInt(a.blockName[1]) - parseInt(b.blockName[1]))
     );
 
-    const getBlockStage = (block: Block): 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED' => {
+    const getBlockStage = (block: Block): 'SEEDLING' | 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED' => {
         if (block.harvestCount && block.harvestCount > 0) return 'HARVESTED';
         if (block.plantedDate) return 'PLANTED';
         if (block.plowedDate) return 'PLOWED';
         if (block.clearedDate) return 'CLEARED';
+        if (block.seedlingDate) return 'SEEDLING';
         return 'NOT_CLEARED';
     };
 
@@ -213,7 +222,8 @@ const BlockMap: React.FC = () => {
     const plowedCount = blocks.filter(b => b.plowedDate).length;
     const plantedCount = blocks.filter(b => b.plantedDate).length;
     const harvestedCount = blocks.filter(b => b.harvestCount && b.harvestCount > 0).length;
-    const notClearedCount = blocks.length - clearedCount;
+    const seedlingCount = blocks.filter(b => getBlockStage(b) === 'SEEDLING').length;
+    const notClearedCount = blocks.filter(b => getBlockStage(b) === 'NOT_CLEARED').length;
 
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
@@ -247,9 +257,7 @@ const BlockMap: React.FC = () => {
 
                     <motion.div variants={fadeIn}>
                         <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
-                            Our farm is organized into 35 individually monitored blocks across a 5×7 grid.
-                            Each block spans 1 hectare and hosts 100 cashew trees, giving you a clear view
-                            of planting status, survival rates, and field operations at a glance.
+                            Our farm is organized into 35 individually monitored blocks across a 5×7 grid. Each block spans 1 hectare. Right now every block is at the seedling stage: 4,200 seeds went into nursery bags on 7 August 2026, and the seedlings move to the ground in March 2027 — first harvest around 2029.
                         </Typography>
                     </motion.div>
                 </motion.div>
@@ -271,8 +279,7 @@ const BlockMap: React.FC = () => {
                             <Typography variant="body" className="text-gray-600 max-w-2xl mx-auto">
                                 Each colored tile below represents a farm block. Click any block to see
                                 its current status, tree survival rate, and operational details. The legend
-                                helps you quickly identify which blocks are planted, plowed, cleared, or
-                                awaiting preparation.
+                                helps you quickly identify which blocks are at the seedling stage, planted, plowed, cleared, or awaiting preparation.
                             </Typography>
                         </motion.div>
                     </motion.div>
@@ -299,6 +306,7 @@ const BlockMap: React.FC = () => {
                                 { icon: FaTree, label: 'Planted', variant: 'secondary' as const },
                                 { icon: FaTractor, label: 'Plowed', variant: 'accent' as const },
                                 { icon: FaSeedling, label: 'Cleared', variant: 'primary' as const },
+                                { icon: FaSeedling, label: 'Seedling', variant: 'primary' as const },
                                 { icon: FaHourglassHalf, label: 'Not Cleared', variant: 'primary' as const },
                             ].map((item, idx) => (
                                 <div key={idx} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/50 backdrop-blur-sm">
@@ -330,7 +338,7 @@ const BlockMap: React.FC = () => {
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-center">
                             {[
                                 { label: 'Total Area', value: '35 ha', icon: FaMapMarkerAlt },
-                                { label: 'Total Trees', value: '3,500', icon: FaTree },
+                                { label: 'Seedlings in Nursery', value: '4,200', icon: FaSeedling },
                                 { label: 'Block Size', value: '100m × 100m', icon: FaTasks },
                                 { label: 'Tree Spacing', value: '10m × 10m', icon: FaSeedling },
                             ].map((item, idx) => (
@@ -467,12 +475,13 @@ const BlockMap: React.FC = () => {
                 </div>
 
                 {/* Summary Stats - Using InfoCard */}
-                <div className="mt-10 grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="mt-10 grid grid-cols-2 md:grid-cols-6 gap-4">
                     {[
                         { label: 'Cleared', count: clearedCount, total: blocks.length, icon: FaSeedling, variant: 'primary' as const },
                         { label: 'Plowed', count: plowedCount, total: blocks.length, icon: FaTractor, variant: 'accent' as const },
                         { label: 'Planted', count: plantedCount, total: blocks.length, icon: FaTree, variant: 'secondary' as const },
                         { label: 'Harvested', count: harvestedCount, total: plantedCount, icon: FaTractor, variant: 'secondary' as const },
+                        { label: 'Seedling', count: seedlingCount, total: blocks.length, icon: FaSeedling, variant: 'primary' as const },
                         { label: 'Not Cleared', count: notClearedCount, total: blocks.length, icon: FaHourglassHalf, variant: 'primary' as const },
                     ].map((stat, idx) => (
                         <motion.div
@@ -680,8 +689,8 @@ const BlockMap: React.FC = () => {
                                 {/* Header */}
                                 <div className="flex justify-between items-start mb-5">
                                     <div className="flex items-center gap-3">
-                                        <div className={`p-2.5 rounded-full ${getStatusColor(selectedBlock.status).icon}`}>
-                                            {getStatusIcon(selectedBlock.status)}
+                                        <div className={`p-2.5 rounded-full ${getStatusColor(getBlockStage(selectedBlock)).icon}`}>
+                                            {getStatusIcon(getBlockStage(selectedBlock))}
                                         </div>
                                         <Typography variant="h3" className="text-primary">
                                             Block {selectedBlock.blockName}
@@ -698,7 +707,8 @@ const BlockMap: React.FC = () => {
                                 {/* Block Details */}
                                 <div className="space-y-3">
                                     {[
-                                        { label: 'Status', value: selectedBlock.status },
+                                        { label: 'Status', value: getBlockStage(selectedBlock) },
+                                        ...(selectedBlock.seedlingDate ? [{ label: 'Seedlings', value: new Date(selectedBlock.seedlingDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }] : []),
                                         { label: 'Survival Rate', value: selectedBlock.survivalRate > 0 ? `${selectedBlock.survivalRate.toFixed(1)}%` : 'N/A' },
                                         { label: 'Trees', value: '100 trees (10×10 grid)' },
                                         { label: 'Area', value: '1.0 hectare (100m × 100m)' },

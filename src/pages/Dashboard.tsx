@@ -74,7 +74,17 @@ const Dashboard: React.FC = () => {
         const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
         const plowedBlocks = blocks.filter(b => b.status === 'PLOWED').length;
         const clearedBlocks = blocks.filter(b => b.status === 'CLEARED').length;
+        const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
         const notClearedBlocks = blocks.filter(b => b.status === 'NOT_CLEARED').length;
+        const stageWeights: Record<string, number> = {
+            NOT_CLEARED: 0,
+            SEEDLING: 1,
+            CLEARED: 2,
+            PLOWED: 3,
+            PLANTED: 4,
+            HARVESTED: 5,
+        };
+        const progressPercent = blocks.reduce((sum, block) => sum + (stageWeights[block.status] ?? 0), 0) / (totalBlocks * 5) * 100;
 
         // All blocks harvested = mature farm
         if (harvestedBlocks === totalBlocks) {
@@ -94,7 +104,7 @@ const Dashboard: React.FC = () => {
                         icon: FaTrophy,
                         color: 'text-yellow-500',
                         description: `${harvestCount} total harvests across ${harvestedBlocks} blocks — ${(totalHarvested / 1000).toFixed(1)}T produced`,
-                        progressPercent: 100,
+                        progressPercent,
                     };
                 }
                 return {
@@ -102,15 +112,14 @@ const Dashboard: React.FC = () => {
                     icon: FaChartLine,
                     color: 'text-green-600',
                     description: `${harvestedBlocks} blocks harvested · ${harvestCount} harvest(s) · ${(totalHarvested / 1000).toFixed(1)}T total yield`,
-                    progressPercent: 100,
+                    progressPercent,
                 };
             }
         }
 
         // Some harvested
         if (harvestedBlocks > 0 && harvestedBlocks < totalBlocks) {
-            const activeBlocks = harvestedBlocks + plantedBlocks + plowedBlocks + clearedBlocks;
-            const progressPercent = (activeBlocks / totalBlocks) * 100;
+            const activeBlocks = harvestedBlocks + plantedBlocks + plowedBlocks + clearedBlocks + seedlingBlocks;
             return {
                 stage: 'Active Production',
                 icon: FaTractor,
@@ -139,7 +148,7 @@ const Dashboard: React.FC = () => {
                         icon: FaTree,
                         color: 'text-green-500',
                         description: `${plantedBlocks} blocks planted · ${avgSurvival.toFixed(0)}% survival · trees establishing`,
-                        progressPercent: (plantedBlocks / totalBlocks) * 100,
+                        progressPercent,
                     };
                 }
                 return {
@@ -147,22 +156,31 @@ const Dashboard: React.FC = () => {
                     icon: FaTree,
                     color: 'text-green-600',
                     description: `${plantedBlocks} blocks maturing · first harvest expected soon`,
-                    progressPercent: (plantedBlocks / totalBlocks) * 100,
+                    progressPercent,
                 };
             }
         }
 
         // No work started
-        const progressedBlocks = harvestedBlocks + plantedBlocks + plowedBlocks + clearedBlocks;
-        const progressPercent = (progressedBlocks / totalBlocks) * 100;
+        const progressedBlocks = harvestedBlocks + plantedBlocks + plowedBlocks + clearedBlocks + seedlingBlocks;
 
-        if (progressedBlocks === 0) {
+        if (seedlingBlocks > 0 && harvestedBlocks === 0 && plantedBlocks === 0 && plowedBlocks === 0 && clearedBlocks === 0) {
+            return {
+                stage: 'Seedling',
+                icon: FaSeedling,
+                color: 'text-lime-600',
+                description: `${seedlingBlocks} blocks at the seedling stage — 4,200 seeds in nursery bags since 7 Aug 2026 · transplant March 2027`,
+                progressPercent,
+            };
+        }
+
+        if (progressedBlocks === 0 && notClearedBlocks === totalBlocks) {
             return {
                 stage: 'Pre-Development',
                 icon: FaClipboardList,
                 color: 'text-gray-500',
                 description: 'Farm planning & preparation — no blocks cleared yet',
-                progressPercent: 0,
+                progressPercent,
             };
         }
 
@@ -235,6 +253,10 @@ const Dashboard: React.FC = () => {
     const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
     const netProfit = totalRevenue - totalExpenses;
     const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+    const harvestedBlocks = blocks.filter(b => b.status === 'HARVESTED').length;
+    const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
+    const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
+    const harvestDenominator = plantedBlocks + harvestedBlocks;
 
     const pendingTasks = tasks.filter(t => t.status === 'PENDING');
     const inProgressTasks = tasks.filter(t => t.status === 'IN_PROGRESS');
@@ -416,7 +438,7 @@ const Dashboard: React.FC = () => {
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
                         <InfoCard
                             icon={FaTractor}
-                            title={`${blocks.filter(b => b.status === 'HARVESTED').length}/${blocks.filter(b => b.status === 'PLANTED' || b.status === 'HARVESTED').length}`}
+                            title={harvestDenominator > 0 ? `${harvestedBlocks}/${harvestDenominator}` : '—'}
                             subtitle="Blocks Harvested"
                             iconColor="text-accent"
                             showInfoBadge={false}
@@ -526,6 +548,7 @@ const Dashboard: React.FC = () => {
                                         <div className="flex gap-2 text-xs overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
                                             {[
                                                 { key: 'Pre-Development', label: 'Planning' },
+                                                { key: 'Seedling', label: 'Seedling' },
                                                 { key: 'Land Preparation', label: 'Clearing' },
                                                 { key: 'Soil Preparation', label: 'Plowing' },
                                                 { key: 'Active Planting', label: 'Planting' },
@@ -534,7 +557,7 @@ const Dashboard: React.FC = () => {
                                                 { key: 'Early Production', label: 'Production' },
                                                 { key: 'Mature Orchard', label: 'Mature' },
                                             ].map((s) => {
-                                                const stages = ['Pre-Development', 'Land Preparation', 'Soil Preparation', 'Active Planting', 'Young Orchard', 'Maturing Orchard', 'Early Production', 'Mature Orchard'];
+                                                const stages = ['Pre-Development', 'Seedling', 'Land Preparation', 'Soil Preparation', 'Active Planting', 'Young Orchard', 'Maturing Orchard', 'Early Production', 'Mature Orchard'];
                                                 const currentIdx = stages.indexOf(growth.stage);
                                                 const stageIdx = stages.indexOf(s.key);
                                                 const isCurrent = growth.stage === s.key;
@@ -639,7 +662,7 @@ const Dashboard: React.FC = () => {
                 )}
 
                 {/* Top 3 Performing Blocks */}
-                {blocks.length > 0 && (
+                {harvestedBlocks > 0 && (
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -719,20 +742,22 @@ const Dashboard: React.FC = () => {
                 )}
 
                 {/* Block Status Quick Summary */}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
                     {[
                         {
                             label: 'Harvested',
-                            count: blocks.filter(b => b.status === 'HARVESTED').length,
-                            total: blocks.filter(b => b.status === 'PLANTED' || b.status === 'HARVESTED').length,
+                            count: harvestedBlocks,
+                            total: harvestDenominator,
+                            title: harvestDenominator > 0 ? `${harvestedBlocks}/${harvestDenominator}` : '—',
                             icon: FaTractor,
                             iconColor: 'text-amber-500',
                             variant: 'secondary' as const
                         },
                         {
                             label: 'Planted',
-                            count: blocks.filter(b => b.status === 'PLANTED').length,
+                            count: plantedBlocks,
                             total: blocks.length,
+                            title: `${plantedBlocks}/${blocks.length}`,
                             icon: FaTree,
                             iconColor: 'text-green-500',
                             variant: 'secondary' as const
@@ -740,16 +765,28 @@ const Dashboard: React.FC = () => {
                         {
                             label: 'Ready to Harvest',
                             count: blocks.filter(b => (b.status === 'PLANTED' || b.status === 'HARVESTED') && b.survivalRate >= 85).length,
-                            total: blocks.filter(b => b.status === 'PLANTED' || b.status === 'HARVESTED').length,
+                            total: harvestDenominator,
+                            title: harvestDenominator > 0
+                                ? `${blocks.filter(b => (b.status === 'PLANTED' || b.status === 'HARVESTED') && b.survivalRate >= 85).length}/${harvestDenominator}`
+                                : '—',
                             icon: FaChartLine,
                             iconColor: 'text-primary',
                             variant: 'primary' as const
+                        },
+                        {
+                            label: 'Seedling',
+                            count: seedlingBlocks,
+                            total: blocks.length,
+                            title: `${seedlingBlocks}/${blocks.length}`,
+                            icon: FaSeedling,
+                            iconColor: 'text-lime-600',
+                            variant: 'secondary' as const
                         },
                     ].map((item, idx) => (
                         <motion.div key={idx} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 * idx }}>
                             <InfoCard
                                 icon={item.icon}
-                                title={`${item.count}/${item.total}`}
+                                title={item.title}
                                 subtitle={item.label}
                                 iconColor={item.iconColor}
                                 showInfoBadge={false}

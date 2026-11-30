@@ -4,7 +4,7 @@ import { IconType } from 'react-icons';
 
 interface FarmBlockProps {
     blockName: string;
-    status: 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED';
+    status: 'SEEDLING' | 'PLANTED' | 'PLOWED' | 'CLEARED' | 'NOT_CLEARED' | 'HARVESTED';
     survivalRate?: number;
     icon: React.ReactNode;
     colors: {
@@ -56,7 +56,7 @@ export const FarmBlock: React.FC<FarmBlockProps> = ({
                 </div>
 
                 {/* Survival Rate (only for planted blocks) */}
-                {status === 'PLANTED' && survivalRate !== undefined && (
+                {(status === 'PLANTED' || status === 'SEEDLING') && survivalRate !== undefined && (
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${colors.badge}`}>
                         {survivalRate.toFixed(0)}%
                     </span>
