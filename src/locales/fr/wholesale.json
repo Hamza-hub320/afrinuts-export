@@ -84,14 +84,14 @@
     "viewAll": "Voir toutes les FAQ"
   },
   "farmOs": {
-    "batchNote": "Testez notre traçabilité : demandez le lot <strong>AFN-FARM-ORG-260710-34D1</strong> lors de votre demande",
+    "batchNote": "Testez notre traçabilité : demandez le lot <strong>AFN-FARM-CONV-261120-4CD9FF</strong> lors de votre demande",
     "body": "Notre Farm OS sur mesure suit chaque bloc, chaque dépense et chaque récolte. Lorsque votre volume est expédié, nous n'expédions pas seulement des noix de cajou — nous expédions un dossier numérique indiquant exactement d'où elles viennent, quand elles ont été récoltées et comment elles ont été manipulées.",
     "cta": "Voir comment fonctionne la traçabilité",
     "title": "Demandez à votre fournisseur actuel des données de traçabilité au niveau du bloc. Nous attendrons."
   },
   "farmOsQuote": {
     "body": "Lorsque vous commandez chez AfriNuts, le rapport de traçabilité est extrait directement de Farm OS — pas créé après coup par quelqu'un dans un bureau. Le même système que nos gestionnaires de ferme utilisent. Les mêmes données que nos investisseurs voient.",
-    "cta": "Essayez la traçabilité avec le lot AFN-FARM-ORG-260710-34D1",
+    "cta": "Essayez la traçabilité avec le lot AFN-FARM-CONV-261120-4CD9FF",
     "title": "La plupart des fournisseurs envoient un certificat. Nous envoyons les données qui l'ont généré."
   },
   "logistics": {

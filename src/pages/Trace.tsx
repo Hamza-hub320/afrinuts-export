@@ -234,11 +234,11 @@ const TracePage: React.FC = () => {
 
                                     {/* Two Demo Buttons (Bottom - Side by Side) */}
                                     <div className="grid grid-cols-2 gap-3">
-                                        <button onClick={() => window.location.href = '/trace?batchId=AFN-FARM-ORG-260710-34D1'}
+                                        <button onClick={() => window.location.href = '/trace?batchId=AFN-FARM-CONV-261120-4CD9FF'}
                                                 className="relative border border-primary/40 text-primary hover:bg-primary/5 px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center justify-center gap-1.5 bg-white/50 backdrop-blur-sm">
                                             <FaFlask className="text-xs" />{t('demo.button')}
                                         </button>
-                                        <button onClick={() => window.location.href = '/trace?batchId=MB-20260710-085'}
+                                        <button onClick={() => window.location.href = '/trace?batchId=BULK-2026-05'}
                                                 className="relative border border-blue-400/40 text-blue-600 hover:bg-blue-50 px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center justify-center gap-1.5 bg-white/50 backdrop-blur-sm">
                                             <FaShip className="text-xs" />{t('demo.bulkButton', 'View Bulk Shipment')}
                                         </button>
@@ -361,7 +361,7 @@ const TracePage: React.FC = () => {
                                 <div className="space-y-4">
                                     <div className="bg-white/50 rounded-xl p-4 border border-white/30 text-center">
                         <span className="font-mono text-lg font-bold text-primary">
-                            AFN<span className="text-accent">-</span>FARM<span className="text-accent">-</span><span className="text-amber-600">ORG</span><span className="text-accent">-</span>260710<span className="text-accent">-</span>34D1
+                            AFN<span className="text-accent">-</span>FARM<span className="text-accent">-</span><span className="text-amber-600">CONV</span><span className="text-accent">-</span>261120<span className="text-accent">-</span>4CD9FF
                         </span>
                                     </div>
 
@@ -369,9 +369,9 @@ const TracePage: React.FC = () => {
                                         {[
                                             { code: 'AFN', label: t('batchIdExplainer.segments.afn') },
                                             { code: 'FARM', label: t('batchIdExplainer.segments.farm') },
-                                            { code: 'ORG', label: t('batchIdExplainer.segments.method') },
-                                            { code: '260710', label: t('batchIdExplainer.segments.date') },
-                                            { code: '34D1', label: t('batchIdExplainer.segments.unique') },
+                                            { code: 'CONV', label: t('batchIdExplainer.segments.method') },
+                                            { code: '261120', label: t('batchIdExplainer.segments.date') },
+                                            { code: '4CD9FF', label: t('batchIdExplainer.segments.unique') },
                                         ].map((item, i) => (
                                             <div key={i} className="bg-white/40 rounded-lg p-2 border border-white/20">
                                                 <div className="font-mono font-bold text-primary text-xs">{item.code}</div>

@@ -84,14 +84,14 @@
     "viewAll": "View all FAQs"
   },
   "farmOs": {
-    "batchNote": "Test our traceability: ask for batch <strong>AFN-FARM-ORG-260710-34D1</strong> when you inquire",
+    "batchNote": "Test our traceability: ask for batch <strong>AFN-FARM-CONV-261120-4CD9FF</strong> when you inquire",
     "body": "Our custom-built Farm OS tracks every block, every expense, and every harvest. When your volume ships, we don't just ship cashews — we ship a digital record of exactly where they came from, when they were harvested, and how they were handled.",
     "cta": "See How Traceability Works",
     "title": "Ask Your Current Supplier for Block-Level Traceability Data. We'll Wait."
   },
   "farmOsQuote": {
     "body": "When you order from AfriNuts, the traceability report is pulled directly from Farm OS — not created after the fact by someone in an office. Same system our farm managers use. Same data our investors see.",
-    "cta": "Try traceability with batch AFN-FARM-ORG-260710-34D1",
+    "cta": "Try traceability with batch AFN-FARM-CONV-261120-4CD9FF",
     "title": "Most Suppliers Send a Certificate. We Send the Data That Generated It."
   },
   "hero": {
