@@ -288,7 +288,13 @@ const BuyerDashboard: React.FC = () => {
         getBuyerPortalData('complianceProgrammes')
             .then((data: { programmes?: BuyerComplianceProgramme[]; error?: string }) => {
                 if (!Array.isArray(data.programmes)) throw new Error(data.error || 'Could not load compliance programmes.');
-                if (!cancelled) setComplianceProgrammes(data.programmes);
+                if (!cancelled) {
+                    setComplianceProgrammes(data.programmes);
+                    setSelectedComplianceId(current => current ?? (
+                        data.programmes!.find(programme => programme.effectiveStatus !== 'NOT_STARTED')
+                        || data.programmes![0]
+                    )?.certificationId ?? null);
+                }
             })
             .catch((err: any) => {
                 if (!cancelled) setComplianceError(err.message || 'Could not load compliance programmes.');
@@ -531,7 +537,7 @@ const BuyerDashboard: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-hide">
+                                    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
                                         {/* Bulk Groups */}
                                         {filteredMasters.map((group) => {
                                             const isOpen = openBulkIds.has(group.master.masterBatchNumber);
@@ -672,7 +678,7 @@ const BuyerDashboard: React.FC = () => {
 
                         {complianceError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{complianceError}</div>}
 
-                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr] items-start">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_1fr] items-start">
                             <div className="space-y-3">
                                 {complianceListLoading ? (
                                     <GlassCard><div className="py-8 text-center text-sm text-gray-500">Loading programmes…</div></GlassCard>
@@ -684,7 +690,7 @@ const BuyerDashboard: React.FC = () => {
                                             type="button"
                                             onClick={() => setSelectedComplianceId(programme.certificationId)}
                                             aria-current={selectedComplianceId === programme.certificationId ? 'true' : undefined}
-                                            className={`w-full rounded-2xl p-5 text-left transition-colors ${selectedComplianceId === programme.certificationId ? 'bg-white/50' : 'hover:bg-white/35'}`}
+                                            className={`w-full rounded-2xl px-4 py-3 text-left transition-colors ${selectedComplianceId === programme.certificationId ? 'bg-white/50' : 'hover:bg-white/35'}`}
                                         >
                                             <div className="flex items-start justify-between gap-3">
                                                 <div>
@@ -694,12 +700,9 @@ const BuyerDashboard: React.FC = () => {
                                                 <BuyerComplianceStatus status={programme.effectiveStatus} />
                                             </div>
                                             {programme.milestones.length > 0 && (
-                                                <div className="mt-3 space-y-1 border-t border-gray-200/70 pt-3">
-                                                    {programme.milestones.slice(-3).map((milestone, index) => (
-                                                        <div key={`${programme.certificationId}-${milestone.label}-${index}`} className="flex justify-between gap-3 text-xs text-gray-600">
-                                                            <span>{milestone.label}</span><span>{complianceDate(milestone.date)}</span>
-                                                        </div>
-                                                    ))}
+                                                <div className="mt-2 flex justify-between gap-3 text-xs text-gray-600">
+                                                    <span>{programme.milestones[programme.milestones.length - 1].label}</span>
+                                                    <span>{complianceDate(programme.milestones[programme.milestones.length - 1].date)}</span>
                                                 </div>
                                             )}
                                         </button>
@@ -801,7 +804,7 @@ const BuyerDashboard: React.FC = () => {
                                     </GlassCard>
                                 ) : (
                                     <GlassCard>
-                                        <div className="flex flex-col items-center justify-center p-12 text-center">
+                                        <div className="flex flex-col items-center justify-center py-8 text-center">
                                             <FaSearch className="mb-4 text-3xl text-primary/30" />
                                             <Typography variant="h4" className="mb-1 text-gray-900">Select a programme</Typography>
                                             <Typography variant="body" className="text-gray-500">Choose a certification programme to view its status, milestones, and buyer evidence.</Typography>
