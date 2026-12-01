@@ -313,9 +313,10 @@ const InvestorPortal: React.FC = () => {
                                     <div className="bg-white/40 rounded-xl p-3 border border-white/30">
                                         <h4 className="font-medium text-primary mb-1">Farm Status</h4>
                                         <p>
-                                            {blocksList.filter((b: any) => b.status === 'HARVESTED').length} of{' '}
-                                            {blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} planted blocks
-                                            have been harvested, producing{' '}
+                                            {blocksList.filter((b: any) => b.status === 'SEEDLING').length} of{' '}
+                                            {blocksList.length} blocks in nursery (4,200 seeds sown 7 August 2026, transplant March 2027).{' '}
+                                            {blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} planted,{' '}
+                                            {blocksList.filter((b: any) => b.status === 'HARVESTED').length} harvested, producing{' '}
                                             {blocksList.reduce((s: number, b: any) => s + (b.totalHarvestQuantity || 0), 0) > 0
                                                 ? `${(blocksList.reduce((s: number, b: any) => s + (b.totalHarvestQuantity || 0), 0) / 1000).toFixed(1)}T`
                                                 : '—'} of cashews.
@@ -337,11 +338,12 @@ const InvestorPortal: React.FC = () => {
                                     <div className="bg-white/40 rounded-xl p-3 border border-white/30">
                                         <h4 className="font-medium text-primary mb-1">Outlook</h4>
                                         <p>
-                                            {blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length < 35
-                                                ? `${35 - blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} blocks remaining to develop. `
-                                                : 'All 35 blocks planted. '}
-                                            Trees entering peak production window.
-                                            Revenue projected to grow as more blocks mature.
+                                            {blocksList.filter((b: any) => b.status === 'SEEDLING').length > 0
+                                                ? `${blocksList.filter((b: any) => b.status === 'SEEDLING').length} blocks in nursery, transplanting March 2027. First harvest expected ~2029. `
+                                                : blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length < 35
+                                                    ? `${35 - blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} blocks remaining to develop. `
+                                                    : 'All 35 blocks planted. '}
+                                            Revenue projected to grow as the orchard matures.
                                         </p>
                                     </div>
                                 </div>
@@ -402,8 +404,10 @@ const InvestorPortal: React.FC = () => {
                                 },
                                 {
                                     icon: FaTree,
-                                    title: `${blocksList.filter((b: any) => b.status === 'HARVESTED').length}/${blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length}`,
-                                    subtitle: 'Blocks Harvested',
+                                    title: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                        ? `${blocksList.filter((b: any) => b.status === 'SEEDLING').length}/${blocksList.length}`
+                                        : `${blocksList.filter((b: any) => b.status === 'HARVESTED').length}/${blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length}`,
+                                    subtitle: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0 ? 'Blocks in Nursery' : 'Blocks Harvested',
                                     variant: 'primary' as const
                                 }
                             ].map((kpi, idx) => (
@@ -725,10 +729,14 @@ const InvestorPortal: React.FC = () => {
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                         {[
                                             {
-                                                label: 'Blocks Harvested',
-                                                value: blocksList.filter((b: any) => b.status === 'HARVESTED').length,
-                                                total: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length,
-                                                hint: 'of planted blocks'
+                                                label: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0 ? 'Blocks in Nursery' : 'Blocks Harvested',
+                                                value: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                                    ? blocksList.filter((b: any) => b.status === 'SEEDLING').length
+                                                    : blocksList.filter((b: any) => b.status === 'HARVESTED').length,
+                                                total: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                                    ? blocksList.length
+                                                    : blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length,
+                                                hint: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0 ? 'seedlings since Aug 2026' : 'of planted blocks'
                                             },
                                             {
                                                 label: 'Total Harvests',
@@ -1052,6 +1060,22 @@ const InvestorPortal: React.FC = () => {
                                         const currentYear = new Date().getFullYear();
                                         const plantedBlocks = blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length;
                                         const harvestedBlocks = blocksList.filter((b: any) => b.status === 'HARVESTED').length;
+                                        // Real timeline: nursery through 2026, transplant 2027, young orchard 2028, first harvest ~2029.
+                                        const seedlingBlocks = blocksList.filter((b: any) => b.status === 'SEEDLING').length;
+                                        const forecastForYear = (year: number) => {
+                                            if (year <= 2026) return {
+                                                blocks: harvestedBlocks,
+                                                note: seedlingBlocks > 0
+                                                    ? `${seedlingBlocks} blocks in nursery · transplant March 2027`
+                                                    : `${harvestedBlocks} of ${plantedBlocks} planted blocks harvested`,
+                                            };
+                                            if (year === 2027) return { blocks: 0, note: 'Transplant year · first harvest ~2029' };
+                                            if (year === 2028) return { blocks: 0, note: 'Young orchard · first harvest ~2029' };
+                                            return {
+                                                blocks: Math.min(plantedBlocks + 5, 35),
+                                                note: `${Math.min(plantedBlocks + 5, 35)} blocks projected · 15% yield growth`,
+                                            };
+                                        };
 
                                         // Own farm revenue only (supplierId === 10)
                                         const ownFarmRevenue = revenues
@@ -1074,26 +1098,26 @@ const InvestorPortal: React.FC = () => {
                                             {
                                                 year: currentYear,
                                                 label: 'Current Year',
-                                                blocks: harvestedBlocks,
+                                                blocks: forecastForYear(currentYear).blocks,
                                                 revenue: ownFarmRevenue,
                                                 profit: ownFarmProfit,
-                                                note: `${harvestedBlocks} of ${plantedBlocks} planted blocks harvested`
+                                                note: forecastForYear(currentYear).note
                                             },
                                             {
                                                 year: currentYear + 1,
                                                 label: 'Next Year',
-                                                blocks: Math.min(plantedBlocks + 5, 35),
-                                                revenue: Math.round(avgRevenuePerBlock * Math.min(plantedBlocks + 5, 35) * 1.15),
-                                                profit: Math.round(avgProfitPerBlock * Math.min(plantedBlocks + 5, 35) * 1.15),
-                                                note: `${Math.min(plantedBlocks + 5, 35)} blocks projected · 15% yield growth`
+                                                blocks: forecastForYear(currentYear + 1).blocks,
+                                                revenue: currentYear + 1 < 2029 ? 0 : Math.round(avgRevenuePerBlock * Math.min(plantedBlocks + 5, 35) * 1.15),
+                                                profit: currentYear + 1 < 2029 ? 0 : Math.round(avgProfitPerBlock * Math.min(plantedBlocks + 5, 35) * 1.15),
+                                                note: forecastForYear(currentYear + 1).note
                                             },
                                             {
                                                 year: currentYear + 2,
                                                 label: 'Year 3',
-                                                blocks: 35,
-                                                revenue: Math.round(avgRevenuePerBlock * 35 * 1.30),
-                                                profit: Math.round(avgProfitPerBlock * 35 * 1.30),
-                                                note: 'Full 35-block maturity · 30% cumulative growth'
+                                                blocks: forecastForYear(currentYear + 2).blocks,
+                                                revenue: currentYear + 2 < 2029 ? 0 : Math.round(avgRevenuePerBlock * 35 * 1.30),
+                                                profit: currentYear + 2 < 2029 ? 0 : Math.round(avgProfitPerBlock * 35 * 1.30),
+                                                note: forecastForYear(currentYear + 2).note
                                             },
                                         ].map((proj, idx) => (
                                             <motion.div
@@ -1127,7 +1151,7 @@ const InvestorPortal: React.FC = () => {
                                             revenues.filter(r => r.supplierId === 10).reduce((s, r) => s + (r.totalAmount || 0), 0)
                                         )} FCFA.
                                         Supplier trading revenue is excluded from this projection.
-                                        As trees mature and more blocks are planted, farm production is expected to grow 15-30% annually.
+                                        Farm revenue begins with the first harvest, expected ~2029, after transplanting in March 2027.
                                     </p>
                                 </div>
                             </InfoCard>
@@ -1251,10 +1275,16 @@ const InvestorPortal: React.FC = () => {
                             {[
                                 {
                                     icon: FaTree,
-                                    title: `${blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} Blocks Planted`,
+                                    title: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                        ? `${blocksList.filter((b: any) => b.status === 'SEEDLING').length} Blocks in Nursery`
+                                        : `${blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} Blocks Planted`,
                                     subtitle: 'Farm Development',
-                                    description: `${blocksList.filter((b: any) => b.status === 'HARVESTED').length} harvesting`,
-                                    note: `${blocksList.length - blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} remaining to develop`,
+                                    description: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                        ? '4,200 seedlings · sown Aug 2026'
+                                        : `${blocksList.filter((b: any) => b.status === 'HARVESTED').length} harvesting`,
+                                    note: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0
+                                        ? 'Transplant March 2027 · first harvest ~2029'
+                                        : `${blocksList.length - blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length} remaining to develop`,
                                     variant: 'primary' as const
                                 },
                                 {
