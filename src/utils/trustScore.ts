@@ -24,6 +24,7 @@ export interface TrustInput {
         weightKg?: number;
         qualityScore?: number;
         rcnQualityScore?: number;
+        intakeRcnQualityScore?: number;
         kernelQualityScore?: number;
         defectiveRate?: number;
         moistureContent?: number;
@@ -107,13 +108,13 @@ function parseAflatoxin(testResults?: string, aflatoxinPpb?: number): number | n
 }
 
 function computeQuality(batches: TrustInput['batches']): number | null {
-    const scored = batches.filter(b =>
-        (typeof b.rcnQualityScore === 'number' && b.rcnQualityScore > 0) ||
-        (typeof b.qualityScore === 'number' && b.qualityScore > 0)
-    );
+    const scored = batches.filter(b => typeof b.intakeRcnQualityScore === 'number'
+        ? b.intakeRcnQualityScore > 0
+        : ((typeof b.rcnQualityScore === 'number' && b.rcnQualityScore > 0) ||
+            (typeof b.qualityScore === 'number' && b.qualityScore > 0)));
     if (scored.length === 0) return null;
 
-    const scores = scored.map(b => b.rcnQualityScore ?? b.qualityScore ?? 0);
+    const scores = scored.map(b => b.intakeRcnQualityScore ?? b.rcnQualityScore ?? b.qualityScore ?? 0);
     const avgScore = scores.reduce((s, v) => s + v, 0) / scores.length;
 
     const withMoisture = batches.filter(b => typeof b.moistureContent === 'number' && b.moistureContent > 0);

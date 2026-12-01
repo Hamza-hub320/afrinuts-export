@@ -199,6 +199,11 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                                     {batch.qualityGrade}
                                 </span>
                             )}
+                            {batch.intakeGrade && batch.intakeGrade !== batch.qualityGrade && (
+                                <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700">
+                                    Intake: {batch.intakeGrade}{batch.regradeNote ? ` · ${batch.regradeNote}` : ''}
+                                </span>
+                            )}
                             <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
                                 <span className="w-2 h-2 rounded-full bg-green-500" />
                                 {status.replace(/_/g, ' ')}

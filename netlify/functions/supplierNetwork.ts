@@ -582,7 +582,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             db.collection('farms').doc(fid).collection('suppliers').get(),
             db.collection('farms').doc(fid).collection('rcn_quality_batches')
                 .select(
-                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
@@ -591,7 +591,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 .get(),
             db.collection('farms').doc(fid).collection('kernel_quality_batches')
                 .select(
-                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'supplierId', 'productType', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
@@ -622,6 +622,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 weightKg: data.weightKg,
                 qualityScore: data.qualityScore,
                 rcnQualityScore: data.rcnQualityScore,
+                intakeGrade: data.intakeGrade,
+                intakeRcnQualityScore: data.intakeRcnQualityScore,
+                regradeGrade: data.regradeGrade,
+                regradeRcnQualityScore: data.regradeRcnQualityScore,
+                regradeDate: data.regradeDate,
+                regradeBy: data.regradeBy,
+                regradeNote: data.regradeNote,
                 defectiveRate: data.defectiveRate,
                 moistureContent: data.moistureContent,
                 korGPerKg: data.korGPerKg,
@@ -646,6 +653,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 weightKg: data.weightKg,
                 qualityScore: data.qualityScore,
                 rcnQualityScore: data.rcnQualityScore,
+                intakeGrade: data.intakeGrade,
+                intakeRcnQualityScore: data.intakeRcnQualityScore,
+                regradeGrade: data.regradeGrade,
+                regradeRcnQualityScore: data.regradeRcnQualityScore,
+                regradeDate: data.regradeDate,
+                regradeBy: data.regradeBy,
+                regradeNote: data.regradeNote,
                 defectiveRate: data.defectiveRate,
                 moistureContent: data.moistureContent,
                 korGPerKg: data.korGPerKg,
@@ -823,7 +837,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             db.collection('farms').doc(fid)
                 .collection('rcn_quality_batches')
                 .select(
-                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
@@ -832,7 +846,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             db.collection('farms').doc(fid)
                 .collection('kernel_quality_batches')
                 .select(
-                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                    'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
@@ -1054,7 +1068,7 @@ async function buildNetworkSummary(fid: string) {
         const batchesSnap = await db.collection('farms').doc(fid)
             .collection('rcn_quality_batches')
             .select(
-                'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore',
+                'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                 'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                 'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                 'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
