@@ -214,7 +214,7 @@ function BuyerComplianceSummaryView({ summary, label }: { summary: BuyerComplian
 }
 
 // ── GlassCard (matches AdminBuyers) ──
-const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
     <motion.div
         className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
         style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
@@ -228,7 +228,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
         <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px] group-hover:translate-z-[-10px] transition-all duration-500" />
         <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40 group-hover:opacity-60 transition-opacity duration-500" />
         <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)] group-hover:shadow-[inset_0_4px_16px_rgba(0,0,0,0.12)] transition-shadow duration-500" />
-        <div className="relative z-10 p-5">{children}</div>
+        <div className={`relative z-10 p-5 ${bodyClassName}`}>{children}</div>
     </motion.div>
 );
 
@@ -518,7 +518,7 @@ const BuyerDashboard: React.FC = () => {
 
                             {/* ── LEFT SIDEBAR ── */}
                             <aside className="lg:sticky lg:top-[90px] lg:max-h-[calc(100vh-120px)]">
-                                <GlassCard className="!p-0 flex flex-col max-h-[calc(100vh-120px)]">
+                                <GlassCard className="!p-0 flex flex-col max-h-[calc(100vh-120px)]" bodyClassName="flex min-h-0 flex-1 flex-col">
                                     <div className="p-4 border-b border-white/30">
                                         <div className="flex justify-between items-center mb-4">
                                             <Typography variant="h4" className="font-bold text-gray-900">
