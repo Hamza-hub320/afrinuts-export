@@ -50,6 +50,13 @@ export interface MyBatch {
     gradingMethod?: string;
     certifications: string[];
     qualityGrade?: string;
+    intakeGrade?: string | null;
+    intakeRcnQualityScore?: number | null;
+    regradeGrade?: string | null;
+    regradeRcnQualityScore?: number | null;
+    regradeDate?: string | null;
+    regradeBy?: string | null;
+    regradeNote?: string | null;
     digitalSignature?: any;
     qualityScore?: number;
     testResults?: any;
