@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Fragment } from 'react';
+import React, { useEffect, useState, Fragment, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
     FaUsers, FaStar, FaBox, FaCheckCircle, FaTimesCircle,
@@ -27,7 +27,7 @@ import SupplierMap from '@/components/SupplierMap/SupplierMap';
 import Sparkline from '@/components/Sparkline/Sparkline';
 import { GiFarmer } from 'react-icons/gi';
 import { TrustPanel } from '@/components/TrustBadge/TrustPanel';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 interface Supplier {
     id: string;
@@ -125,6 +125,9 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
 
 const SupplierManagement: React.FC = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const supplierParam = searchParams.get('supplier');
+    const handledSupplierParam = useRef<string | null>(null);
 
     const [summary, setSummary] = useState<any>(null);
     const [summaryLoading, setSummaryLoading] = useState(true);
@@ -327,6 +330,13 @@ const SupplierManagement: React.FC = () => {
             setModalLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!supplierParam || tableLoading || handledSupplierParam.current === supplierParam) return;
+        handledSupplierParam.current = supplierParam;
+        const match = tableRows.find(supplier => String(supplier.id) === supplierParam);
+        if (match) void openSupplierDetail(match);
+    }, [supplierParam, tableLoading, tableRows, openSupplierDetail]);
 
     // ---- Stub: no writes ----
     const [recalcProgress, setRecalcProgress] = useState<{ done: number; total: number | null } | null>(null);

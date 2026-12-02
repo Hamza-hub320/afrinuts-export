@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Fragment } from 'react';
+import React, { useEffect, useState, Fragment, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -31,6 +31,7 @@ import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import { getSupplierData } from '../services/api';
 import { Dialog, Transition } from '@headlessui/react';
+import { useSearchParams } from 'react-router-dom';
 import {GiFarmer} from "react-icons/gi";
 
 interface Batch {
@@ -168,6 +169,9 @@ const READINESS_RULES = {
 };
 
 const Batches: React.FC = () => {
+    const [searchParams] = useSearchParams();
+    const batchParam = searchParams.get('batch');
+    const handledBatchParam = useRef<string | null>(null);
     const [batches, setBatches] = useState<Batch[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -226,6 +230,13 @@ const Batches: React.FC = () => {
             setModalLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (!batchParam || loading || handledBatchParam.current === batchParam) return;
+        handledBatchParam.current = batchParam;
+        const match = batches.find(batch => batch.batchNumber === batchParam);
+        if (match) void openBatchDetail(match);
+    }, [batchParam, batches, loading, openBatchDetail]);
 
     const parseTestResults = (json: string) => {
         try { return JSON.parse(json); } catch { return {}; }

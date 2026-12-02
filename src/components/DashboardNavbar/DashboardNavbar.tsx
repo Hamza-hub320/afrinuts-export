@@ -4,10 +4,11 @@ import {
     FaBars,
     FaTimes,
     FaSignOutAlt,
-    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate
+    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate, FaShieldAlt, FaBell
 } from 'react-icons/fa';
 import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
+import IntegrityBell from './IntegrityBell';
 
 const DashboardNavbar: React.FC = () => {
     const { user, logout } = useAuth();
@@ -50,6 +51,7 @@ const DashboardNavbar: React.FC = () => {
         { path: '/farm-os', icon: FaMobile, label: 'AOS' },
         { path: '/dashboard/suppliers', icon: GiFarmer, label: 'Suppliers' },
         { path: '/dashboard/compliance', icon: FaCertificate, label: 'Compliance', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
+        { path: '/dashboard/integrity', icon: FaShieldAlt, label: 'Integrity', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
         { path: '/dashboard/batches', icon: FaBox, label: 'Batches' },
         { path: '/dashboard/buyers', icon: FaUsers, label: 'Buyers' },
         { path: '/dashboard/settings', icon: FaCog, label: 'Settings' },
@@ -90,6 +92,7 @@ const DashboardNavbar: React.FC = () => {
                         <span className="text-[10px] text-gray-400 bg-white/50 backdrop-blur-sm px-2 py-0.5 rounded-full font-medium">
                             {user?.role || 'User'}
                         </span>
+                        <IntegrityBell icon={FaBell} />
                         <button
                             onClick={handleLogout}
                             className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-gray-400 hover:text-red-500 hover:bg-white/60 transition-all"
@@ -114,6 +117,7 @@ const DashboardNavbar: React.FC = () => {
                             <span className="text-[10px] text-gray-400 bg-white/40 backdrop-blur-sm px-2 py-0.5 rounded-full">
                                 {user?.role || 'User'}
                             </span>
+                            <IntegrityBell icon={FaBell} />
                             <button
                                 onClick={() => setMobileOpen(!mobileOpen)}
                                 className="p-1.5 rounded-lg text-gray-600 hover:text-primary hover:bg-white/60 transition-colors"
