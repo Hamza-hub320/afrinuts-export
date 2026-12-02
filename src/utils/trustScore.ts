@@ -266,7 +266,7 @@ export function computeTrustScore(input: TrustInput): TrustResult {
         delivery: computeDelivery(deliveryInput),
         traceability: computeTraceability({ ...input, batches: rcnGradedBatches }),
         compliance: computeCompliance(trustInput),
-        sustainability: computeSustainability(trustInput),
+        sustainability: computeSustainability({ ...input, batches: rcnGradedBatches }),
         cooperation: computeCooperation(trustInput),
     };
 
