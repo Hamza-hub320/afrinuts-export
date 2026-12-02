@@ -6,28 +6,11 @@ import { db } from './_lib/firebase';
 const FARM_ID = '1';
 const INTERNAL_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
 const ASSIGN_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER']);
-const ROLE_TO_PERSON: Record<string, { name: string; role: string }> = {
-    CFO: { name: 'Sekou Hakim', role: 'MANAGER' },
-    COO: { name: 'Sekou Hakim', role: 'MANAGER' },
-    FARM_DIRECTOR: { name: 'Souleymane Sangare', role: 'MANAGER' },
-    COMMERCIAL_DIRECTOR: { name: 'Muhamadue A Kouyate', role: 'MANAGER' },
-    CTO: { name: 'Alassana Bah', role: 'MANAGER' },
-    COMPLIANCE_OFFICER: { name: 'Mohamed Beniken', role: 'COMPLIANCE_OFFICER' },
-    OWNER: { name: 'Hamza Sangare', role: 'OWNER' },
-    CEO: { name: 'Hamza Sangare', role: 'CEO' },
+const ROLE_LABEL: Record<string, string> = {
+    CFO: 'CFO', COO: 'COO', FARM_DIRECTOR: 'Farm Director', COMMERCIAL_DIRECTOR: 'Commercial Director',
+    CTO: 'CTO', COMPLIANCE_OFFICER: 'Compliance Officer', OWNER: 'Owner', CEO: 'CEO',
 };
-const PERSON_TO_LABEL: Record<string, string> = {
-    'Sekou Hakim|MANAGER': 'CFO / COO',
-    'Souleymane Sangare|MANAGER': 'Farm Director',
-    'Muhamadue A Kouyate|MANAGER': 'Commercial Director',
-    'Alassana Bah|MANAGER': 'CTO',
-    'Mohamed Beniken|COMPLIANCE_OFFICER': 'Compliance Officer',
-    'Hamza Sangare|OWNER': 'Owner',
-    'Hamza Sangare|CEO': 'CEO',
-};
-const ELIGIBLE_OWNERS = new Set(
-    Object.values(ROLE_TO_PERSON).map(person => `${person.name}|${person.role}`),
-);
+const businessRoleLabel = (roles: string[]) => roles.map(role => ROLE_LABEL[role] || role).join(' / ');
 const headers = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -165,8 +148,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
             }
             const ownerData = ownerDoc.data() || {};
             const ownerName = String(ownerData.displayName || ownerData.name || '');
-            const ownerRole = String(ownerData.role || '');
-            if (!ownerDoc.exists || !ELIGIBLE_OWNERS.has(`${ownerName}|${ownerRole}`)) {
+            const ownerBusinessRoles = Array.isArray(ownerData.businessRoles)
+                ? ownerData.businessRoles.map((role: unknown) => String(role))
+                : [];
+            if (!ownerDoc.exists || ownerBusinessRoles.length === 0) {
                 return response(400, { error: 'invalid_owner' });
             }
 
@@ -179,7 +164,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 status: 'ASSIGNED',
                 actor: actorName,
                 at: now,
-                notes: `Assigned to ${ownerName} (${PERSON_TO_LABEL[`${ownerName}|${ownerRole}`]})`,
+                notes: `Assigned to ${ownerName} (${businessRoleLabel(ownerBusinessRoles)})`,
             });
             await findingRef.update({
                 ownerId: ownerUid,

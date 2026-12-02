@@ -23,6 +23,7 @@ interface UserRecord {
     email: string;
     displayName: string;
     role: string;
+    businessRoles?: string[];
     investorTier?: string | null;
     disabled: boolean;
     lastSignIn: string;
@@ -34,11 +35,14 @@ interface UserRecord {
 
 const ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'FIELD_OFFICER', 'MANAGER', 'INVESTOR'];
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'];
+const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO']);
+const normalizeBusinessRoles = (value: string) => [...new Set(value.split(',').map(role => role.trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
 
 const AdminUsers: React.FC = () => {
     const [users, setUsers] = useState<UserRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState('');
+    const [businessRoleDrafts, setBusinessRoleDrafts] = useState<Record<string, string>>({});
 
     const fetchUsers = async () => {
         try {
@@ -49,7 +53,10 @@ const AdminUsers: React.FC = () => {
                 body: JSON.stringify({ action: 'listUsers' }),
             });
             const data = await response.json();
-            if (data.users) setUsers(data.users);
+            if (data.users) {
+                setUsers(data.users);
+                setBusinessRoleDrafts(Object.fromEntries(data.users.map((user: UserRecord) => [user.uid, (user.businessRoles || []).join(', ')])));
+            }
         } catch (error) {
             console.error('Error fetching users:', error);
         } finally {
@@ -71,6 +78,39 @@ const AdminUsers: React.FC = () => {
             setMessage(`Role updated to ${role}`);
             fetchUsers();
         }
+    };
+
+    const handleBusinessRolesChange = async (uid: string) => {
+        const businessRoles = normalizeBusinessRoles(businessRoleDrafts[uid] || '');
+        const token = await auth.currentUser?.getIdToken();
+        const response = await fetch('/.netlify/functions/manageUsers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'setBusinessRoles', uid, businessRoles }),
+        });
+        const data = await response.json();
+        if (data.success) {
+            setMessage('Business roles updated');
+            await fetchUsers();
+        }
+    };
+
+    const businessRolesInput = (user: UserRecord) => {
+        const value = businessRoleDrafts[user.uid] ?? (user.businessRoles || []).join(', ');
+        const unknownRoles = normalizeBusinessRoles(value).filter(role => !KNOWN_BUSINESS_ROLES.has(role));
+        return (
+            <div>
+                <input
+                    value={value}
+                    onChange={event => setBusinessRoleDrafts(previous => ({ ...previous, [user.uid]: event.target.value }))}
+                    onBlur={() => void handleBusinessRolesChange(user.uid)}
+                    placeholder="Comma-separated, e.g. CFO, COO"
+                    aria-label={`Business roles for ${user.displayName || user.email}`}
+                    className="w-full min-w-[190px] rounded-lg border border-gray-200 bg-white/70 px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                {unknownRoles.length > 0 && <p className="mt-1 text-[10px] text-amber-700">Unknown role(s): {unknownRoles.join(', ')} — check the spelling, or save anyway for a new role.</p>}
+            </div>
+        );
     };
 
     const handleTierChange = async (uid: string, tier: string) => {
@@ -212,6 +252,7 @@ const AdminUsers: React.FC = () => {
                                     <tr className="border-b border-gray-200 text-left">
                                         <th className="pb-2 font-medium text-gray-600">User</th>
                                         <th className="pb-2 font-medium text-gray-600">Role</th>
+                                        <th className="pb-2 font-medium text-gray-600">Business roles</th>
                                         <th className="pb-2 font-medium text-gray-600">Tier</th>
                                         <th className="pb-2 font-medium text-gray-600">Status</th>
                                         <th className="pb-2 font-medium text-gray-600">Last Sign In</th>
@@ -253,6 +294,7 @@ const AdminUsers: React.FC = () => {
                                                     {ROLES.map(role => <option key={role} value={role}>{role}</option>)}
                                                 </select>
                                             </td>
+                                            <td className="py-3 pr-3">{businessRolesInput(user)}</td>
                                             <td className="py-3">
                                                 {user.role === 'INVESTOR' ? (
                                                     <select value={user.investorTier ?? ''} onChange={e => handleTierChange(user.uid, e.target.value)}
@@ -358,6 +400,10 @@ const AdminUsers: React.FC = () => {
                                                         {INVESTOR_TIERS.map(tier => <option key={tier} value={tier}>{tier}</option>)}
                                                     </select>
                                                 ) : <div className="mt-1 text-gray-500">—</div>}
+                                            </div>
+                                            <div className="col-span-2">
+                                                <span className="text-gray-500">Business roles</span>
+                                                <div className="mt-1">{businessRolesInput(user)}</div>
                                             </div>
                                             <div>
                                                 <span className="text-gray-500">Last Sign In</span>

@@ -19,6 +19,10 @@ const db = getFirestore();
 
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'] as const;
 type InvestorTier = typeof INVESTOR_TIERS[number];
+const normalizeBusinessRoles = (value: unknown): string[] => {
+    const entries = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+    return [...new Set(entries.map((entry: unknown) => String(entry).trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
+};
 
 export const handler: Handler = async (event: HandlerEvent) => {
     const headers = {
@@ -50,6 +54,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     email: data.email || '',
                     displayName: data.name || data.displayName || '',
                     role: data.role || 'INVESTOR',
+                    businessRoles: Array.isArray(data.businessRoles) ? data.businessRoles : [],
                     investorTier: data.investorTier ?? null,
                     disabled: data.isActive === false,
                     lastSignIn: data.lastLoginAt || null,
@@ -82,7 +87,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         // admin_events/{eventId}; farmId is a field on each doc.
         // ============================================================
         const recordAdminEvent = async (evt: {
-            type: 'ROLE_CHANGED' | 'ACCOUNT_CREATED' | 'ACCOUNT_DISABLED' | 'ACCOUNT_ENABLED' | 'INVESTOR_TIER_CHANGED';
+            type: 'ROLE_CHANGED' | 'BUSINESS_ROLES_CHANGED' | 'ACCOUNT_CREATED' | 'ACCOUNT_DISABLED' | 'ACCOUNT_ENABLED' | 'INVESTOR_TIER_CHANGED';
             targetUid: string;
             targetEmail: string;
             fromRole?: string | null;
@@ -156,6 +161,25 @@ export const handler: Handler = async (event: HandlerEvent) => {
             return {statusCode: 200, headers, body: JSON.stringify({success: true})};
         }
 
+        if (action === 'setBusinessRoles' && uid) {
+            const requestBody = JSON.parse(event.body || '{}');
+            const targetDoc = await db.collection('users').doc(uid).get();
+            if (!targetDoc.exists) {
+                return {statusCode: 404, headers, body: JSON.stringify({error: 'User not found'})};
+            }
+            const targetData = targetDoc.data() || {};
+            const businessRoles = normalizeBusinessRoles(requestBody.businessRoles);
+            const fromBusinessRoles = Array.isArray(targetData.businessRoles) ? targetData.businessRoles : [];
+            await db.collection('users').doc(uid).update({businessRoles});
+            await recordAdminEvent({
+                type: 'BUSINESS_ROLES_CHANGED',
+                targetUid: uid,
+                targetEmail: targetData.email || '',
+                reason: `Business roles: ${fromBusinessRoles.join(', ') || '(none)'} → ${businessRoles.join(', ') || '(none)'}`,
+            });
+            return {statusCode: 200, headers, body: JSON.stringify({success: true, businessRoles})};
+        }
+
         if (action === 'disableUser' && uid) {
             const {reason} = JSON.parse(event.body || '{}');
             const targetDoc = await db.collection('users').doc(uid).get();
@@ -185,7 +209,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'createUser') {
-            const {email: newEmail, role: newRole, investorTier: requestedInvestorTier} = JSON.parse(event.body || '{}');
+            const {email: newEmail, role: newRole, investorTier: requestedInvestorTier, businessRoles: requestedBusinessRoles} = JSON.parse(event.body || '{}');
+            const businessRoles = normalizeBusinessRoles(requestedBusinessRoles);
             if (!newEmail || !newRole) {
                 return {statusCode: 400, headers, body: JSON.stringify({error: 'email and role required'})};
             }
@@ -214,7 +239,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const targetDoc = await db.collection('users').doc(uidToUse).get();
                 const fromRole = targetDoc.exists ? (targetDoc.data()?.role ?? null) : null;
 
-                if (targetDoc.exists && fromRole === newRole) {
+                if (targetDoc.exists && fromRole === newRole && requestedBusinessRoles == null) {
                     return {
                         statusCode: 200,
                         headers,
@@ -235,17 +260,20 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         email: newEmail,
                         farmId: '1',
                         investorTier: tierToStore,
+                        ...(requestedBusinessRoles != null && {businessRoles}),
                         ...(targetDoc.exists ? {} : {createdAt: Date.now()}),
                     },
                     {merge: true}
                 );
-                await recordAdminEvent({
-                    type: 'ROLE_CHANGED',
-                    targetUid: uidToUse,
-                    targetEmail: newEmail,
-                    fromRole,
-                    toRole: newRole,
-                });
+                if (fromRole !== newRole) {
+                    await recordAdminEvent({
+                        type: 'ROLE_CHANGED',
+                        targetUid: uidToUse,
+                        targetEmail: newEmail,
+                        fromRole,
+                        toRole: newRole,
+                    });
+                }
                 return {
                     statusCode: 200,
                     headers,
@@ -261,6 +289,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 farmId: '1',
                 email: newEmail,
                 investorTier: tierToStore,
+                ...(requestedBusinessRoles != null && {businessRoles}),
             });
             await recordAdminEvent({
                 type: 'ACCOUNT_CREATED',

@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FaExclamationTriangle, FaSearch, FaShieldAlt } from 'react-icons/fa';
+import { FaExclamationTriangle, FaSearch, FaShieldAlt, FaEye, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 import { motion } from 'framer-motion';
+import type { IconType } from 'react-icons';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import Section from '@/components/Section/Section';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
-import { GlassCard } from '@/components/buyer/GlassCard';
 import { Typography } from '@/components/Typography/Typography';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import { callApi } from '@/services/api';
@@ -40,31 +40,31 @@ type Finding = {
     assignedBy: string | null;
     assignedAt: number | null;
 };
-type PortalUser = { uid: string; displayName: string; role: string };
+type PortalUser = { uid: string; displayName: string; role: string; businessRoles: string[] };
 
 const INTERNAL_ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'];
 const ASSIGN_ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER'];
-const ROLE_TO_PERSON: Record<string, { name: string; role: string }> = {
-    CFO: { name: 'Sekou Hakim', role: 'MANAGER' },
-    COO: { name: 'Sekou Hakim', role: 'MANAGER' },
-    FARM_DIRECTOR: { name: 'Souleymane Sangare', role: 'MANAGER' },
-    COMMERCIAL_DIRECTOR: { name: 'Muhamadue A Kouyate', role: 'MANAGER' },
-    CTO: { name: 'Alassana Bah', role: 'MANAGER' },
-    COMPLIANCE_OFFICER: { name: 'Mohamed Beniken', role: 'COMPLIANCE_OFFICER' },
-    OWNER: { name: 'Hamza Sangare', role: 'OWNER' },
-    CEO: { name: 'Hamza Sangare', role: 'CEO' },
+const ROLE_LABEL: Record<string, string> = {
+    CFO: 'CFO', COO: 'COO', FARM_DIRECTOR: 'Farm Director', COMMERCIAL_DIRECTOR: 'Commercial Director',
+    CTO: 'CTO', COMPLIANCE_OFFICER: 'Compliance Officer', OWNER: 'Owner', CEO: 'CEO',
 };
-const PERSON_TO_LABEL: Record<string, string> = {
-    'Sekou Hakim|MANAGER': 'CFO / COO',
-    'Souleymane Sangare|MANAGER': 'Farm Director',
-    'Muhamadue A Kouyate|MANAGER': 'Commercial Director',
-    'Alassana Bah|MANAGER': 'CTO',
-    'Mohamed Beniken|COMPLIANCE_OFFICER': 'Compliance Officer',
-    'Hamza Sangare|OWNER': 'Owner',
-    'Hamza Sangare|CEO': 'CEO',
+const businessRoleLabel = (roles: string[]) => roles.map(role => ROLE_LABEL[role] || role).join(' / ');
+const STATUS_ICON: Record<string, IconType> = {
+    OPEN: FaExclamationTriangle, UNDER_REVIEW: FaEye, RESOLVED: FaCheckCircle, REJECTED: FaTimesCircle,
 };
-const ELIGIBLE_OWNERS = new Set(
-    Object.values(ROLE_TO_PERSON).map(person => `${person.name}|${person.role}`),
+
+// ── GlassCard (matches BuyerDashboard) ──
+const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
+    <motion.div
+        className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
+        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+        whileHover={{ y: -5, scale: 1.01, boxShadow: '0 20px 35px -10px rgba(0, 0, 0, 0.2)', transition: { duration: 0.3 } }}
+    >
+        <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px] group-hover:translate-z-[-10px] transition-all duration-500" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40 group-hover:opacity-60 transition-opacity duration-500" />
+        <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)] group-hover:shadow-[inset_0_4px_16px_rgba(0,0,0,0.12)] transition-shadow duration-500" />
+        <div className={`relative z-10 p-5 ${bodyClassName}`}>{children}</div>
+    </motion.div>
 );
 const SEVERITY_ORDER: Record<string, number> = { Critical: 0, High: 1, Warning: 2, Medium: 3, Low: 4 };
 const DEFAULT_ROLE_BY_RULE: Record<string, string> = {
@@ -148,6 +148,7 @@ const Integrity: React.FC = () => {
                 uid: String(person.uid),
                 displayName: String(person.displayName || person.name || person.uid),
                 role: String(person.role || ''),
+                businessRoles: Array.isArray(person.businessRoles) ? person.businessRoles.map(String) : [],
             })));
         } catch (err: any) {
             setError(err?.message || 'Could not load integrity findings.');
@@ -182,7 +183,7 @@ const Integrity: React.FC = () => {
         .sort((a, b) => (SEVERITY_ORDER[a] ?? Number.MAX_SAFE_INTEGER) - (SEVERITY_ORDER[b] ?? Number.MAX_SAFE_INTEGER));
     const severityCounts = severities.map(severity => ({ severity, count: findings.filter(f => f.severity === severity).length }));
     const rules = [...new Set(findings.map(finding => finding.ruleCode).filter(Boolean))].sort();
-    const eligibleOwners = users.filter(person => ELIGIBLE_OWNERS.has(`${person.displayName}|${person.role}`));
+    const eligibleOwners = users.filter(person => person.businessRoles.length > 0);
     const userById = new Map(users.map(person => [person.uid, person]));
     const inheritedOwner = selected && findings
         .filter(finding => finding.status === 'RESOLVED'
@@ -193,10 +194,7 @@ const Integrity: React.FC = () => {
     const defaultRole = selected ? DEFAULT_ROLE_BY_RULE[selected.ruleCode] : undefined;
     const suggestedOwner = (inheritedOwner && userById.get(inheritedOwner.ownerId || ''))
         || eligibleOwners.find(person => person.uid === inheritedOwner?.ownerId)
-        || (defaultRole ? eligibleOwners.find(person => {
-            const target = ROLE_TO_PERSON[defaultRole];
-            return target && person.displayName === target.name && person.role === target.role;
-        }) : undefined);
+        || (defaultRole ? eligibleOwners.find(person => person.businessRoles.includes(defaultRole)) : undefined);
     const canAssign = ASSIGN_ROLES.includes(user?.role || '');
 
     useEffect(() => {
@@ -235,6 +233,12 @@ const Integrity: React.FC = () => {
             <DashboardNavbar />
             <Section fullHeight={false} className="flex items-center justify-center text-center min-h-[40vh] relative">
                 <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div variants={fadeIn}>
+                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
+                            <FaShieldAlt className="inline mr-3 text-accent" />
+                            Data Integrity
+                        </Typography>
+                    </motion.div>
                     <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
                         Integrity
                     </motion.h1>
@@ -275,7 +279,7 @@ const Integrity: React.FC = () => {
                         <>
                             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                                 {statusCounts.map(item => (
-                                    <InfoCard key={item.status} title={STATUS_LABEL[item.status]} variant="primary">
+                                    <InfoCard key={item.status} icon={STATUS_ICON[item.status]} iconColor="text-primary" title={STATUS_LABEL[item.status]} variant="primary">
                                         <div className="text-2xl font-bold text-gray-900">{item.count}</div>
                                     </InfoCard>
                                 ))}
@@ -289,7 +293,7 @@ const Integrity: React.FC = () => {
                             </div>
 
                             <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)]">
-                                <GlassCard className="min-w-0" minimal>
+                                <GlassCard className="min-w-0">
                                     <div className="mb-4 flex flex-col gap-3">
                                         <label className="relative block">
                                             <FaSearch className="absolute left-3 top-3 text-gray-400" />
@@ -328,7 +332,7 @@ const Integrity: React.FC = () => {
                                     </div>
                                 </GlassCard>
 
-                                <GlassCard className="min-w-0" minimal>
+                                <GlassCard className="min-w-0">
                                     {!selected ? (
                                         <div className="flex min-h-64 flex-col items-center justify-center text-center text-gray-500"><FaExclamationTriangle className="mb-3 text-3xl text-amber-500" /><p>Select a finding to view its details.</p></div>
                                     ) : (
@@ -361,12 +365,12 @@ const Integrity: React.FC = () => {
                                                 <h3 className="mb-2 font-bold text-gray-900">Owner</h3>
                                                 <p className="text-sm text-gray-800">{selected.ownerName || 'Unassigned'}</p>
                                                 {selected.assignedBy && <p className="mt-1 text-xs text-gray-500">Assigned by {userById.get(selected.assignedBy)?.displayName || selected.assignedBy} · {dateLabel(selected.assignedAt)}</p>}
-                                                {suggestedOwner && <p className="mt-2 text-sm text-gray-600">Suggested: {suggestedOwner.displayName} ({PERSON_TO_LABEL[`${suggestedOwner.displayName}|${suggestedOwner.role}`]})</p>}
+                                                {suggestedOwner && <p className="mt-2 text-sm text-gray-600">Suggested: {suggestedOwner.displayName} ({businessRoleLabel(suggestedOwner.businessRoles)})</p>}
                                                 {canAssign && (
                                                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                                                         <select value={ownerChoice} onChange={event => setOwnerChoice(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm">
                                                             <option value="">Choose an owner</option>
-                                                            {eligibleOwners.map(person => <option key={person.uid} value={person.uid}>{person.displayName} ({PERSON_TO_LABEL[`${person.displayName}|${person.role}`]})</option>)}
+                                                            {eligibleOwners.map(person => <option key={person.uid} value={person.uid}>{person.displayName} ({businessRoleLabel(person.businessRoles)})</option>)}
                                                         </select>
                                                         <button onClick={() => void assignOwner()} disabled={!ownerChoice || saving} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save owner'}</button>
                                                     </div>
