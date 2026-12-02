@@ -126,7 +126,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
             return response(200, {
                 assignedOpen: findings.filter(finding => finding.ownerId === gate.actorUid
                     && ['OPEN', 'UNDER_REVIEW'].includes(finding.status)),
-                resolvedByMe: findings.filter(finding => actorName && finding.resolvedBy === actorName),
+                resolvedByMe: findings
+                    .filter(finding => finding.status === 'RESOLVED' && actorName && finding.resolvedBy === actorName)
+                    .sort((a, b) => Number(b.resolvedAt ?? 0) - Number(a.resolvedAt ?? 0))
+                    .slice(0, 3),
             });
         }
 

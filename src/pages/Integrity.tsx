@@ -232,7 +232,7 @@ const Integrity: React.FC = () => {
 
     return (
         <>
-          <div className="min-h-screen relative overflow-hidden pt-[72px] xl:flex xl:flex-col">
+          <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
             <Section fullHeight={false} className="flex items-center justify-center text-center min-h-[40vh] relative">
                 <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
@@ -252,8 +252,8 @@ const Integrity: React.FC = () => {
                     </motion.div>
                 </motion.div>
             </Section>
-            <Section className="py-8 xl:flex xl:flex-1 xl:flex-col xl:min-h-0">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 xl:flex xl:flex-1 xl:flex-col xl:min-h-0">
+            <Section className="py-8">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6">
                     <div className="mb-6">
                         <InfoCard icon={FaShieldAlt} iconColor="text-primary" title="Read-only in the portal" variant="primary" className="border-l-4 border-l-primary">
                             Farm OS (the app) is the only place an issue gets fixed. Nothing is resolved, edited or corrected from this page – findings are viewed, tracked and assigned here; the fix itself always happens in Farm OS, and the next scan updates the finding.
@@ -295,8 +295,8 @@ const Integrity: React.FC = () => {
                                 ))}
                             </div>
 
-                            <div className="grid min-w-0 grid-cols-1 gap-5 xl:flex-1 xl:min-h-0 xl:min-h-[480px] xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)]">
-                                <GlassCard className="h-full min-w-0" bodyClassName="flex h-full flex-col">
+                            <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)] xl:items-stretch">
+                                <GlassCard className="min-w-0 xl:h-[60rem]" bodyClassName="flex h-full min-h-0 flex-col">
                                     <div className="mb-4 flex shrink-0 flex-col gap-3">
                                         <label className="relative block">
                                             <FaSearch className="absolute left-3 top-3 text-gray-400" />
@@ -318,11 +318,11 @@ const Integrity: React.FC = () => {
                                             <label className="flex items-center gap-2"><input type="checkbox" checked={assignedToMe} onChange={event => { setAssignedToMe(event.target.checked); if (event.target.checked) setUnassignedOnly(false); }} />Assigned to me</label>
                                         </div>
                                     </div>
-                                    <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1 xl:min-h-0 xl:flex-1 xl:max-h-none">
+                                    <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1 xl:min-h-0 xl:flex-1 xl:max-h-[44.5rem]">
                                         {visibleFindings.length === 0 ? (
                                             <div className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">No findings match these filters.</div>
                                         ) : visibleFindings.map(finding => (
-                                            <button key={finding.firestoreId} onClick={() => setSelectedId(finding.firestoreId)} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === finding.firestoreId ? 'border-green-300 bg-green-50' : 'border-gray-100 hover:bg-gray-50'}`}>
+                                            <button key={finding.firestoreId} onClick={() => setSelectedId(finding.firestoreId)} className={`w-full rounded-xl border p-3 text-left transition-colors xl:h-28 xl:shrink-0 ${selectedId === finding.firestoreId ? 'border-green-300 bg-green-50' : 'border-gray-100 hover:bg-gray-50'}`}>
                                                 <div className="mb-2 flex flex-wrap items-center gap-2">
                                                     <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${pillStyle(finding.severity)}`}>{finding.severity}</span>
                                                     <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${pillStyle(finding.status)}`}>{STATUS_LABEL[finding.status] || finding.status}</span>
@@ -335,7 +335,7 @@ const Integrity: React.FC = () => {
                                     </div>
                                 </GlassCard>
 
-                                <GlassCard className="h-full min-w-0" bodyClassName="min-h-0 overflow-y-auto">
+                                <GlassCard className="min-w-0 xl:h-[60rem]" bodyClassName="h-full min-h-0 overflow-y-auto">
                                     {!selected ? (
                                         <div className="flex min-h-64 flex-col items-center justify-center text-center text-gray-500"><FaExclamationTriangle className="mb-3 text-3xl text-amber-500" /><p>Select a finding to view its details.</p></div>
                                     ) : (

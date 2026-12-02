@@ -129,7 +129,7 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                     </section>
 
                     <section>
-                        <h3 className="mb-2 text-sm font-semibold text-gray-800">Resolved by you</h3>
+                        <h3 className="mb-2 text-sm font-semibold text-gray-800">Resolved by you · latest 3</h3>
                         {resolvedByMe.length === 0 ? <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-500">No findings resolved by you.</p> : (
                             <ul className="space-y-3">{resolvedByMe.map(finding => {
                                 let history = finding.history || [];
