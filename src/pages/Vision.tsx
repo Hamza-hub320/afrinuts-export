@@ -636,7 +636,7 @@ const Vision: React.FC = () => {
                             {
                                 icon: FaChartLine,
                                 title: t('transparency.cards.tracking.title', 'Block-Level Tracking'),
-                                description: t('transparency.cards.tracking.description', 'Our 35-hectare farm is divided into individually monitored blocks. Each block has its own planting date, survival rate, and performance metrics — giving investors granular visibility into farm operations.')
+                                description: t('transparency.cards.tracking.description', 'Our 35-hectare farm is divided into individually monitored blocks. Each block has its own seedling date, survival rate, and performance metrics — giving investors granular visibility into farm operations.')
                             },
                             {
                                 icon: FaCheckCircle,

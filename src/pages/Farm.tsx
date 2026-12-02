@@ -91,7 +91,7 @@ const Farm = () => {
         <Suspense fallback={<div>Loading...</div>}>
             <Helmet>
                 <title>The AfriNuts Export Farm | 35-Hectare Cashew Plantation in Odienné, Côte d'Ivoire</title>
-                <meta name="description" content="35 hectares. 3,500 cashew trees. 200+ cooperative farmers. Our farm in Odienné is the foundation of our traceable supply chain. Visit the land behind the data." />
+                <meta name="description" content="35 hectares. 3,500 cashew seedlings in nursery. 200+ cooperative farmers. Our farm in Odienné is the foundation of our traceable supply chain. Visit the land behind the data." />
                 <link rel="canonical" href="https://www.afrinutsexport.com/farm" />
             </Helmet>
             <JsonLd data={{
@@ -103,12 +103,12 @@ const Farm = () => {
                     "@type": "Place",
                     "name": "AfriNuts Export Cashew Plantation",
                     "address": { "@type": "PostalAddress", "addressLocality": "Odienné", "addressCountry": "CI" },
-                    "geo": { "@type": "GeoCoordinates", "latitude": 9.51, "longitude": -7.5692 }
+                    "geo": { "@type": "GeoCoordinates", "latitude": 9.78856, "longitude": -6.834424 }
                 },
                 "mainEntity": {
                     "@type": "Organization",
                     "name": "AfriNuts Export",
-                    "description": "Family-owned cashew plantation using climate-smart agricultural techniques. Phase 1 development with first commercial harvest projected for 2031.",
+                    "description": "Family-owned cashew plantation using climate-smart agricultural techniques. Phase 1 development with first commercial harvest projected for 2029.",
                     "knowsAbout": [
                         "Regenerative Agriculture",
                         "Organic Cashew Farming",
@@ -143,7 +143,7 @@ const Farm = () => {
                             </motion.h1>
 
                             <Typography variant="lead" className="text-text-dark mb-5 text-base lg:text-lg">
-                                {t('hero.lead', '35 hectares. 3,500 trees. One custom-built Farm OS tracking every block, every harvest, every expense. This is not just a farm — this is where our technology meets the soil.')}
+                                {t('hero.lead', '35 hectares. 3,500 seedlings in nursery. One custom-built Farm OS tracking every block, every harvest, every expense. This is not just a farm — this is where our technology meets the soil.')}
                             </Typography>
 
                             <motion.div variants={fadeIn} className="mb-5">

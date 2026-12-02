@@ -28,7 +28,7 @@
     }
   },
   "blockTracking": {
-    "description": "Notre Farm OS cartographie chaque bloc par rangée, colonne, taux de survie et coordonnées GPS. Chaque bloc a sa propre date de plantation, son nombre d'arbres et son historique de récolte. Lorsque vous demandez la traçabilité, nous vous montrons les données réelles — pas une promesse.",
+    "description": "Notre Farm OS cartographie chaque bloc par rangée, colonne, taux de survie et coordonnées GPS. Chaque bloc a sa propre date de mise en pépinière, son nombre d'arbres et son historique de récolte. Lorsque vous demandez la traçabilité, nous vous montrons les données réelles — pas une promesse.",
     "gridLabel": "Grille de blocs 5×7 — 35 hectares",
     "legend": {
       "harvested": "Récolté",
@@ -40,7 +40,7 @@
       "Colonne 1-7",
       "Taux de survie",
       "Cartographié GPS",
-      "Date de plantation",
+      "Date de mise en pépinière",
       "Journal de récolte"
     ],
     "title": "Suivi au niveau du bloc : voyez ce que les autres ne peuvent pas montrer",

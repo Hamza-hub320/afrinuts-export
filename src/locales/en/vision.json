@@ -26,7 +26,7 @@
   "traction": {
     "title": "Where We Are Today",
     "items": [
-      { "stat": "35 ha", "label": "Farm Operational", "desc": "3,500 cashew trees planted" },
+      { "stat": "35 ha", "label": "Farm in Development", "desc": "3,500 cashew seedlings in nursery" },
       { "stat": "200+", "label": "Farmers in Cooperative", "desc": "Exclusive sourcing agreement signed" },
       { "stat": "Farm OS", "label": "Technology Deployed", "desc": "Custom Android app with cloud sync" },
       { "stat": "$350k", "label": "Phase One Raise", "desc": "Investment round open" }
@@ -129,7 +129,7 @@
   },
   "cta": {
     "title": "A Movement Rooted in Vision",
-    "content": "Our goal is not just profitability — but to transform our region into a hub of ethical agribusiness. We're planting 3,500 cashew trees today to nourish the next generation — with faith, purpose, and excellence.",
+    "content": "Our goal is not just profitability — but to transform our region into a hub of ethical agribusiness. We're growing 3,500 cashew seedlings in our nursery today to nourish the next generation — with faith, purpose, and excellence.",
     "button": "Join Our Vision"
   },
   "midCta": {
@@ -185,7 +185,7 @@
       {
         "date": "2024",
         "title": "Foundation Phase: Farm & Supply Chain Secured",
-        "description": "35-hectare cashew farm fully operational in Odienné. Exclusive sourcing agreement signed with Coopérative Agricole AfriNuts, uniting 200+ local farmers."
+        "description": "35-hectare cashew farm under development in Odienné — 4,200 seeds in nursery since August 2026, transplant March 2027. Exclusive sourcing agreement signed with Coopérative Agricole AfriNuts, uniting 200+ local farmers."
       },
       {
         "date": "2025-2026",
@@ -239,7 +239,7 @@
     "cards": {
       "tracking": {
         "title": "Block-Level Tracking",
-        "description": "Our 35-hectare farm is divided into individually monitored blocks. Each block has its own planting date, survival rate, and performance metrics — giving investors granular visibility into farm operations."
+        "description": "Our 35-hectare farm is divided into individually monitored blocks. Each block has its own seedling date, survival rate, and performance metrics — giving investors granular visibility into farm operations."
       },
       "reporting": {
         "title": "Investor-Grade Reporting",

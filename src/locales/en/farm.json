@@ -2,7 +2,7 @@
   "hero": {
     "subtitle_tag": "Our Farm",
     "title": "The Farm That Built Its Own Operating System",
-    "lead": "35 hectares. 3,500 trees. One custom-built Farm OS tracking every block, every harvest, every expense. This is not just a farm — this is where our technology meets the soil.",
+    "lead": "35 hectares. 3,500 seedlings in nursery. One custom-built Farm OS tracking every block, every harvest, every expense. This is not just a farm — this is where our technology meets the soil.",
     "introTitle": "Farm OS Powered",
     "introBody": "Every tree is mapped. Every block is tracked. Every expense is logged. Our farm runs on the same operating system we built for traceability — not paper, not spreadsheets, not guesswork.",
     "badgeLocation": "Odienné, CI",
@@ -14,7 +14,7 @@
   },
   "overview": {
     "heading": "35 Hectares. One System. Complete Visibility.",
-    "description": "Our family-owned plantation in Odienné is managed through Farm OS — a custom platform that tracks every block by GPS coordinates, survival rate, planting date, and harvest history. What happens on this farm doesn't stay in a paper ledger. It flows into dashboards that buyers and investors can see."
+    "description": "Our family-owned plantation in Odienné is managed through Farm OS — a custom platform that tracks every block by GPS coordinates, survival rate, seedling date, and harvest history. What happens on this farm doesn't stay in a paper ledger. It flows into dashboards that buyers and investors can see."
   },
   "stats": {
     "area": "35 hectares",
@@ -45,24 +45,24 @@
     },
     "harvest": {
       "title": "First Harvest",
-      "description": "First commercial harvest projected for 2028. Every kilogram will be logged by block, date, and quality grade in Farm OS."
+      "description": "First commercial harvest projected for 2029. Every kilogram will be logged by block, date, and quality grade in Farm OS."
     }
   },
   "timeline": {
     "title": "Farm Development Timeline",
     "scrollIndicator": "Scroll to view timeline",
     "land": {
-      "year": "2025",
+      "year": "2025–2026",
       "title": "Land Development",
-      "description": "Soil mapping, land clearing, and irrigation — every activity documented with photos and GPS data in Farm OS."
+      "description": "Land secured in 2025; soil mapping and clearing under way — every activity documented with photos and GPS data in Farm OS."
     },
     "planting": {
       "year": "2026",
-      "title": "Planting Operations",
-      "description": "3,500 trees planted across 35 blocks. Each tree assigned to a block. Each block tracked for survival rate, growth stage, and maintenance."
+      "title": "Nursery",
+      "description": "4,200 seeds sown in nursery bags on 7 August 2026. 3,500 young trees growing — 100 per block — transplanting March 2027."
     },
     "harvest": {
-      "year": "2028",
+      "year": "2029",
       "title": "First Commercial Harvest",
       "description": "Initial yield tracked per block. Quality metrics recorded. The data foundation for our processing center begins here."
     }
@@ -121,7 +121,7 @@
   "farm": {
     "map": {
       "title": "Our Farm — GPS Mapped",
-      "description": "Explore our 35-hectare farm in Odienné. Every block is GPS-mapped in Farm OS with planting dates, survival rates, and harvest history. Click any block to see its data.",
+      "description": "Explore our 35-hectare farm in Odienné. Every block is GPS-mapped in Farm OS with seedling dates, survival rates, and harvest history. Click any block to see its data.",
       "location": "Odienné, Ivory Coast",
       "locationDescription": "GPS-verified coordinates. Not a claimed location — a verifiable one."
     }

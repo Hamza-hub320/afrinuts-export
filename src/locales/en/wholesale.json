@@ -28,7 +28,7 @@
     }
   },
   "blockTracking": {
-    "description": "Our Farm OS maps every block by row, column, survival rate, and GPS coordinates. Each block has its own planting date, tree count, and harvest history. When you ask for traceability, we show you the actual data — not a promise.",
+    "description": "Our Farm OS maps every block by row, column, survival rate, and GPS coordinates. Each block has its own seedling date, tree count, and harvest history. When you ask for traceability, we show you the actual data — not a promise.",
     "gridLabel": "5×7 block grid — 35 hectares",
     "legend": {
       "harvested": "Harvested",
@@ -40,7 +40,7 @@
       "Column 1-7",
       "Survival Rate",
       "GPS Mapped",
-      "Planting Date",
+      "Seedling Date",
       "Harvest Log"
     ],
     "title": "Block-Level Tracking: See What Others Can't Show",

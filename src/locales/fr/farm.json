@@ -2,7 +2,7 @@
   "hero": {
     "subtitle_tag": "Notre Ferme",
     "title": "La Ferme Qui a Construit Son Propre Système d'Exploitation",
-    "lead": "35 hectares. 3 500 arbres. Un Farm OS sur mesure qui suit chaque bloc, chaque récolte, chaque dépense. Ce n'est pas juste une ferme — c'est là que notre technologie rencontre le sol.",
+    "lead": "35 hectares. 3 500 plants en pépinière. Un Farm OS sur mesure qui suit chaque bloc, chaque récolte, chaque dépense. Ce n'est pas juste une ferme — c'est là que notre technologie rencontre le sol.",
     "introTitle": "Propulsé par Farm OS",
     "introBody": "Chaque arbre est cartographié. Chaque bloc est suivi. Chaque dépense est enregistrée. Notre ferme fonctionne sur le même système d'exploitation que nous avons construit pour la traçabilité — pas de papier, pas de tableurs, pas d'approximations.",
     "badgeLocation": "Odienné, CI",
@@ -14,7 +14,7 @@
   },
   "overview": {
     "heading": "35 Hectares. Un Système. Visibilité Totale.",
-    "description": "Notre plantation familiale à Odienné est gérée via Farm OS — une plateforme sur mesure qui suit chaque bloc par coordonnées GPS, taux de survie, date de plantation et historique de récolte. Ce qui se passe sur cette ferme ne reste pas dans un registre papier. Cela alimente des tableaux de bord que les acheteurs et les investisseurs peuvent consulter."
+    "description": "Notre plantation familiale à Odienné est gérée via Farm OS — une plateforme sur mesure qui suit chaque bloc par coordonnées GPS, taux de survie, date de mise en pépinière et historique de récolte. Ce qui se passe sur cette ferme ne reste pas dans un registre papier. Cela alimente des tableaux de bord que les acheteurs et les investisseurs peuvent consulter."
   },
   "stats": {
     "area": "35 hectares",
@@ -45,24 +45,24 @@
     },
     "harvest": {
       "title": "Première Récolte",
-      "description": "Première récolte commerciale prévue pour 2028. Chaque kilogramme sera enregistré par bloc, date et niveau de qualité dans Farm OS."
+      "description": "Première récolte commerciale prévue pour 2029. Chaque kilogramme sera enregistré par bloc, date et niveau de qualité dans Farm OS."
     }
   },
   "timeline": {
     "title": "Chronologie du Développement de la Ferme",
     "scrollIndicator": "Faites défiler pour voir la chronologie",
     "land": {
-      "year": "2025",
+      "year": "2025–2026",
       "title": "Aménagement du Terrain",
-      "description": "Cartographie des sols, défrichage et irrigation — chaque activité documentée avec photos et données GPS dans Farm OS."
+      "description": "Terrain sécurisé en 2025 ; cartographie des sols et défrichage en cours — chaque activité documentée avec photos et données GPS dans Farm OS."
     },
     "planting": {
       "year": "2026",
-      "title": "Opérations de Plantation",
-      "description": "3 500 arbres plantés sur 35 blocs. Chaque arbre assigné à un bloc. Chaque bloc suivi pour le taux de survie, le stade de croissance et l'entretien."
+      "title": "Pépinière",
+      "description": "4 200 graines semées en sacs de pépinière le 7 août 2026. 3 500 jeunes arbres en croissance — 100 par bloc — transplantation en mars 2027."
     },
     "harvest": {
-      "year": "2028",
+      "year": "2029",
       "title": "Première Récolte Commerciale",
       "description": "Rendement initial suivi par bloc. Indicateurs de qualité enregistrés. La base de données pour notre centre de transformation commence ici."
     }
@@ -121,7 +121,7 @@
   "farm": {
     "map": {
       "title": "Notre Ferme — Cartographiée par GPS",
-      "description": "Explorez notre ferme de 35 hectares à Odienné. Chaque bloc est cartographié par GPS dans Farm OS avec les dates de plantation, les taux de survie et l'historique des récoltes. Cliquez sur n'importe quel bloc pour voir ses données.",
+      "description": "Explorez notre ferme de 35 hectares à Odienné. Chaque bloc est cartographié par GPS dans Farm OS avec les dates de mise en pépinière, les taux de survie et l'historique des récoltes. Cliquez sur n'importe quel bloc pour voir ses données.",
       "location": "Odienné, Côte d'Ivoire",
       "locationDescription": "Coordonnées vérifiées par GPS. Pas un emplacement revendiqué — un emplacement vérifiable."
     }

@@ -95,12 +95,12 @@
     "questions": [
       {
         "question": "How do you grow your cashews?",
-        "answer": "We plant 100 trees per hectare across 35 individually tracked blocks. Our Farm OS logs planting dates, survival rates, and maintenance activities per block — not per farm. We also maintain a nursery reserve of 500 seedlings for replacement.",
+        "answer": "We will plant 100 trees per hectare across 35 individually tracked blocks, transplanting from our nursery in March 2027. Our Farm OS logs seedling dates, survival rates, and maintenance activities per block — not per farm. We sowed 4,200 seeds and target 3,500 trees, with 700 spare seeds as cover.",
         "audience": ["all", "b2b"]
       },
       {
         "question": "When is your harvest season?",
-        "answer": "Our first trees were planted in 2026. First small harvest expected 2029, with peak production by 2031. Every harvest is logged in Farm OS by block, date, and volume — buyers receive this data with their shipment.",
+        "answer": "Our first seeds went into nursery bags in August 2026. First small harvest expected 2029, with peak production by 2031. Every harvest is logged in Farm OS by block, date, and volume — buyers receive this data with their shipment.",
         "audience": ["all", "b2b"]
       },
       {
@@ -226,7 +226,7 @@
       },
       {
         "question": "What certifications do you have?",
-        "answer": "We are pursuing Organic (target 2029), Fair Trade (target 2030), ISO 22000 (target 2030), Halal (target 2030), and Rainforest Alliance (target 2029). Our farm is already transitioning to organic practices since planting in 2026. Documentation is available upon request.",
+        "answer": "We are pursuing Organic (target 2029), Fair Trade (target 2030), ISO 22000 (target 2030), Halal (target 2030), and Rainforest Alliance (target 2029). Our farm is already transitioning to organic practices since the nursery began in August 2026. Documentation is available upon request.",
         "audience": ["b2b", "partners"],
         "actions": { "download": "Certification Roadmap" }
       },

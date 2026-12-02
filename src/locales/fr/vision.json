@@ -26,7 +26,7 @@
   "traction": {
     "title": "Où Nous En Sommes Aujourd'hui",
     "items": [
-      { "stat": "35 ha", "label": "Ferme Opérationnelle", "desc": "3 500 anacardiers plantés" },
+      { "stat": "35 ha", "label": "Ferme en Développement", "desc": "3 500 plants d'anacardier en pépinière" },
       { "stat": "200+", "label": "Agriculteurs dans la Coopérative", "desc": "Accord d'approvisionnement exclusif signé" },
       { "stat": "Farm OS", "label": "Technologie Déployée", "desc": "Application Android personnalisée avec synchronisation cloud" },
       {
@@ -87,7 +87,7 @@
   },
   "cta": {
     "title": "Un Mouvement Enraciné dans la Vision",
-    "content": "Notre objectif n'est pas seulement la rentabilité — mais de transformer notre région en un pôle d'agro-industrie éthique. Nous plantons 3 500 anacardiers aujourd'hui pour nourrir la prochaine génération — avec foi, but et excellence.",
+    "content": "Notre objectif n'est pas seulement la rentabilité — mais de transformer notre région en un pôle d'agro-industrie éthique. Nous cultivons 3 500 plants d'anacardier en pépinière aujourd'hui pour nourrir la prochaine génération — avec foi, but et excellence.",
     "button": "Rejoignez Notre Vision"
   },
   "midCta": {
@@ -116,7 +116,7 @@
     "title": "Notre Feuille de Route Stratégique : De la Ferme à la Marque Mondiale",
     "subtitle": "Construire un avenir durable grâce à une croissance stratégique et l'excellence des certifications",
     "items": [
-      { "date": "2024", "title": "Phase de Fondation : Ferme et Chaîne d'Approvisionnement Sécurisées", "description": "Ferme de cajou de 35 hectares pleinement opérationnelle à Odienné. Accord d'approvisionnement exclusif signé avec la Coopérative Agricole AfriNuts, réunissant plus de 200 agriculteurs locaux." },
+      { "date": "2024", "title": "Phase de Fondation : Ferme et Chaîne d'Approvisionnement Sécurisées", "description": "Ferme de cajou de 35 hectares en cours d'aménagement à Odienné — 4 200 graines en pépinière depuis août 2026, transplantation en mars 2027. Accord d'approvisionnement exclusif signé avec la Coopérative Agricole AfriNuts, réunissant plus de 200 agriculteurs locaux." },
       { "date": "2025-2026", "title": "Initiation de la Certification et Planification Détaillée", "description": "Début de la transition de 3 ans pour la certification Biologique. Finalisation des plans d'ingénierie de l'usine de transformation, obtention des permis et préparation du tour d'investissement." },
       { "date": "2027", "title": "Investissement et Construction", "description": "Sécurisation de l'investissement de 1,25 M$. Début des travaux et construction du Centre Pilote de Transformation Phase 1. Début des demandes pour les certifications Halal et ISO 22000." },
       { "date": "2028", "title": "Mise en Service et Entrée sur le Marché", "description": "Installation des équipements, mise en service de l'usine et formation du personnel. Production des premiers lots d'échantillons pour les acheteurs internationaux. Obtention des premières Lettres d'Intention (LOI)." },
@@ -135,7 +135,7 @@
     "title": "Une Transparence Opérationnelle Intégrée",
     "subtitle": "Chaque arbre, chaque parcelle, chaque dépense — suivi et rapporté. Notre système de gestion agricole apporte une visibilité de niveau institutionnel à l'investissement agricole.",
     "cards": {
-      "tracking": { "title": "Suivi par Parcelle", "description": "Notre ferme de 35 hectares est divisée en blocs surveillés individuellement. Chaque bloc a sa propre date de plantation, son taux de survie et ses indicateurs de performance — offrant aux investisseurs une visibilité granulaire sur les opérations agricoles." },
+      "tracking": { "title": "Suivi par Parcelle", "description": "Notre ferme de 35 hectares est divisée en blocs surveillés individuellement. Chaque bloc a sa propre date de mise en pépinière, son taux de survie et ses indicateurs de performance — offrant aux investisseurs une visibilité granulaire sur les opérations agricoles." },
       "reporting": { "title": "Rapports de Qualité Investisseur", "description": "Les rapports trimestriels incluent les taux de survie des arbres, les volumes de récolte, les niveaux de qualité et les états de profits et pertes par bloc. Pas de boîtes noires — juste des données claires et vérifiables." },
       "allocation": { "title": "Allocation Transparente des Coûts", "description": "Les dépenses à l'échelle de la ferme sont réparties équitablement par bloc. Les coûts directs sont suivis par bloc. Nos investisseurs savent toujours exactement où va chaque FCFA." }
     },

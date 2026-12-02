@@ -166,7 +166,7 @@ const Wholesale: React.FC = () => {
                     <Reveal className="text-center mb-8">
                         <Typography variant="h2" className="mb-4">{t('blockTracking.title', 'Block-Level Tracking: See What Others Can\'t Show')}</Typography>
                         <Typography variant="body" className="text-gray-600 max-w-xl mx-auto">
-                            {t('blockTracking.description', 'Our Farm OS maps every block by row, column, survival rate, and GPS coordinates. Each block has its own planting date, tree count, and harvest history.')}
+                            {t('blockTracking.description', 'Our Farm OS maps every block by row, column, survival rate, and GPS coordinates. Each block has its own seedling date, tree count, and harvest history.')}
                         </Typography>
                     </Reveal>
 

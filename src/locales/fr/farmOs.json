@@ -46,7 +46,7 @@
       {
         "name": "Opérations Agricoles",
         "items": [
-          { "icon": "FaMapMarkerAlt", "title": "Suivi par Bloc", "desc": "35 blocs cartographiés par rangée, colonne, coordonnées GPS, taux de survie et date de plantation. Chaque arbre comptabilisé." },
+          { "icon": "FaMapMarkerAlt", "title": "Suivi par Bloc", "desc": "35 blocs cartographiés par rangée, colonne, coordonnées GPS, taux de survie et date de mise en pépinière. Chaque arbre comptabilisé." },
           { "icon": "FaTasks", "title": "Gestion des Tâches", "desc": "Attribuez, suivez et vérifiez les tâches agricoles. Les ouvriers enregistrent l'achèvement sur des appareils Android — en ligne ou hors ligne." },
           { "icon": "FaCamera", "title": "Documentation Photo", "desc": "Photos de terrain attachées aux blocs, tâches et dépenses. Vérification visuelle de chaque opération." }
         ]

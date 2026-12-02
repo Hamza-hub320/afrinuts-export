@@ -39,11 +39,12 @@ exports.handler = async (event, context) => {
             blocksSnapshot.forEach(doc => blocks.push({ id: doc.id, ...doc.data() }));
 
             const harvestedBlocks = blocks.filter(b => b.status === 'HARVESTED').length;
+            const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
             const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
             const activeBlocks = blocks.filter(b =>
-                b.status === 'CLEARED' || b.status === 'PLOWED' || b.status === 'PLANTED' || b.status === 'HARVESTED'
+                b.status === 'SEEDLING' || b.status === 'CLEARED' || b.status === 'PLOWED' || b.status === 'PLANTED' || b.status === 'HARVESTED'
             ).length;
-            const totalTreesPlanted = (plantedBlocks + harvestedBlocks) * 100;
+            const totalTreesPlanted = (seedlingBlocks + plantedBlocks + harvestedBlocks) * 100;
             const aliveTrees = blocks.reduce((sum, b) => {
                 const rate = b.survivalRate || 0;
                 return sum + Math.round(rate * 100 / 100);
@@ -57,14 +58,15 @@ exports.handler = async (event, context) => {
                     blocks: blocks,
                     stats: {
                         totalBlocks: blocks.length,
+                        seedlingBlocks: seedlingBlocks,
                         activeBlocks: activeBlocks,
                         harvestedBlocks: harvestedBlocks,
                         plantedBlocks: plantedBlocks,
                         totalTreesPlanted: totalTreesPlanted,
                         aliveTrees: aliveTrees,
-                        survivalRate: (plantedBlocks + harvestedBlocks) > 0
-                            ? blocks.filter(b => b.status === 'PLANTED' || b.status === 'HARVESTED')
-                            .reduce((sum, b) => sum + (b.survivalRate || 0), 0) / (plantedBlocks + harvestedBlocks)
+                        survivalRate: (seedlingBlocks + plantedBlocks + harvestedBlocks) > 0
+                            ? blocks.filter(b => b.status === 'SEEDLING' || b.status === 'PLANTED' || b.status === 'HARVESTED')
+                            .reduce((sum, b) => sum + (b.survivalRate || 0), 0) / (seedlingBlocks + plantedBlocks + harvestedBlocks)
                             : 0,
                     },
                 }),
@@ -111,6 +113,7 @@ exports.handler = async (event, context) => {
             blocksSnapshot.forEach(doc => blocks.push({ id: doc.id, ...doc.data() }));
 
             const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
+            const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
             const aliveTrees = blocks.reduce((sum, b) => sum + (b.survivalRate || 0), 0);
 
             return {
@@ -121,6 +124,7 @@ exports.handler = async (event, context) => {
                     farm: farmDoc.data(),
                     stats: {
                         totalBlocks: blocks.length,
+                        seedlingBlocks: seedlingBlocks,
                         plantedBlocks: plantedBlocks,
                         totalTrees: blocks.length * 100,
                         aliveTrees: aliveTrees,

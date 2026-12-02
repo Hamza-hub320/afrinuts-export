@@ -46,7 +46,7 @@
       {
         "name": "Farm Operations",
         "items": [
-          { "icon": "FaMapMarkerAlt", "title": "Block-Level Tracking", "desc": "All 35 blocks mapped by row and column, with GPS coordinates, planting dates, and tree survival rates. Every harvest from each block is recorded against that block, so you can see exactly what each part of the farm produced, season by season." },
+          { "icon": "FaMapMarkerAlt", "title": "Block-Level Tracking", "desc": "All 35 blocks mapped by row and column, with GPS coordinates, seedling dates, and tree survival rates. Every harvest from each block is recorded against that block, so you can see exactly what each part of the farm produced, season by season." },
           { "icon": "FaTasks", "title": "Task Management", "desc": "Assign, track, and verify farm tasks. Workers log completion on Android devices — online or offline." },
           { "icon": "FaCamera", "title": "Photo Documentation", "desc": "Field photos attached to blocks, tasks, and expenses. Visual verification of every operation." }
         ]
