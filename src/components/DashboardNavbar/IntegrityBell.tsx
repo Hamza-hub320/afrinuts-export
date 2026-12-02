@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { IconType } from 'react-icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { callApi } from '@/services/api';
@@ -145,6 +145,9 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                                 </li>;
                             })}</ul>
                         )}
+                        <Link to="/dashboard/integrity" onClick={() => setOpen(false)} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+                            View all resolved on the Integrity page
+                        </Link>
                     </section>
                 </div>,
                 document.body,
