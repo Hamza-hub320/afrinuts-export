@@ -69,7 +69,7 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border-2 border-white/40 bg-white/60 p-4 text-left shadow-lg backdrop-blur-md">
                     <div className="mb-1 text-base font-bold text-gray-900">Integrity notifications</div>
                     <p className="mb-4 text-xs text-gray-500">Other owners see only their own assigned findings.</p>
                     {error && <div role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</div>}

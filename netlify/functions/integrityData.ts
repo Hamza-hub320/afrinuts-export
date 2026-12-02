@@ -6,10 +6,28 @@ import { db } from './_lib/firebase';
 const FARM_ID = '1';
 const INTERNAL_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
 const ASSIGN_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER']);
-const ELIGIBLE_OWNER_ROLES = new Set([
-    'OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'CFO', 'COO',
-    'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO',
-]);
+const ROLE_TO_PERSON: Record<string, { name: string; role: string }> = {
+    CFO: { name: 'Sekou Hakim', role: 'MANAGER' },
+    COO: { name: 'Sekou Hakim', role: 'MANAGER' },
+    FARM_DIRECTOR: { name: 'Souleymane Sangare', role: 'MANAGER' },
+    COMMERCIAL_DIRECTOR: { name: 'Muhamadue A Kouyate', role: 'MANAGER' },
+    CTO: { name: 'Alassana Bah', role: 'MANAGER' },
+    COMPLIANCE_OFFICER: { name: 'Mohamed Beniken', role: 'COMPLIANCE_OFFICER' },
+    OWNER: { name: 'Hamza Sangare', role: 'OWNER' },
+    CEO: { name: 'Hamza Sangare', role: 'CEO' },
+};
+const PERSON_TO_LABEL: Record<string, string> = {
+    'Sekou Hakim|MANAGER': 'CFO / COO',
+    'Souleymane Sangare|MANAGER': 'Farm Director',
+    'Muhamadue A Kouyate|MANAGER': 'Commercial Director',
+    'Alassana Bah|MANAGER': 'CTO',
+    'Mohamed Beniken|COMPLIANCE_OFFICER': 'Compliance Officer',
+    'Hamza Sangare|OWNER': 'Owner',
+    'Hamza Sangare|CEO': 'CEO',
+};
+const ELIGIBLE_OWNERS = new Set(
+    Object.values(ROLE_TO_PERSON).map(person => `${person.name}|${person.role}`),
+);
 const headers = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -125,8 +143,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             return response(200, {
                 assignedOpen: findings.filter(finding => finding.ownerId === gate.actorUid
                     && ['OPEN', 'UNDER_REVIEW'].includes(finding.status)),
-                resolvedByMe: findings.filter(finding => finding.status === 'RESOLVED'
-                    && actorName && finding.resolvedBy === actorName),
+                resolvedByMe: findings.filter(finding => actorName && finding.resolvedBy === actorName),
             });
         }
 
@@ -146,14 +163,14 @@ export const handler: Handler = async (event: HandlerEvent) => {
             if (findingDoc.data()?.ruleCode === 'INT-09' && gate.actorRole !== 'OWNER') {
                 return response(404, { error: 'finding_not_found' });
             }
-            if (!ownerDoc.exists || !ELIGIBLE_OWNER_ROLES.has(String(ownerDoc.data()?.role ?? ''))) {
+            const ownerData = ownerDoc.data() || {};
+            const ownerName = String(ownerData.displayName || ownerData.name || '');
+            const ownerRole = String(ownerData.role || '');
+            if (!ownerDoc.exists || !ELIGIBLE_OWNERS.has(`${ownerName}|${ownerRole}`)) {
                 return response(400, { error: 'invalid_owner' });
             }
 
-            const ownerData = ownerDoc.data() || {};
             const actorData = actorDoc.data() || {};
-            const ownerName = String(ownerData.displayName || ownerData.name || '');
-            const ownerRole = String(ownerData.role);
             const actorName = String(actorData.displayName || actorData.name || gate.actorUid);
             const now = Date.now();
             const findingData = findingDoc.data() || {};
@@ -162,7 +179,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 status: 'ASSIGNED',
                 actor: actorName,
                 at: now,
-                notes: `Assigned to ${ownerName} (${ownerRole})`,
+                notes: `Assigned to ${ownerName} (${PERSON_TO_LABEL[`${ownerName}|${ownerRole}`]})`,
             });
             await findingRef.update({
                 ownerId: ownerUid,
