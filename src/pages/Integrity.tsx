@@ -232,7 +232,7 @@ const Integrity: React.FC = () => {
 
     return (
         <>
-          <div className="min-h-screen relative overflow-hidden pt-[72px]">
+          <div className="min-h-screen relative overflow-hidden pt-[72px] xl:flex xl:flex-col">
             <DashboardNavbar />
             <Section fullHeight={false} className="flex items-center justify-center text-center min-h-[40vh] relative">
                 <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
@@ -252,8 +252,8 @@ const Integrity: React.FC = () => {
                     </motion.div>
                 </motion.div>
             </Section>
-            <Section className="py-8">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <Section className="py-8 xl:flex xl:flex-1 xl:flex-col xl:min-h-0">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 xl:flex xl:flex-1 xl:flex-col xl:min-h-0">
                     <div className="mb-6">
                         <InfoCard icon={FaShieldAlt} iconColor="text-primary" title="Read-only in the portal" variant="primary" className="border-l-4 border-l-primary">
                             Farm OS (the app) is the only place an issue gets fixed. Nothing is resolved, edited or corrected from this page – findings are viewed, tracked and assigned here; the fix itself always happens in Farm OS, and the next scan updates the finding.
@@ -295,7 +295,7 @@ const Integrity: React.FC = () => {
                                 ))}
                             </div>
 
-                            <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)]">
+                            <div className="grid min-w-0 grid-cols-1 gap-5 xl:flex-1 xl:min-h-0 xl:min-h-[480px] xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)]">
                                 <GlassCard className="h-full min-w-0" bodyClassName="flex h-full flex-col">
                                     <div className="mb-4 flex shrink-0 flex-col gap-3">
                                         <label className="relative block">
@@ -335,7 +335,7 @@ const Integrity: React.FC = () => {
                                     </div>
                                 </GlassCard>
 
-                                <GlassCard className="min-w-0">
+                                <GlassCard className="h-full min-w-0" bodyClassName="min-h-0 overflow-y-auto">
                                     {!selected ? (
                                         <div className="flex min-h-64 flex-col items-center justify-center text-center text-gray-500"><FaExclamationTriangle className="mb-3 text-3xl text-amber-500" /><p>Select a finding to view its details.</p></div>
                                     ) : (
