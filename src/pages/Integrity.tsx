@@ -52,6 +52,9 @@ const businessRoleLabel = (roles: string[]) => roles.map(role => ROLE_LABEL[role
 const STATUS_ICON: Record<string, IconType> = {
     OPEN: FaExclamationTriangle, UNDER_REVIEW: FaEye, RESOLVED: FaCheckCircle, REJECTED: FaTimesCircle,
 };
+const STATUS_ICON_COLOR: Record<string, string> = {
+    OPEN: 'text-red-800', UNDER_REVIEW: 'text-amber-800', RESOLVED: 'text-green-800', REJECTED: 'text-gray-700',
+};
 
 // ── GlassCard (matches BuyerDashboard) ──
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
@@ -279,7 +282,7 @@ const Integrity: React.FC = () => {
                         <>
                             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
                                 {statusCounts.map(item => (
-                                    <InfoCard key={item.status} icon={STATUS_ICON[item.status]} iconColor="text-primary" title={STATUS_LABEL[item.status]} variant="primary">
+                                    <InfoCard key={item.status} icon={STATUS_ICON[item.status]} iconColor={STATUS_ICON_COLOR[item.status]} title={STATUS_LABEL[item.status]} variant="primary">
                                         <div className="text-2xl font-bold text-gray-900">{item.count}</div>
                                     </InfoCard>
                                 ))}
@@ -293,8 +296,8 @@ const Integrity: React.FC = () => {
                             </div>
 
                             <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.4fr)]">
-                                <GlassCard className="min-w-0">
-                                    <div className="mb-4 flex flex-col gap-3">
+                                <GlassCard className="h-full min-w-0" bodyClassName="flex h-full flex-col">
+                                    <div className="mb-4 flex shrink-0 flex-col gap-3">
                                         <label className="relative block">
                                             <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                             <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search record, description, or rule" className="w-full rounded-xl border border-gray-200 py-2.5 pl-9 pr-3 text-sm" />
@@ -315,7 +318,7 @@ const Integrity: React.FC = () => {
                                             <label className="flex items-center gap-2"><input type="checkbox" checked={assignedToMe} onChange={event => { setAssignedToMe(event.target.checked); if (event.target.checked) setUnassignedOnly(false); }} />Assigned to me</label>
                                         </div>
                                     </div>
-                                    <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+                                    <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1 xl:min-h-0 xl:flex-1 xl:max-h-none">
                                         {visibleFindings.length === 0 ? (
                                             <div className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">No findings match these filters.</div>
                                         ) : visibleFindings.map(finding => (
