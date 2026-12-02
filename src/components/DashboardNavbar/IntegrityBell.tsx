@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import type { IconType } from 'react-icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,6 +27,9 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
     const [assignedOpen, setAssignedOpen] = useState<FindingAlert[]>([]);
     const [resolvedByMe, setResolvedByMe] = useState<FindingAlert[]>([]);
     const [error, setError] = useState('');
+    const bellRef = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const [panelPosition, setPanelPosition] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -47,6 +51,37 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
     useEffect(() => { void refresh(); }, [refresh]);
     useEffect(() => { if (open) void refresh(); }, [open, refresh]);
 
+    useEffect(() => {
+        if (!open) {
+            setPanelPosition(null);
+            return;
+        }
+
+        const updatePosition = () => {
+            const button = bellRef.current;
+            if (!button) return;
+            const rect = button.getBoundingClientRect();
+            const top = Math.min(rect.bottom + 8, window.innerHeight - 8);
+            const maxHeight = Math.max(0, Math.min(window.innerHeight * 0.75, window.innerHeight - top - 8));
+            setPanelPosition({ top, right: Math.max(8, window.innerWidth - rect.right), maxHeight });
+        };
+        const closeOnOutsideClick = (event: PointerEvent) => {
+            const target = event.target as Node;
+            if (bellRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+            setOpen(false);
+        };
+
+        updatePosition();
+        window.addEventListener('resize', updatePosition);
+        window.addEventListener('scroll', updatePosition, true);
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        return () => {
+            window.removeEventListener('resize', updatePosition);
+            window.removeEventListener('scroll', updatePosition, true);
+            document.removeEventListener('pointerdown', closeOnOutsideClick);
+        };
+    }, [open]);
+
     if (!ALLOWED_ROLES.includes(user?.role || '')) return null;
     const badge = assignedOpen.length > 99 ? '99+' : String(assignedOpen.length);
 
@@ -58,6 +93,7 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
     return (
         <div className="relative">
             <button
+                ref={bellRef}
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-label={`Integrity notifications${assignedOpen.length ? `, ${assignedOpen.length} assigned open` : ''}`}
@@ -68,8 +104,12 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                 {assignedOpen.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[9px] font-bold leading-4 text-white">{badge}</span>}
             </button>
 
-            {open && (
-                <div className="absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border-2 border-white/40 bg-white/80 p-4 text-left shadow-xl backdrop-blur-lg">
+            {open && panelPosition && createPortal(
+                <div
+                    ref={panelRef}
+                    style={{ top: panelPosition.top, right: panelPosition.right, maxHeight: panelPosition.maxHeight }}
+                    className="fixed z-50 max-h-[75vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border-2 border-white/40 bg-white/80 p-4 text-left shadow-xl backdrop-blur-lg"
+                >
                     <div className="mb-1 text-base font-bold text-gray-900">Integrity notifications</div>
                     <p className="mb-4 text-xs text-gray-500">Other owners see only their own assigned findings.</p>
                     {error && <div role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-sm text-red-700">{error}</div>}
@@ -106,7 +146,8 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                             })}</ul>
                         )}
                     </section>
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );
