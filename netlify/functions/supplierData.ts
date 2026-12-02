@@ -306,13 +306,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
         if (action === 'getAllBatches') {
             const [rcnSnapshot, kernelSnapshot] = await Promise.all([
                 db.collection('farms').doc(fid).collection('rcn_quality_batches')
-                    .orderBy('processingDate', 'desc').limit(50).get(),
+                    .orderBy('processingDate', 'desc').get(),
                 db.collection('farms').doc(fid).collection('kernel_quality_batches')
-                    .orderBy('processingDate', 'desc').limit(50).get(),
+                    .orderBy('processingDate', 'desc').get(),
             ]);
             const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
-                .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
-                .slice(0, 50);
+                .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0));
+            // If these collections exceed ~1,000 docs combined, replace full reads with server paging, totals, and search.
 
             const batches = batchDocs.map(doc => ({
                 id: doc.id,

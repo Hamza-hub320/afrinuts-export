@@ -246,6 +246,7 @@ const Batches: React.FC = () => {
         const query = searchQuery.toLowerCase();
         const supplierName = supplierNames.get(b.supplierId) || `Supplier #${b.supplierId}`;
         const matchSearch =
+            String(b.id).includes(query) ||
             b.batchNumber.toLowerCase().includes(query) ||
             supplierName.toLowerCase().includes(query);
         const matchGrade = filterGrade === 'All' || b.qualityGrade === filterGrade;
