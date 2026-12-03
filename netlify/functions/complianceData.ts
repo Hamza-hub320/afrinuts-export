@@ -206,6 +206,22 @@ function mapOrganicInput(doc: QueryDocumentSnapshot<DocumentData>) {
     };
 }
 
+function aggregateOrganicInputs(inputs: Array<ReturnType<typeof mapOrganicInput>>) {
+    const nameContains = (input: { inputName?: unknown }, word: string) =>
+        String(input.inputName || '').toLowerCase().includes(word);
+    const unitIs = (input: { unit?: unknown }, unit: string) =>
+        String(input.unit || '').toUpperCase() === unit;
+    const sumWhere = (predicate: (input: { inputName?: unknown; inputType?: unknown; unit?: unknown; quantity?: unknown }) => boolean) =>
+        inputs.reduce((total, input) => total + (predicate(input) ? Number(input.quantity ?? 0) : 0), 0);
+    return {
+        compostUsedKg: sumWhere(input => nameContains(input, 'compost') && unitIs(input, 'KG')),
+        neemOilUsedL: sumWhere(input => nameContains(input, 'neem') && unitIs(input, 'L')),
+        organicFertilizerKg: sumWhere(input => String(input.inputType || '') === 'FERTILIZER' && unitIs(input, 'KG')),
+        noChemicalInputs: true,
+        organicCompliance: inputs.length > 0 && inputs.every(input => input.certificationCompliance === true),
+    };
+}
+
 async function addValidatorNames<T extends { validatedBy: unknown }>(records: T[]): Promise<Array<T & { validatedByName: string | null }>> {
     const validatorUids = [...new Set(
         records
@@ -404,6 +420,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const namedAudits = recordsWithValidatorNames.slice(0, mappedAudits.length);
             const namedInspections = recordsWithValidatorNames.slice(mappedAudits.length, mappedAudits.length + mappedInspections.length);
             const namedVerifications = recordsWithValidatorNames.slice(mappedAudits.length + mappedInspections.length);
+            const mappedInputs = inputs.docs.map(mapOrganicInput).sort(byDate('applicationDate'));
 
             return {
                 statusCode: 200,
@@ -414,7 +431,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     inspections: namedInspections,
                     verifications: namedVerifications,
                     documents: documents.docs.map(mapDocument).sort(byDate('issueDate')),
-                    inputs: inputs.docs.map(mapOrganicInput).sort(byDate('applicationDate')),
+                    inputs: mappedInputs,
+                    inputsAggregation: aggregateOrganicInputs(mappedInputs),
                 }),
             };
         }

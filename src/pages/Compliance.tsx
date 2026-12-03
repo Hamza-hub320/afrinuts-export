@@ -38,6 +38,14 @@ type Programme = {
 
 type ComplianceRecord = Record<string, any> & { validatedByName?: string | null };
 
+type OrganicInputsAggregation = {
+    compostUsedKg: number;
+    neemOilUsedL: number;
+    organicFertilizerKg: number;
+    noChemicalInputs: boolean;
+    organicCompliance: boolean;
+};
+
 type QueueItem = {
     collection: 'audits' | 'inspections' | 'verifications';
     docId: string;
@@ -57,6 +65,7 @@ type ProgrammeDetail = {
     verifications: ComplianceRecord[];
     documents: ComplianceRecord[];
     inputs: ComplianceRecord[];
+    inputsAggregation: OrganicInputsAggregation;
 };
 
 const EXPIRING_WINDOW_DAYS = 90;
@@ -556,6 +565,17 @@ function ProgrammePage({
 
             {activeTab === 'inputs' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaLeaf className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Inputs</h2></div></div>
+                {detail.inputs.length > 0 && <div className="mb-3 rounded-xl border border-primary/10 bg-white/30 p-3">
+                    <h3 className="font-semibold text-primary">Organic inputs — totals</h3>
+                    <p className="mt-1 text-xs text-gray-500">All time</p>
+                    <dl className="mt-3 space-y-2 text-sm">
+                        <div className="flex justify-between gap-4"><dt>Neem oil used</dt><dd className="font-medium">{detail.inputsAggregation.neemOilUsedL} L</dd></div>
+                        <div className="flex justify-between gap-4"><dt>Organic fertilizer used</dt><dd className="font-medium">{detail.inputsAggregation.organicFertilizerKg} kg</dd></div>
+                        <div className="flex justify-between gap-4"><dt>Compost used</dt><dd className="font-medium">{detail.inputsAggregation.compostUsedKg} kg</dd></div>
+                        <div className="flex justify-between gap-4"><dt>No chemical inputs</dt><dd className="font-medium">{detail.inputsAggregation.noChemicalInputs ? 'Yes' : 'No'}</dd></div>
+                        <div className="flex justify-between gap-4"><dt>Organic compliant</dt><dd className="font-medium">{detail.inputsAggregation.organicCompliance ? 'Yes' : 'No'}</dd></div>
+                    </dl>
+                </div>}
                 {detail.inputs.length === 0 ? <EmptyState>No inputs recorded.</EmptyState> : <div className="max-h-[65vh] overflow-y-auto pr-2"><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{detail.inputs.map(input => {
                     const inputTypeLabels: Record<string, string> = {
                         FERTILIZER: 'Fertilizer',
