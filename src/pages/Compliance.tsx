@@ -140,14 +140,14 @@ function SustainabilityQuantityChart({
             <h3 className="mb-2 text-sm font-semibold text-text-dark">{title}</h3>
             <div className="h-64 w-full" role="img" aria-label={`${title} measured totals`}>
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 24 }}>
+                    <BarChart data={data} layout="vertical" margin={{ top: 10, right: 40, left: 0, bottom: 10 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="name" stroke="#6b7280" interval={0} angle={-12} textAnchor="end" height={55} />
-                        <YAxis stroke="#6b7280" allowDecimals={false} width={48} label={{ value: unit, angle: -90, position: 'insideLeft' }} />
+                        <XAxis type="number" stroke="#6b7280" allowDecimals={false} label={{ value: unit, position: 'insideBottomRight' }} />
+                        <YAxis type="category" dataKey="name" stroke="#6b7280" interval={0} width={130} />
                         <Tooltip formatter={(value) => [`${value} ${unit}`, title]} />
-                        <Bar dataKey="value" name={title} radius={[6, 6, 0, 0]}>
+                        <Bar dataKey="value" name={title} radius={[0, 6, 6, 0]} barSize={24}>
                             {data.map(item => <Cell key={item.name} fill={item.fill} />)}
-                            <LabelList dataKey="value" position="top" formatter={(value: number) => `${value} ${unit}`} />
+                            <LabelList dataKey="value" position="right" formatter={(value: number) => `${value} ${unit}`} />
                         </Bar>
                     </BarChart>
                 </ResponsiveContainer>
@@ -182,45 +182,45 @@ function SustainabilityView({
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <InfoCard
-                    icon={FaChartBar}
-                    title="Organic inputs — totals"
-                    subtitle="All time · Measured data"
-                    iconColor="text-primary"
-                    showInfoBadge={false}
-                    className="min-h-0"
-                >
-                    {loading ? (
-                        <p className="py-12 text-center text-gray-500">Loading measured data…</p>
-                    ) : error ? (
-                        <p role="alert" className="py-12 text-center text-red-700">{error}</p>
-                    ) : aggregation ? (
-                        <>
-                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                                <SustainabilityQuantityChart title="Liquid inputs (L)" unit="L" data={liquidData} />
-                                <SustainabilityQuantityChart title="Solid inputs (kg)" unit="kg" data={solidData} />
-                            </div>
-                            <p className="mt-2 text-center text-sm text-gray-500">Trend over time will appear as inputs are logged across months.</p>
-                        </>
-                    ) : null}
-                </InfoCard>
+            <div className="mb-2">
+                <h2 className="font-display text-2xl text-text-dark">Sustainability</h2>
+                <p className="mt-1 text-sm text-gray-600">How AfriNuts manages its farm and its processing — tracked honestly, against the goals it has set for itself.</p>
+            </div>
+            <p className="mt-3 text-sm text-gray-600">Every number on this page comes from a real record in Farm OS. The Organic inputs are measured from the input log on the Organic programme; the other metrics show "No data yet" until their records are collected, because no figure is shown until real records exist. The targets are the goals AfriNuts has set for itself — a target without a baseline is a stated intention, not a measurement.</p>
 
-                <GlassCard className="h-full">
-                    <h2 className="mb-4 text-lg font-semibold text-text-dark">Organic inputs — summary</h2>
+            <InfoCard
+                icon={FaChartBar}
+                title="Organic inputs — totals"
+                subtitle="All time · Measured data"
+                iconColor="text-primary"
+                showInfoBadge={false}
+                className="min-h-0"
+            >
+                {loading ? (
+                    <p className="py-12 text-center text-gray-500">Loading measured data…</p>
+                ) : error ? (
+                    <p role="alert" className="py-12 text-center text-red-700">{error}</p>
+                ) : aggregation ? (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                        <SustainabilityQuantityChart title="Liquid inputs (L)" unit="L" data={liquidData} />
+                        <SustainabilityQuantityChart title="Solid inputs (kg)" unit="kg" data={solidData} />
+                    </div>
+                ) : null}
+                <div className="mt-5 border-t border-primary/10 pt-4">
                     {aggregation && <div className="mb-4 flex flex-wrap gap-2">
                         <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">No chemical inputs: {aggregation.noChemicalInputs ? 'Yes' : 'No'}</span>
                         <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">Organic compliant: {aggregation.organicCompliance ? 'Yes' : 'No'}</span>
                     </div>}
                     <p className="text-sm text-gray-700">The Organic programme is in conversion (AUDIT_READY), not certified organic.</p>
-                    <div className="mt-5 border-t border-primary/10 pt-4">
+                    <div className="mt-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <p className="text-sm text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget('organic').text}</p>
                             {canEditTargets && <button type="button" onClick={() => onEditTarget('organic')} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
                         </div>
                     </div>
-                </GlassCard>
-            </div>
+                </div>
+                <p className="mt-2 text-center text-sm text-gray-500">Trend over time will appear as inputs are logged across months.</p>
+            </InfoCard>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {SUSTAINABILITY_METRICS.map(metric => {
