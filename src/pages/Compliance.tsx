@@ -520,14 +520,14 @@ function ProgrammePage({
 
             {activeTab === 'audits' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaClipboardCheck className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Audits</h2></div></div>
-                {detail.audits.length === 0 ? <EmptyState>No audits recorded.</EmptyState> : <div className="space-y-4">{detail.audits.map(audit => (
-                    <div key={audit.auditId} className="rounded-xl border border-primary/10 bg-white/30 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-primary">{recordTitle(audit, 'auditId')}</h3><p className="text-sm text-gray-600">{audit.auditType || '—'} · {audit.auditorName || '—'}{audit.auditorBody ? ` · ${audit.auditorBody}` : ''}</p></div><StatusPill status={audit.status || '—'} /></div>
+                {detail.audits.length === 0 ? <EmptyState>No audits recorded.</EmptyState> : <div className="max-h-[65vh] overflow-y-auto pr-2"><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{detail.audits.map(audit => (
+                    <div key={audit.auditId} className="rounded-xl border border-primary/10 bg-white/30 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold text-primary">{recordTitle(audit, 'auditId')}</h3><p className="text-sm text-gray-600">{audit.auditType || '—'} · {audit.auditorName || '—'}{audit.auditorBody ? ` · ${audit.auditorBody}` : ''}</p></div><StatusPill status={audit.status || '—'} /></div>
                         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-500"><span>Date: {formatDate(audit.auditDate)}</span><span>Scope: {audit.scope || '—'}</span><span>Validated: {isValidatedAt(audit.validatedAt) ? formatDate(audit.validatedAt) : '—'}</span>{audit.validatedBy && <span>By: {audit.validatedByName || audit.validatedBy}</span>}</div>
                         {safeFileUrl(audit.reportUrl) && <a className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline" href={safeFileUrl(audit.reportUrl) || undefined} target="_blank" rel="noreferrer">Open audit report <FaExternalLinkAlt size={11} /></a>}
                         {audit.findings?.length > 0 && <div className="mt-3 space-y-2">{audit.findings.map((finding: any, index: number) => <Finding key={`${audit.auditId}-finding-${index}`} title={finding.finding} action={finding.correctiveAction} status={finding.status} assignedTo={finding.assignedTo} dueDate={finding.dueDate} />)}</div>}
                     </div>
-                ))}</div>}
+                ))}</div></div>}
             </GlassCard>}
 
             {activeTab === 'inspections' && <GlassCard>
