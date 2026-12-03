@@ -65,7 +65,9 @@
           { "icon": "FaSearch", "title": "Batch Traceability", "desc": "Every batch is linked to a unique batch ID, with documentation from harvest records through quality control to the recorded sale." },
           { "icon": "FaQrcode", "title": "Automated Batch QR Codes", "desc": "Each batch gets a unique QR code linking to its full traceability record — scannable by any buyer." },
           { "icon": "FaCloud", "title": "Offline-First Sync", "desc": "Works without internet. Data syncs automatically when connectivity returns. Built for rural West Africa." },
+          { "icon": "FaSync", "title": "Sync Center", "desc": "Every record the app creates queues for upload to the cloud. The Sync Center shows what is pending, what failed, and when everything is synced — so no record is ever lost in the field." },
           { "icon": "FaShieldAlt", "title": "Supplier Trust Scoring", "desc": "Every supplier carries a trust score across six dimensions — quality, delivery, traceability, compliance, sustainability, and cooperation — calculated only from validated evidence. No evidence, no score." },
+          { "icon": "FaClipboardList", "title": "Data Integrity", "desc": "Farm OS checks every record against 25 rules — duplicate invoices, missing farmer consent, broken links — and raises a finding for anything inconsistent. Each finding carries a severity, a status, and an assigned owner, and stays open until the underlying issue is fixed." },
           { "icon": "FaUsers", "title": "Buyer Portal", "desc": "Verified buyers log in to view their batches' traceability, quality results, and documents. Farmer details are shown only where the farmer has consented to share them." }
         ]
       },
@@ -134,8 +136,17 @@
         "status": "In Development",
         "statusClass": "bg-amber-50 border-amber-200 text-amber-700",
         "items": [
-          { "icon": "FaShieldAlt", "title": "Certification Compliance Tracker", "desc": "Digital audit trail for Organic, Rainforest Alliance, Fair Trade, Halal, and ISO 22000 — logs every input, every inspection date. The data model is in place; the compliance workflows are being built." },
-          { "icon": "FaLeaf", "title": "Sustainability Metrics", "desc": "Water usage, organic inputs, waste diversion, carbon footprint per harvest — measured, not estimated." }
+          { "icon": "FaShieldAlt", "title": "Certification Compliance Tracker", "desc": "Digital audit trail for Organic, Rainforest Alliance, Fair Trade, Halal, and ISO 22000 — logs every input, every inspection date. The Organic annex is live: inputs, audits, inspections, verifications, and documents are logged and tracked. The other programmes are not started yet. Organic is in conversion (AUDIT_READY), not certified organic." },
+          { "icon": "FaLeaf", "title": "Sustainability Metrics", "desc": "Water usage, organic inputs, waste diversion, carbon footprint per harvest — measured, not estimated. Organic inputs are live and measured: neem oil, organic fertilizer, and compost, logged per application. Water, soil, biodiversity, carbon, and waste are not computed yet — each needs its own records collected first, in that order." }
+        ]
+      },
+      {
+        "label": "Workforce & Attendance",
+        "status": "Planned",
+        "statusClass": "bg-blue-50 border-blue-200 text-blue-700",
+        "items": [
+          { "icon": "FaUsers", "title": "Employee Records", "desc": "A dedicated employee record for salary workers — contractors will stay on Tasks. Farm Directors will set fixed working days, and supervisors will record who was present." },
+          { "icon": "FaCalendarAlt", "title": "Attendance & Salary", "desc": "Monthly salary will be paid in full, approved leave paid, and unauthorised absence will deduct salary divided by scheduled working days. No hourly wages, and no delete — a worker will be deactivated instead." }
         ]
       },
       {
