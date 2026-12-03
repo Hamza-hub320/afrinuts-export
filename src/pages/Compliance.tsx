@@ -566,7 +566,7 @@ function ProgrammePage({
             {activeTab === 'inputs' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaLeaf className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Inputs</h2></div></div>
                 {detail.inputs.length > 0 && <div className="mb-3 rounded-xl border border-primary/10 bg-white/30 p-3">
-                    <h3 className="text-sm font-semibold text-primary">Organic inputs — totals</h3>
+                    <h3 className="font-semibold text-primary">Organic inputs — totals</h3>
                     <p className="mt-1 text-xs text-gray-500">All time</p>
                     <dl className="mt-3 space-y-2 text-sm">
                         <div className="flex justify-between gap-4"><dt>Neem oil used</dt><dd className="font-medium">{detail.inputsAggregation.neemOilUsedL} L</dd></div>
@@ -591,7 +591,7 @@ function ProgrammePage({
                     return <div key={input.inputId} className="rounded-xl border border-primary/10 bg-white/30 p-3">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 className="text-lg font-semibold text-primary">{input.inputName || '—'}</h3>
+                                <h3 className="text-base font-semibold text-primary">{input.inputName || '—'}</h3>
                                 <p className="text-xs text-gray-500">{input.inputId}</p>
                                 <p className="mt-1 text-sm text-gray-600">{inputTypeLabels[type] || type || '—'} · {quantity} · {input.blockId || 'Farm-wide'}</p>
                             </div>
