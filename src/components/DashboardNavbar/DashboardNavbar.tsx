@@ -4,7 +4,7 @@ import {
     FaBars,
     FaTimes,
     FaSignOutAlt,
-    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate, FaShieldAlt, FaBell, FaLeaf
+    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate, FaShieldAlt, FaBell
 } from 'react-icons/fa';
 import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
@@ -51,7 +51,6 @@ const DashboardNavbar: React.FC = () => {
         { path: '/farm-os', icon: FaMobile, label: 'AOS' },
         { path: '/dashboard/suppliers', icon: GiFarmer, label: 'Suppliers' },
         { path: '/dashboard/compliance', icon: FaCertificate, label: 'Compliance', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
-        { path: '/dashboard/sustainability', icon: FaLeaf, label: 'Sustainability', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
         { path: '/dashboard/integrity', icon: FaShieldAlt, label: 'Integrity', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
         { path: '/dashboard/batches', icon: FaBox, label: 'Batches' },
         { path: '/dashboard/buyers', icon: FaUsers, label: 'Buyers' },

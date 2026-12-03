@@ -17,6 +17,7 @@ const db = getFirestore();
 const auth = getAuth();
 const FARM_ID = '1';
 const INTERNAL_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
+const SUSTAINABILITY_TARGET_METRICS = new Set(['water', 'waste', 'carbon', 'organic', 'soil', 'biodiversity']);
 const VALIDATABLE_COLLECTIONS = new Set(['audits', 'inspections', 'verifications']);
 const PUBLIC_REGISTRY_URLS: Record<string, string> = {
     'ecocert': 'https://certificat.ecocert.com',
@@ -317,6 +318,58 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
         const action = params?.action;
         const farmRef = db.collection('farms').doc(FARM_ID);
+
+        if (action === 'sustainabilityTargets') {
+            const targetsRef = farmRef.collection('sustainability_targets');
+            const readTargets = async () => {
+                const snapshot = await targetsRef.get();
+                const targets: Record<string, { text: string; year: number | null; updatedBy: string; updatedAt: number }> = {};
+                snapshot.docs.forEach(doc => {
+                    if (!SUSTAINABILITY_TARGET_METRICS.has(doc.id)) return;
+                    const data = doc.data();
+                    targets[doc.id] = {
+                        text: typeof data.text === 'string' ? data.text : '',
+                        year: typeof data.year === 'number' && Number.isFinite(data.year) ? data.year : null,
+                        updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : '',
+                        updatedAt: Number.isFinite(Number(data.updatedAt)) ? Number(data.updatedAt) : 0,
+                    };
+                });
+                return targets;
+            };
+
+            if (params?.target === undefined) {
+                return { statusCode: 200, headers, body: JSON.stringify({ targets: await readTargets() }) };
+            }
+
+            if (!['OWNER', 'CEO', 'COMPLIANCE_OFFICER'].includes(gate.actorRole)) {
+                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            }
+
+            const target = params.target;
+            if (!target || typeof target !== 'object' || Array.isArray(target)) {
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_target' }) };
+            }
+            const metric = typeof target.metric === 'string' ? target.metric.trim() : '';
+            if (!SUSTAINABILITY_TARGET_METRICS.has(metric)) {
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_metric' }) };
+            }
+            const text = typeof target.text === 'string' ? target.text.trim() : '';
+            if (!text) {
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'target_text_required' }) };
+            }
+            const year = target.year;
+            if (year !== null && (typeof year !== 'number' || !Number.isFinite(year))) {
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_target_year' }) };
+            }
+
+            await targetsRef.doc(metric).set({
+                text,
+                year,
+                updatedBy: gate.actorUid,
+                updatedAt: Date.now(),
+            }, { merge: true });
+            return { statusCode: 200, headers, body: JSON.stringify({ targets: await readTargets() }) };
+        }
 
         if (action === 'publishProgrammeToPublic') {
             if (gate.actorRole !== 'CEO' && gate.actorRole !== 'COMPLIANCE_OFFICER') {

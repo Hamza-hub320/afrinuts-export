@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     FaArrowLeft, FaCertificate, FaClipboardCheck, FaClipboardList,
     FaExclamationTriangle, FaExternalLinkAlt, FaFileAlt, FaHistory, FaCheckCircle, FaLeaf,
+    FaChartBar, FaTint, FaSeedling, FaTree, FaCloud, FaRecycle,
 } from 'react-icons/fa';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import Section from '@/components/Section/Section';
@@ -68,6 +70,42 @@ type ProgrammeDetail = {
     inputsAggregation: OrganicInputsAggregation;
 };
 
+type SustainabilityMetricKey = 'water' | 'waste' | 'carbon' | 'organic' | 'soil' | 'biodiversity';
+
+type SustainabilityTarget = {
+    text: string;
+    year: number | null;
+    updatedBy?: string;
+    updatedAt?: number;
+};
+
+type SustainabilityMetric = {
+    key: SustainabilityMetricKey;
+    name: string;
+    section: string;
+    icon: React.ComponentType<{ className?: string }>;
+    needs: string;
+};
+
+type SustainabilityTargetsResponse = { targets?: Partial<Record<SustainabilityMetricKey, SustainabilityTarget>> };
+
+const SUSTAINABILITY_TARGET_DEFAULTS: Record<SustainabilityMetricKey, SustainabilityTarget> = {
+    water: { text: '30% of water recycled by 2030', year: 2030 },
+    waste: { text: '40% of waste reused by 2028', year: 2028 },
+    carbon: { text: '20% reduction by 2030', year: 2030 },
+    organic: { text: 'Maintain 100% organic inputs (no chemical inputs); maintain 100% compliant; first compost application on the blocks by end of 2027', year: 2027 },
+    soil: { text: '100% of blocks sampled each year (35 of 35)', year: null },
+    biodiversity: { text: 'Zero loss of native trees; buffer zones on all boundaries by 2027; wildlife corridors maintained', year: 2027 },
+};
+
+const SUSTAINABILITY_METRICS: SustainabilityMetric[] = [
+    { key: 'water', name: 'Water Usage', section: '§7.1', icon: FaTint, needs: 'water-usage records (used, harvested, recycled, source, method)' },
+    { key: 'soil', name: 'Soil Health', section: '§7.5', icon: FaSeedling, needs: 'soil-sample records per block (pH, organic matter, microbial activity)' },
+    { key: 'biodiversity', name: 'Biodiversity', section: '§7.6', icon: FaTree, needs: 'biodiversity records (native trees, buffer zones, corridors)' },
+    { key: 'carbon', name: 'Carbon Footprint', section: '§7.4', icon: FaCloud, needs: 'emissions records (fuel, energy, transport, other sources by scope)' },
+    { key: 'waste', name: 'Waste Management', section: '§7.3', icon: FaRecycle, needs: 'waste records (generated, recycled, composted, landfill)' },
+];
+
 const EXPIRING_WINDOW_DAYS = 90;
 
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
@@ -87,6 +125,130 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
         <div className="relative z-10 p-5">{children}</div>
     </motion.div>
 );
+
+function SustainabilityQuantityChart({
+    title,
+    unit,
+    data,
+}: {
+    title: string;
+    unit: 'L' | 'kg';
+    data: { name: string; value: number; fill: string }[];
+}) {
+    return (
+        <div>
+            <h3 className="mb-2 text-sm font-semibold text-text-dark">{title}</h3>
+            <div className="h-64 w-full" role="img" aria-label={`${title} measured totals`}>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 24 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="name" stroke="#6b7280" interval={0} angle={-12} textAnchor="end" height={55} />
+                        <YAxis stroke="#6b7280" allowDecimals={false} width={48} label={{ value: unit, angle: -90, position: 'insideLeft' }} />
+                        <Tooltip formatter={(value) => [`${value} ${unit}`, title]} />
+                        <Bar dataKey="value" name={title} radius={[6, 6, 0, 0]}>
+                            {data.map(item => <Cell key={item.name} fill={item.fill} />)}
+                            <LabelList dataKey="value" position="top" formatter={(value: number) => `${value} ${unit}`} />
+                        </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+        </div>
+    );
+}
+
+function SustainabilityView({
+    aggregation,
+    loading,
+    error,
+    targets,
+    canEditTargets,
+    onEditTarget,
+}: {
+    aggregation: OrganicInputsAggregation | null;
+    loading: boolean;
+    error: string | null;
+    targets: Partial<Record<SustainabilityMetricKey, SustainabilityTarget>>;
+    canEditTargets: boolean;
+    onEditTarget: (metric: SustainabilityMetricKey) => void;
+}) {
+    const effectiveTarget = (metric: SustainabilityMetricKey) => targets[metric] || SUSTAINABILITY_TARGET_DEFAULTS[metric];
+    const liquidData = aggregation ? [
+        { name: 'Neem oil', value: aggregation.neemOilUsedL, fill: '#5A7411' },
+    ] : [];
+    const solidData = aggregation ? [
+        { name: 'Organic fertilizer', value: aggregation.organicFertilizerKg, fill: '#E04E00' },
+        { name: 'Compost', value: aggregation.compostUsedKg, fill: '#A0C800' },
+    ] : [];
+
+    return (
+        <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <InfoCard
+                    icon={FaChartBar}
+                    title="Organic inputs — totals"
+                    subtitle="All time · Measured data"
+                    iconColor="text-primary"
+                    showInfoBadge={false}
+                    className="min-h-0"
+                >
+                    {loading ? (
+                        <p className="py-12 text-center text-gray-500">Loading measured data…</p>
+                    ) : error ? (
+                        <p role="alert" className="py-12 text-center text-red-700">{error}</p>
+                    ) : aggregation ? (
+                        <>
+                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                                <SustainabilityQuantityChart title="Liquid inputs (L)" unit="L" data={liquidData} />
+                                <SustainabilityQuantityChart title="Solid inputs (kg)" unit="kg" data={solidData} />
+                            </div>
+                            <p className="mt-2 text-center text-sm text-gray-500">Trend over time will appear as inputs are logged across months.</p>
+                        </>
+                    ) : null}
+                </InfoCard>
+
+                <GlassCard className="h-full">
+                    <h2 className="mb-4 text-lg font-semibold text-text-dark">Organic inputs — summary</h2>
+                    {aggregation && <div className="mb-4 flex flex-wrap gap-2">
+                        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">No chemical inputs: {aggregation.noChemicalInputs ? 'Yes' : 'No'}</span>
+                        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">Organic compliant: {aggregation.organicCompliance ? 'Yes' : 'No'}</span>
+                    </div>}
+                    <p className="text-sm text-gray-700">The Organic programme is in conversion (AUDIT_READY), not certified organic.</p>
+                    <div className="mt-5 border-t border-primary/10 pt-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <p className="text-sm text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget('organic').text}</p>
+                            {canEditTargets && <button type="button" onClick={() => onEditTarget('organic')} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+                        </div>
+                    </div>
+                </GlassCard>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {SUSTAINABILITY_METRICS.map(metric => {
+                    const Icon = metric.icon;
+                    return (
+                        <GlassCard key={metric.key}>
+                            <div className="flex items-start justify-between gap-3">
+                                <h2 className="font-semibold text-primary">{metric.name} — {metric.section}</h2>
+                            </div>
+                            <div className="flex min-h-32 flex-col items-center justify-center py-5 text-center">
+                                <Icon className="mb-2 text-2xl text-gray-400" aria-hidden="true" />
+                                <p className="text-lg font-semibold text-gray-500">No data yet</p>
+                                <p className="mt-1 text-xs text-gray-500">No figure is shown until real records exist.</p>
+                            </div>
+                            <div className="space-y-3 border-t border-primary/10 pt-4 text-sm">
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <p className="text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget(metric.key).text}</p>
+                                    {canEditTargets && <button type="button" onClick={() => onEditTarget(metric.key)} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+                                </div>
+                                <p className="text-gray-600"><span className="font-semibold text-text-dark">Needs:</span> {metric.needs}</p>
+                            </div>
+                        </GlassCard>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
 
 function formatDate(value: unknown): string {
     const timestamp = typeof value === 'number' ? value : Number(value);
@@ -137,6 +299,7 @@ const Compliance: React.FC = () => {
     const navigate = useNavigate();
     const canValidate = isOwner || isCEO || isComplianceOfficer || isManager;
     const canPublish = user?.role === 'CEO' || user?.role === 'COMPLIANCE_OFFICER';
+    const canEditTargets = isOwner || isCEO || isComplianceOfficer;
 
     const [programmes, setProgrammes] = useState<Programme[]>([]);
     const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -148,6 +311,89 @@ const Compliance: React.FC = () => {
     const [validatingId, setValidatingId] = useState<string | null>(null);
     const [publishing, setPublishing] = useState(false);
     const [publishingPublic, setPublishingPublic] = useState(false);
+    const [view, setView] = useState<'compliance' | 'sustainability'>('compliance');
+    const [sustainabilityAggregation, setSustainabilityAggregation] = useState<OrganicInputsAggregation | null>(null);
+    const [sustainabilityLoading, setSustainabilityLoading] = useState(false);
+    const [sustainabilityError, setSustainabilityError] = useState<string | null>(null);
+    const [sustainabilityTargets, setSustainabilityTargets] = useState<Partial<Record<SustainabilityMetricKey, SustainabilityTarget>>>({});
+    const [editingTarget, setEditingTarget] = useState<SustainabilityMetricKey | null>(null);
+    const [editingTargetText, setEditingTargetText] = useState('');
+    const [editingTargetYear, setEditingTargetYear] = useState('');
+    const [savingTarget, setSavingTarget] = useState(false);
+    const sustainabilityFetchStarted = useRef(false);
+
+    const effectiveTarget = (metric: SustainabilityMetricKey) => sustainabilityTargets[metric] || SUSTAINABILITY_TARGET_DEFAULTS[metric];
+
+    const selectView = (nextView: 'compliance' | 'sustainability') => {
+        setView(nextView);
+        setError(null);
+        setNotice(null);
+        if (nextView !== 'sustainability' || sustainabilityFetchStarted.current) return;
+
+        sustainabilityFetchStarted.current = true;
+        setSustainabilityLoading(true);
+        setSustainabilityError(null);
+        Promise.all([
+            getComplianceData('getProgramme', { certificationId: 'CERT-ORG-2026-001' }),
+            getComplianceData('sustainabilityTargets'),
+        ])
+            .then(([programmeResponse, targetsResponse]: [ProgrammeDetail | null, SustainabilityTargetsResponse | null]) => {
+                if (!programmeResponse?.inputsAggregation) {
+                    throw new Error('Could not load the Organic inputs totals. Please refresh and try again.');
+                }
+                if (!targetsResponse?.targets) {
+                    throw new Error('Could not load Sustainability targets. Please refresh and try again.');
+                }
+                setSustainabilityAggregation(programmeResponse.inputsAggregation);
+                setSustainabilityTargets(targetsResponse.targets);
+            })
+            .catch((loadError: any) => {
+                setSustainabilityError(loadError?.message || 'Could not load Sustainability data.');
+            })
+            .finally(() => setSustainabilityLoading(false));
+    };
+
+    const openTargetEditor = (metric: SustainabilityMetricKey) => {
+        const target = effectiveTarget(metric);
+        setEditingTarget(metric);
+        setEditingTargetText(target.text);
+        setEditingTargetYear(target.year == null ? '' : String(target.year));
+        setError(null);
+        setNotice(null);
+    };
+
+    const saveTarget = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!editingTarget) return;
+        const trimmedText = editingTargetText.trim();
+        const trimmedYear = editingTargetYear.trim();
+        const year = trimmedYear ? Number(trimmedYear) : null;
+        if (!trimmedText) {
+            setError('Target text is required.');
+            return;
+        }
+        if (year !== null && !Number.isFinite(year)) {
+            setError('Target year must be a number or empty.');
+            return;
+        }
+
+        setSavingTarget(true);
+        setNotice(null);
+        setError(null);
+        try {
+            const response = await getComplianceData('sustainabilityTargets', {
+                target: { metric: editingTarget, text: trimmedText, year },
+            }) as SustainabilityTargetsResponse | null;
+            if (!response?.targets) throw new Error('Could not update the target.');
+            setSustainabilityTargets(response.targets);
+            setNotice('Target updated.');
+            setEditingTarget(null);
+        } catch (saveError: any) {
+            setError(saveError?.message || 'Could not update the target.');
+        } finally {
+            setSavingTarget(false);
+        }
+    };
 
     const loadListData = useCallback(async () => {
         setLoading(true);
@@ -346,6 +592,13 @@ const Compliance: React.FC = () => {
                         )}
                     </Section>
 
+                    {!certificationId && (
+                        <div className="mb-5 flex gap-2 border-b border-gray-200">
+                            <button onClick={() => selectView('compliance')} className={`px-4 py-3 text-sm font-semibold ${view === 'compliance' ? 'border-b-2 border-primary text-primary' : 'text-gray-500'}`}>Compliance</button>
+                            <button onClick={() => selectView('sustainability')} className={`px-4 py-3 text-sm font-semibold ${view === 'sustainability' ? 'border-b-2 border-primary text-primary' : 'text-gray-500'}`}>Sustainability</button>
+                        </div>
+                    )}
+
                     {certificationId && (
                         <button
                             onClick={() => navigate('/dashboard/compliance')}
@@ -358,14 +611,27 @@ const Compliance: React.FC = () => {
                     {notice && <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{notice}</div>}
                     {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
 
-                    {loading ? (
+                    {certificationId ? (
+                        loading ? (
+                            <div className="flex min-h-[35vh] items-center justify-center">
+                                <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-primary" />
+                            </div>
+                        ) : detail ? (
+                            <ProgrammePage detail={detail} activeTab={activeTab} setActiveTab={setActiveTab} canPublish={canPublish} onPublish={() => void handlePublish()} publishing={publishing} onPublishPublic={() => void handlePublishPublic()} publishingPublic={publishingPublic} />
+                        ) : <EmptyState>Programme details are unavailable.</EmptyState>
+                    ) : view === 'sustainability' ? (
+                        <SustainabilityView
+                            aggregation={sustainabilityAggregation}
+                            loading={sustainabilityLoading}
+                            error={sustainabilityError}
+                            targets={sustainabilityTargets}
+                            canEditTargets={canEditTargets}
+                            onEditTarget={openTargetEditor}
+                        />
+                    ) : loading ? (
                         <div className="flex min-h-[35vh] items-center justify-center">
                             <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-primary" />
                         </div>
-                    ) : certificationId ? (
-                        detail ? (
-                            <ProgrammePage detail={detail} activeTab={activeTab} setActiveTab={setActiveTab} canPublish={canPublish} onPublish={() => void handlePublish()} publishing={publishing} onPublishPublic={() => void handlePublishPublic()} publishingPublic={publishingPublic} />
-                        ) : <EmptyState>Programme details are unavailable.</EmptyState>
                     ) : (
                         <>
                             <motion.div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3" initial="hidden" whileInView="visible" viewport={{ once: true }} variants={staggerContainer}>
@@ -444,6 +710,28 @@ const Compliance: React.FC = () => {
                                 </GlassCard>
                             </div>
                         </>
+                    )}
+
+                    {editingTarget && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !savingTarget) setEditingTarget(null); }}>
+                            <form onSubmit={event => void saveTarget(event)} role="dialog" aria-modal="true" aria-labelledby="target-dialog-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+                                <h2 id="target-dialog-title" className="mb-5 font-display text-2xl text-text-dark">Edit target</h2>
+                                <div className="space-y-4">
+                                    <label className="block text-sm font-semibold text-text-dark">
+                                        Target
+                                        <input type="text" value={editingTargetText} onChange={event => setEditingTargetText(event.target.value)} className="mt-2 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 font-normal text-gray-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" required />
+                                    </label>
+                                    <label className="block text-sm font-semibold text-text-dark">
+                                        Target year
+                                        <input type="number" value={editingTargetYear} onChange={event => setEditingTargetYear(event.target.value)} className="mt-2 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 font-normal text-gray-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                                    </label>
+                                </div>
+                                <div className="mt-6 flex justify-end gap-3">
+                                    <button type="button" onClick={() => setEditingTarget(null)} disabled={savingTarget} className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">Cancel</button>
+                                    <button type="submit" disabled={savingTarget} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60">{savingTarget ? 'Saving…' : 'Save'}</button>
+                                </div>
+                            </form>
+                        </div>
                     )}
                 </div>
             </Section>
