@@ -59,6 +59,7 @@ const Batches = React.lazy(() => import('./pages/Batches'));
 const SupplierRisk = React.lazy(() => import('@/pages/SupplierRisk'));
 const SupplierDevelopmentPage = React.lazy(() => import('@/pages/SupplierDevelopmentPage'));
 const Compliance = React.lazy(() => import('@/pages/Compliance'));
+const DashboardSustainability = React.lazy(() => import('@/pages/DashboardSustainability'));
 const Integrity = React.lazy(() => import('@/pages/Integrity'));
 
 
@@ -186,6 +187,11 @@ function App(): ReactElement {
                                 <Route path="dashboard/compliance/:certificationId" element={
                                     <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']}>
                                         <Compliance />
+                                    </ProtectedRoute>
+                                } />
+                                <Route path="dashboard/sustainability" element={
+                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']}>
+                                        <DashboardSustainability />
                                     </ProtectedRoute>
                                 } />
                                 <Route path="dashboard/batches" element={
