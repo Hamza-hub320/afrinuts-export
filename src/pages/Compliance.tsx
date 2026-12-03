@@ -556,7 +556,7 @@ function ProgrammePage({
 
             {activeTab === 'inputs' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaLeaf className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Inputs</h2></div></div>
-                {detail.inputs.length === 0 ? <EmptyState>No inputs recorded.</EmptyState> : <div className="space-y-4">{detail.inputs.map(input => {
+                {detail.inputs.length === 0 ? <EmptyState>No inputs recorded.</EmptyState> : <div className="max-h-[65vh] overflow-y-auto pr-2"><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{detail.inputs.map(input => {
                     const inputTypeLabels: Record<string, string> = {
                         FERTILIZER: 'Fertilizer',
                         PESTICIDE: 'Pesticide',
@@ -568,10 +568,10 @@ function ProgrammePage({
                     const sourceUrl = safeFileUrl(input.inputSource);
                     const documentUrl = safeFileUrl(input.documentUrl);
                     const quantity = `${input.quantity ?? 0} ${input.unit || ''}`.trim();
-                    return <div key={input.inputId} className="rounded-xl border border-primary/10 bg-white/30 p-4">
+                    return <div key={input.inputId} className="rounded-xl border border-primary/10 bg-white/30 p-3">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 className="font-semibold text-primary">{input.inputName || '—'}</h3>
+                                <h3 className="text-lg font-semibold text-primary">{input.inputName || '—'}</h3>
                                 <p className="text-xs text-gray-500">{input.inputId}</p>
                                 <p className="mt-1 text-sm text-gray-600">{inputTypeLabels[type] || type || '—'} · {quantity} · {input.blockId || 'Farm-wide'}</p>
                             </div>
@@ -587,7 +587,7 @@ function ProgrammePage({
                         </div>
                         {documentUrl && <a className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline" href={documentUrl} target="_blank" rel="noreferrer">Open documentation <FaExternalLinkAlt size={11} /></a>}
                     </div>;
-                })}</div>}
+                })}</div></div>}
             </GlassCard>}
 
             {activeTab === 'history' && <GlassCard>
