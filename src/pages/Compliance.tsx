@@ -127,10 +127,10 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
 );
 
 function SustainabilityQuantityChart({
-    title,
-    unit,
-    data,
-}: {
+                                         title,
+                                         unit,
+                                         data,
+                                     }: {
     title: string;
     unit: 'L' | 'kg';
     data: { name: string; value: number; fill: string }[];
@@ -156,14 +156,18 @@ function SustainabilityQuantityChart({
     );
 }
 
+// LAYOUT-CHANGE #5 — SustainabilityView restructured to two columns on md+:
+// left column holds the Organic inputs totals card; right column holds the
+// metric cards stacked (they were in a 3-col sparse grid before). All card
+// contents, icons, edit buttons, and data are byte-identical.
 function SustainabilityView({
-    aggregation,
-    loading,
-    error,
-    targets,
-    canEditTargets,
-    onEditTarget,
-}: {
+                                aggregation,
+                                loading,
+                                error,
+                                targets,
+                                canEditTargets,
+                                onEditTarget,
+                            }: {
     aggregation: OrganicInputsAggregation | null;
     loading: boolean;
     error: string | null;
@@ -188,63 +192,65 @@ function SustainabilityView({
             </div>
             <p className="mt-3 text-sm text-gray-600">Every number on this page comes from a real record in Farm OS. The Organic inputs are measured from the input log on the Organic programme; the other metrics show "No data yet" until their records are collected, because no figure is shown until real records exist. The targets are the goals AfriNuts has set for itself — a target without a baseline is a stated intention, not a measurement.</p>
 
-            <InfoCard
-                icon={FaChartBar}
-                title="Organic inputs — totals"
-                subtitle="All time · Measured data"
-                iconColor="text-primary"
-                showInfoBadge={false}
-                className="min-h-0"
-            >
-                {loading ? (
-                    <p className="py-12 text-center text-gray-500">Loading measured data…</p>
-                ) : error ? (
-                    <p role="alert" className="py-12 text-center text-red-700">{error}</p>
-                ) : aggregation ? (
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                        <SustainabilityQuantityChart title="Liquid inputs (L)" unit="L" data={liquidData} />
-                        <SustainabilityQuantityChart title="Solid inputs (kg)" unit="kg" data={solidData} />
-                    </div>
-                ) : null}
-                <div className="mt-5 border-t border-primary/10 pt-4">
-                    {aggregation && <div className="mb-4 flex flex-wrap gap-2">
-                        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">No chemical inputs: {aggregation.noChemicalInputs ? 'Yes' : 'No'}</span>
-                        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">Organic compliant: {aggregation.organicCompliance ? 'Yes' : 'No'}</span>
-                    </div>}
-                    <p className="text-sm text-gray-700">The Organic programme is in conversion (AUDIT_READY), not certified organic.</p>
-                    <div className="mt-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <p className="text-sm text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget('organic').text}</p>
-                            {canEditTargets && <button type="button" onClick={() => onEditTarget('organic')} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+                <InfoCard
+                    icon={FaChartBar}
+                    title="Organic inputs — totals"
+                    subtitle="All time · Measured data"
+                    iconColor="text-primary"
+                    showInfoBadge={false}
+                    className="min-h-0"
+                >
+                    {loading ? (
+                        <p className="py-12 text-center text-gray-500">Loading measured data…</p>
+                    ) : error ? (
+                        <p role="alert" className="py-12 text-center text-red-700">{error}</p>
+                    ) : aggregation ? (
+                        <div className="grid grid-cols-1 gap-6">
+                            <SustainabilityQuantityChart title="Liquid inputs (L)" unit="L" data={liquidData} />
+                            <SustainabilityQuantityChart title="Solid inputs (kg)" unit="kg" data={solidData} />
+                        </div>
+                    ) : null}
+                    <div className="mt-5 border-t border-primary/10 pt-4">
+                        {aggregation && <div className="mb-4 flex flex-wrap gap-2">
+                            <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">No chemical inputs: {aggregation.noChemicalInputs ? 'Yes' : 'No'}</span>
+                            <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm text-primary">Organic compliant: {aggregation.organicCompliance ? 'Yes' : 'No'}</span>
+                        </div>}
+                        <p className="text-sm text-gray-700">The Organic programme is in conversion (AUDIT_READY), not certified organic.</p>
+                        <div className="mt-5">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <p className="text-sm text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget('organic').text}</p>
+                                {canEditTargets && <button type="button" onClick={() => onEditTarget('organic')} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+                            </div>
                         </div>
                     </div>
-                </div>
-                <p className="mt-2 text-center text-sm text-gray-500">Trend over time will appear as inputs are logged across months.</p>
-            </InfoCard>
+                    <p className="mt-2 text-center text-sm text-gray-500">Trend over time will appear as inputs are logged across months.</p>
+                </InfoCard>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {SUSTAINABILITY_METRICS.map(metric => {
-                    const Icon = metric.icon;
-                    return (
-                        <GlassCard key={metric.key}>
-                            <div className="flex items-start justify-between gap-3">
-                                <h2 className="font-semibold text-primary">{metric.name} — {metric.section}</h2>
-                            </div>
-                            <div className="flex min-h-32 flex-col items-center justify-center py-5 text-center">
-                                <Icon className="mb-2 text-2xl text-gray-400" aria-hidden="true" />
-                                <p className="text-lg font-semibold text-gray-500">No data yet</p>
-                                <p className="mt-1 text-xs text-gray-500">No figure is shown until real records exist.</p>
-                            </div>
-                            <div className="space-y-3 border-t border-primary/10 pt-4 text-sm">
-                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <p className="text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget(metric.key).text}</p>
-                                    {canEditTargets && <button type="button" onClick={() => onEditTarget(metric.key)} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+                <div className="space-y-4">
+                    {SUSTAINABILITY_METRICS.map(metric => {
+                        const Icon = metric.icon;
+                        return (
+                            <GlassCard key={metric.key}>
+                                <div className="flex items-start justify-between gap-3">
+                                    <h2 className="font-semibold text-primary">{metric.name} — {metric.section}</h2>
                                 </div>
-                                <p className="text-gray-600"><span className="font-semibold text-text-dark">Needs:</span> {metric.needs}</p>
-                            </div>
-                        </GlassCard>
-                    );
-                })}
+                                <div className="flex min-h-24 flex-col items-center justify-center py-4 text-center">
+                                    <Icon className="mb-2 text-2xl text-gray-400" aria-hidden="true" />
+                                    <p className="text-lg font-semibold text-gray-500">No data yet</p>
+                                    <p className="mt-1 text-xs text-gray-500">No figure is shown until real records exist.</p>
+                                </div>
+                                <div className="space-y-3 border-t border-primary/10 pt-4 text-sm">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <p className="text-gray-700"><span className="font-semibold text-text-dark">Target (intention):</span> {effectiveTarget(metric.key).text}</p>
+                                        {canEditTargets && <button type="button" onClick={() => onEditTarget(metric.key)} className="shrink-0 text-sm font-semibold text-primary hover:underline">Edit target</button>}
+                                    </div>
+                                    <p className="text-gray-600"><span className="font-semibold text-text-dark">Needs:</span> {metric.needs}</p>
+                                </div>
+                            </GlassCard>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
@@ -514,83 +520,152 @@ const Compliance: React.FC = () => {
 
     const pageTitle = certificationId ? detail?.programme.certificationName || 'Programme' : 'Compliance';
 
+    // LAYOUT-CHANGE #1 — hero unified across the three views. The list view
+    // keeps its exact content; its three KPI cards move from a below-hero
+    // strip into a right-column GlassCard beside the H1. The programme view
+    // keeps its exact content (its "Programme at a glance" card is the right
+    // column). The sustainability view gains a minimal hero — subhead,
+    // H1, one lead — no card on the right.
+    const renderHero = () => {
+        if (certificationId && detail) {
+            return (
+                <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
+                    <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                        <motion.div
+                            className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                            initial="hidden"
+                            animate="visible"
+                            variants={staggerContainer}
+                        >
+                            <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                                <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                    <FaCertificate className="inline mr-2 text-accent" />
+                                    {detail.programme.certificationBody || 'Certification programme'}
+                                    {detail.programme.scope ? ` · ${detail.programme.scope}` : ''}
+                                </Typography>
+                                <motion.h1
+                                    className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                    variants={fadeIn}
+                                    style={{ letterSpacing: '-0.03em' }}
+                                >
+                                    {pageTitle}
+                                </motion.h1>
+                                <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                    {detail.programme.certificationBody || 'Certification programme'}
+                                    {detail.programme.scope ? ` · ${detail.programme.scope}` : ''}
+                                </Typography>
+                                <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                        <FaCheckCircle /> {formatStatus(detail.programme.effectiveStatus)}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                        <FaCertificate /> Certification programme
+                                    </span>
+                                </div>
+                            </motion.div>
+
+                            <motion.div className="w-full max-w-md mx-auto lg:ml-auto" variants={fadeIn} transition={{ delay: 0.2 }}>
+                                <GlassCard className="p-6">
+                                    <div className="relative z-10">
+                                        <div className="flex justify-between items-center mb-6">
+                                            <Typography variant="h4" className="text-primary font-bold">Programme at a glance</Typography>
+                                            <FaCertificate className="text-accent/50 text-xl" />
+                                        </div>
+                                        <dl className="space-y-4 text-sm">
+                                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Effective status</dt><dd><StatusPill status={detail.programme.effectiveStatus} /></dd></div>
+                                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Certification body</dt><dd className="text-right font-medium text-gray-800">{detail.programme.certificationBody || '—'}</dd></div>
+                                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Scope</dt><dd className="text-right font-medium text-gray-800">{detail.programme.scope || '—'}</dd></div>
+                                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Expiry date</dt><dd className="text-right font-medium text-gray-800">{formatDate(detail.programme.expiryDate)}</dd></div>
+                                        </dl>
+                                    </div>
+                                </GlassCard>
+                            </motion.div>
+                        </motion.div>
+                    </div>
+                </Section>
+            );
+        }
+
+        if (view === 'sustainability' && !certificationId) {
+            return (
+                <Section className="flex items-center justify-center text-center min-h-[28vh] relative" animate={false}>
+                    <motion.div className="max-w-4xl px-6 sm:px-8 py-10" initial="hidden" animate="visible" variants={staggerContainer}>
+                        <motion.div variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaLeaf className="inline mr-3 text-accent" />
+                                Sustainability · §7
+                            </Typography>
+                        </motion.div>
+                        <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-4 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
+                            Sustainability
+                        </motion.h1>
+                        <motion.div variants={fadeIn}>
+                            <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
+                                How AfriNuts manages its farm and its processing — tracked honestly, against the goals it has set for itself.
+                            </Typography>
+                        </motion.div>
+                    </motion.div>
+                </Section>
+            );
+        }
+
+        return (
+            <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                    <motion.div
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                        initial="hidden"
+                        animate="visible"
+                        variants={staggerContainer}
+                    >
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaCertificate className="inline mr-2 text-accent" />Certification Programmes
+                            </Typography>
+                            <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-4 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
+                                {pageTitle}
+                            </motion.h1>
+                            <Typography variant="lead" className="text-text-dark max-w-lg mx-auto lg:mx-0">
+                                Certification programmes, the validation queue, and expiring certificates.
+                            </Typography>
+                        </motion.div>
+
+                        <motion.div className="w-full max-w-md mx-auto lg:ml-auto" variants={fadeIn} transition={{ delay: 0.2 }}>
+                            <GlassCard className="p-6">
+                                <div className="relative z-10">
+                                    <div className="flex justify-between items-center mb-5">
+                                        <Typography variant="h4" className="text-primary font-bold">At a glance</Typography>
+                                        <FaCertificate className="text-accent/50 text-xl" />
+                                    </div>
+                                    <dl className="space-y-4 text-sm">
+                                        <div className="flex justify-between gap-4">
+                                            <dt className="text-gray-500">Programmes</dt>
+                                            <dd className="font-semibold text-text-dark">{programmes.length}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-4">
+                                            <dt className="text-gray-500">Awaiting validation</dt>
+                                            <dd className="font-semibold text-text-dark">{queue.length}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-4">
+                                            <dt className="text-gray-500">Expiring soon</dt>
+                                            <dd className="font-semibold text-text-dark">{dueAndExpiring.length}</dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                            </GlassCard>
+                        </motion.div>
+                    </motion.div>
+                </div>
+            </Section>
+        );
+    };
+
     return (
         <div className="min-h-screen relative overflow-hidden pt-[40px]">
             <DashboardNavbar />
             <Section className="relative py-8 sm:py-10">
                 <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
-                        {certificationId && detail ? (
-                            <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-                                <motion.div
-                                    className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
-                                    initial="hidden"
-                                    animate="visible"
-                                    variants={staggerContainer}
-                                >
-                                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
-                                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
-                                            <FaCertificate className="inline mr-2 text-accent" />
-                                            {detail.programme.certificationBody || 'Certification programme'}
-                                            {detail.programme.scope ? ` · ${detail.programme.scope}` : ''}
-                                        </Typography>
-                                        <motion.h1
-                                            className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
-                                            variants={fadeIn}
-                                            style={{ letterSpacing: '-0.03em' }}
-                                        >
-                                            {pageTitle}
-                                        </motion.h1>
-                                        <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
-                                            {detail.programme.certificationBody || 'Certification programme'}
-                                            {detail.programme.scope ? ` · ${detail.programme.scope}` : ''}
-                                        </Typography>
-                                        <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
-                                                <FaCheckCircle /> {formatStatus(detail.programme.effectiveStatus)}
-                                            </span>
-                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
-                                                <FaCertificate /> Certification programme
-                                            </span>
-                                        </div>
-                                    </motion.div>
-
-                                    <motion.div className="w-full max-w-md mx-auto lg:ml-auto" variants={fadeIn} transition={{ delay: 0.2 }}>
-                                        <GlassCard className="p-6">
-                                            <div className="relative z-10">
-                                                <div className="flex justify-between items-center mb-6">
-                                                    <Typography variant="h4" className="text-primary font-bold">Programme at a glance</Typography>
-                                                    <FaCertificate className="text-accent/50 text-xl" />
-                                                </div>
-                                                <dl className="space-y-4 text-sm">
-                                                    <div className="flex justify-between gap-4"><dt className="text-gray-500">Effective status</dt><dd><StatusPill status={detail.programme.effectiveStatus} /></dd></div>
-                                                    <div className="flex justify-between gap-4"><dt className="text-gray-500">Certification body</dt><dd className="text-right font-medium text-gray-800">{detail.programme.certificationBody || '—'}</dd></div>
-                                                    <div className="flex justify-between gap-4"><dt className="text-gray-500">Scope</dt><dd className="text-right font-medium text-gray-800">{detail.programme.scope || '—'}</dd></div>
-                                                    <div className="flex justify-between gap-4"><dt className="text-gray-500">Expiry date</dt><dd className="text-right font-medium text-gray-800">{formatDate(detail.programme.expiryDate)}</dd></div>
-                                                </dl>
-                                            </div>
-                                        </GlassCard>
-                                    </motion.div>
-                                </motion.div>
-                            </div>
-                        ) : (
-                            <motion.div className="max-w-4xl px-6 sm:px-8 py-12 text-center" initial="hidden" animate="visible" variants={staggerContainer}>
-                                <motion.div variants={fadeIn}>
-                                    <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
-                                        <FaCertificate className="inline mr-3 text-accent" />Certification Programmes
-                                    </Typography>
-                                </motion.div>
-                                <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
-                                    {pageTitle}
-                                </motion.h1>
-                                <motion.div variants={fadeIn}>
-                                    <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
-                                        Certification programmes, the validation queue, and expiring certificates.
-                                    </Typography>
-                                </motion.div>
-                            </motion.div>
-                        )}
-                    </Section>
+                    {renderHero()}
 
                     {!certificationId && (
                         <div className="mb-5 flex gap-2 border-b border-gray-200">
@@ -633,13 +708,10 @@ const Compliance: React.FC = () => {
                             <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-primary" />
                         </div>
                     ) : (
-                        <>
-                            <motion.div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3" initial="hidden" whileInView="visible" viewport={{ once: true }} variants={staggerContainer}>
-                                <motion.div variants={fadeIn} transition={{ delay: 0 }}><InfoCard icon={FaCertificate} iconColor="text-primary" showInfoBadge={false} title={programmes.length} subtitle="Programmes" className="min-h-0" /></motion.div>
-                                <motion.div variants={fadeIn} transition={{ delay: 0.05 }}><InfoCard icon={FaClipboardCheck} iconColor="text-accent" showInfoBadge={false} title={queue.length} subtitle="Awaiting validation" className="min-h-0" /></motion.div>
-                                <motion.div variants={fadeIn} transition={{ delay: 0.1 }}><InfoCard icon={FaExclamationTriangle} iconColor="text-amber-600" showInfoBadge={false} title={dueAndExpiring.length} subtitle="Expiring soon" className="min-h-0" /></motion.div>
-                            </motion.div>
-
+                        // LAYOUT-CHANGE #3 — three cards reflow to a 2/3 + 1/3
+                        // grid on lg+. On mobile they stack in the current
+                        // order (Programmes → Validation → Due & expiring).
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                             <div className="space-y-5">
                                 <GlassCard>
                                     <div className="flex items-start gap-3 mb-4"><FaCertificate className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Programmes</h2><p className="text-xs text-gray-500">Open a programme to review its status, records, and history.</p></div></div>
@@ -674,22 +746,27 @@ const Compliance: React.FC = () => {
                                         </div>
                                     )}
                                 </GlassCard>
+                            </div>
 
+                            <div className="space-y-5">
+                                {/* LAYOUT-CHANGE #4 — queue action label reads
+                                    "Validate <record type>" to make the action
+                                    self-describing. Same onClick, same disabled
+                                    guard, same server call. */}
                                 <GlassCard>
                                     <div className="flex items-start gap-3 mb-4"><FaClipboardCheck className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Validation queue</h2><p className="text-xs text-gray-500">Internal audits, inspections and verifications waiting for validation.</p></div></div>
                                     {queue.length === 0 ? <EmptyState>Queue clear — nothing awaiting validation.</EmptyState> : (
                                         <div className="overflow-x-auto">
-                                            <table className="w-full min-w-[650px] text-left text-sm">
+                                            <table className="w-full min-w-[560px] text-left text-sm">
                                                 <thead><tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
-                                                    <th className="py-3 pr-4">Record</th><th className="py-3 pr-4">Type</th><th className="py-3 pr-4">Result</th><th className="py-3 pr-4">Date</th><th className="py-3">Action</th>
+                                                    <th className="py-3 pr-4">Record</th><th className="py-3 pr-4">Result</th><th className="py-3 pr-4">Date</th><th className="py-3">Action</th>
                                                 </tr></thead>
                                                 <tbody>{queue.map(item => (
                                                     <tr key={`${item.collection}:${item.docId}`} className="border-b border-gray-100 last:border-0">
                                                         <td className="py-3 pr-4"><Link className="font-semibold text-primary hover:underline" to={`/dashboard/compliance/${encodeURIComponent(item.certificationId)}`}>{item.recordId}</Link><div className="text-xs text-gray-500">{item.certificationName || item.certificationId}</div></td>
-                                                        <td className="py-3 pr-4">{item.recordType}</td>
                                                         <td className="py-3 pr-4">{item.result ? <StatusPill status={item.result} /> : '—'}</td>
                                                         <td className="py-3 pr-4">{formatDate(item.date)}</td>
-                                                        <td className="py-3">{canValidate && <button disabled={validatingId === item.docId} onClick={() => void handleValidate(item)} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-accent disabled:cursor-wait disabled:opacity-60">{validatingId === item.docId ? 'Validating…' : 'Validate'}</button>}</td>
+                                                        <td className="py-3">{canValidate && <button disabled={validatingId === item.docId} onClick={() => void handleValidate(item)} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-accent disabled:cursor-wait disabled:opacity-60">{validatingId === item.docId ? 'Validating…' : `Validate ${item.recordType.toLowerCase()}`}</button>}</td>
                                                     </tr>
                                                 ))}</tbody>
                                             </table>
@@ -709,7 +786,7 @@ const Compliance: React.FC = () => {
                                     )}
                                 </GlassCard>
                             </div>
-                        </>
+                        </div>
                     )}
 
                     {editingTarget && (
@@ -739,16 +816,22 @@ const Compliance: React.FC = () => {
     );
 };
 
+// LAYOUT-CHANGE #2 — ProgrammePage restructured to a sticky two-column
+// layout on md+: the "Programme at a glance" card + vertical tab nav on
+// the left, the active tab's content on the right. On <md the current
+// single-column layout is preserved (glance card, horizontal tabs,
+// content). Tab content blocks themselves are byte-identical — only the
+// wrapper that positions them moved.
 function ProgrammePage({
-    detail,
-    activeTab,
-    setActiveTab,
-    canPublish,
-    onPublish,
-    publishing,
-    onPublishPublic,
-    publishingPublic,
-}: {
+                           detail,
+                           activeTab,
+                           setActiveTab,
+                           canPublish,
+                           onPublish,
+                           publishing,
+                           onPublishPublic,
+                           publishingPublic,
+                       }: {
     detail: ProgrammeDetail;
     activeTab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'inputs' | 'history';
     setActiveTab: (tab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'inputs' | 'history') => void;
@@ -770,29 +853,31 @@ function ProgrammePage({
         && programme.effectiveStatus === 'CERTIFIED'
         && currentCertificate
         && programme.publicPublishedCertificateId !== currentCertificate.documentId;
+
+    // LAYOUT-CHANGE #2 — tab entries carry a count read from the existing
+    // detail arrays. No new state, no new fetch.
     const tabs = [
-        ['audits', 'Audits', FaClipboardCheck],
-        ['inspections', 'Compliance inspections', FaClipboardList],
-        ['verifications', 'Verifications', FaCheckCircle],
-        ['documents', 'Documents', FaFileAlt],
-        ['inputs', 'Inputs', FaLeaf],
-        ['history', 'Status history', FaHistory],
+        ['audits', 'Audits', FaClipboardCheck, detail.audits.length],
+        ['inspections', 'Compliance inspections', FaClipboardList, detail.inspections.length],
+        ['verifications', 'Verifications', FaCheckCircle, detail.verifications.length],
+        ['documents', 'Documents', FaFileAlt, detail.documents.length],
+        ['inputs', 'Inputs', FaLeaf, detail.inputs.length],
+        ['history', 'Status history', FaHistory, programme.statusHistory?.length ?? 0],
     ] as const;
     const history = [...(programme.statusHistory || [])].sort((a, b) => Number(b.date ?? 0) - Number(a.date ?? 0));
 
-    return (
-        <div className="space-y-5">
-            <GlassCard>
-                <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-[160px_1fr]">
-                    <dt className="text-gray-500">Effective status</dt><dd className="font-medium"><StatusPill status={programme.effectiveStatus} />{programme.effectiveStatus !== programme.status && <span className="ml-2 text-xs text-gray-500">Stored status: {formatStatus(programme.status)}</span>}</dd>
-                    <dt className="text-gray-500">Body</dt><dd>{programme.certificationBody || '—'}</dd>
-                    <dt className="text-gray-500">Scope</dt><dd>{programme.scope || '—'}</dd>
-                    <dt className="text-gray-500">Standards</dt><dd>{programme.applicableStandards?.length ? programme.applicableStandards.map(item => typeof item === 'string' ? item : item?.name || JSON.stringify(item)).join(' · ') : '—'}</dd>
-                    <dt className="text-gray-500">Target date</dt><dd>{formatDate(programme.targetDate)}</dd>
-                    <dt className="text-gray-500">Approval date</dt><dd>{formatDate(programme.approvalDate)}</dd>
-                    <dt className="text-gray-500">Expiry date</dt><dd>{formatDate(programme.expiryDate)}</dd>
-                </dl>
-                {(showPublishButton || showPublicPublishButton) && <div className="mt-5 flex flex-wrap gap-3">
+    const glanceCard = (
+        <GlassCard>
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm">
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Effective status</dt><dd className="font-medium"><StatusPill status={programme.effectiveStatus} />{programme.effectiveStatus !== programme.status && <span className="ml-2 text-xs text-gray-500">Stored status: {formatStatus(programme.status)}</span>}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Body</dt><dd className="text-right">{programme.certificationBody || '—'}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Scope</dt><dd className="text-right">{programme.scope || '—'}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Standards</dt><dd className="text-right">{programme.applicableStandards?.length ? programme.applicableStandards.map(item => typeof item === 'string' ? item : item?.name || JSON.stringify(item)).join(' · ') : '—'}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Target date</dt><dd className="text-right">{formatDate(programme.targetDate)}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Approval date</dt><dd className="text-right">{formatDate(programme.approvalDate)}</dd></div>
+                <div className="flex flex-wrap justify-between gap-4"><dt className="text-gray-500">Expiry date</dt><dd className="text-right">{formatDate(programme.expiryDate)}</dd></div>
+            </dl>
+            {(showPublishButton || showPublicPublishButton) && <div className="mt-5 flex flex-wrap gap-3">
                 {showPublishButton && (
                     <button
                         onClick={onPublish}
@@ -803,18 +888,14 @@ function ProgrammePage({
                     </button>
                 )}
                 {showPublicPublishButton && <button onClick={onPublishPublic} disabled={publishingPublic} className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5 disabled:cursor-wait disabled:opacity-60"><FaCertificate />{publishingPublic ? 'Publishing…' : 'Publish to public'}</button>}
-                </div>}
-                <p className="mt-4 rounded-xl bg-white/40 p-3 text-xs text-gray-600">Effective expiry is derived at read time: a certified programme past its expiry date displays as expired without changing its stored status.</p>
-            </GlassCard>
+            </div>}
+            <p className="mt-4 rounded-xl bg-white/40 p-3 text-xs text-gray-600">Effective expiry is derived at read time: a certified programme past its expiry date displays as expired without changing its stored status.</p>
+        </GlassCard>
+    );
 
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Programme records">
-                {tabs.map(([key, label, Icon]) => (
-                    <button key={key} role="tab" aria-selected={activeTab === key} onClick={() => setActiveTab(key)} className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${activeTab === key ? 'border-primary bg-primary text-white' : 'border-gray-300 bg-white/50 text-gray-700 hover:border-primary'}`}>
-                        <Icon className="mr-2 inline" />{label}
-                    </button>
-                ))}
-            </div>
-
+    // LAYOUT-CHANGE #2 — the active tab's content, unchanged per-tab.
+    const activeTabContent = (
+        <>
             {activeTab === 'audits' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaClipboardCheck className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Audits</h2></div></div>
                 {detail.audits.length === 0 ? <EmptyState>No audits recorded.</EmptyState> : <div className="max-h-[65vh] overflow-y-auto pr-2"><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{detail.audits.map(audit => (
@@ -902,6 +983,54 @@ function ProgrammePage({
                 <div className="flex items-start gap-3 mb-4"><FaHistory className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Status history</h2></div></div>
                 {history.length === 0 ? <EmptyState>No status changes recorded.</EmptyState> : <div className="space-y-3">{history.map((event: any, index: number) => <div key={`${event.date || 'event'}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/10 bg-white/30 px-4 py-3"><div className="flex flex-wrap items-center gap-2"><StatusPill status={event.fromStatus || '—'} /><span className="text-gray-400">→</span><StatusPill status={event.toStatus || '—'} /></div><div className="text-right text-xs text-gray-600"><div>{formatDate(event.date)}</div><div>{event.actor || '—'}{event.documentId ? ` · ${event.documentId}` : ''}</div></div></div>)}</div>}
             </GlassCard>}
+        </>
+    );
+
+    return (
+        <div className="space-y-5">
+            {/* LAYOUT-CHANGE #2 — two-column wrapper. On <md the grid collapses
+                to one column so the mobile view is unchanged (glance card,
+                horizontal tabs, content). On md+ the glance card + vertical
+                tabs live in a sticky left column, and the active tab's
+                content fills the right column. */}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+                <div className="space-y-5 md:sticky md:top-24 md:self-start">
+                    {glanceCard}
+                    {/* Mobile: horizontal tab strip, same as before. */}
+                    <div className="flex flex-wrap gap-2 md:hidden" role="tablist" aria-label="Programme records">
+                        {tabs.map(([key, label, Icon, count]) => (
+                            <button key={key} role="tab" aria-selected={activeTab === key} onClick={() => setActiveTab(key)} className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${activeTab === key ? 'border-primary bg-primary text-white' : 'border-gray-300 bg-white/50 text-gray-700 hover:border-primary'}`}>
+                                <Icon className="mr-2 inline" />{label}{count > 0 ? ` (${count})` : ''}
+                            </button>
+                        ))}
+                    </div>
+                    {/* Desktop: vertical tab nav inside the sticky column. */}
+                    <GlassCard className="hidden md:block">
+                        <div className="mb-3 flex items-start gap-3">
+                            <FaClipboardList className="text-accent text-lg mt-0.5" />
+                            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Records</h2>
+                        </div>
+                        <nav className="flex flex-col" role="tablist" aria-label="Programme records">
+                            {tabs.map(([key, label, Icon, count]) => (
+                                <button
+                                    key={key}
+                                    role="tab"
+                                    aria-selected={activeTab === key}
+                                    onClick={() => setActiveTab(key)}
+                                    className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${activeTab === key ? 'bg-primary text-white' : 'text-gray-700 hover:bg-primary/10'}`}
+                                >
+                                    <span className="flex items-center gap-2"><Icon /> {label}</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-xs ${activeTab === key ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>{count}</span>
+                                </button>
+                            ))}
+                        </nav>
+                    </GlassCard>
+                </div>
+
+                <div className="min-w-0 space-y-5">
+                    {activeTabContent}
+                </div>
+            </div>
         </div>
     );
 }
