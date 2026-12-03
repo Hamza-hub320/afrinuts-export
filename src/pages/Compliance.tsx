@@ -182,10 +182,6 @@ function SustainabilityView({
 
     return (
         <div className="space-y-6">
-            <div className="mb-2">
-                <h2 className="font-display text-2xl text-text-dark">Sustainability</h2>
-                <p className="mt-1 text-sm text-gray-600">How AfriNuts manages its farm and its processing — tracked honestly, against the goals it has set for itself.</p>
-            </div>
             <p className="mt-3 text-sm text-gray-600">Every number on this page comes from a real record in Farm OS. The Organic inputs are measured from the input log on the Organic programme; the other metrics show "No data yet" until their records are collected, because no figure is shown until real records exist. The targets are the goals AfriNuts has set for itself — a target without a baseline is a stated intention, not a measurement.</p>
 
             <InfoCard
@@ -570,6 +566,77 @@ const Compliance: React.FC = () => {
                                                 </dl>
                                             </div>
                                         </GlassCard>
+                                    </motion.div>
+                                </motion.div>
+                            </div>
+                        ) : view === 'sustainability' ? (
+                            <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                                <motion.div
+                                    className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                                    initial="hidden"
+                                    animate="visible"
+                                    variants={staggerContainer}
+                                >
+                                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                            <FaLeaf className="inline mr-2 text-accent" />
+                                            Sustainability
+                                        </Typography>
+                                        <motion.h1
+                                            className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                            variants={fadeIn}
+                                            style={{ letterSpacing: '-0.03em' }}
+                                        >
+                                            Measuring What Matters
+                                        </motion.h1>
+                                        <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                            How AfriNuts manages its farm and its processing — tracked honestly, against the goals it has set for itself.
+                                        </Typography>
+                                        <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                                <FaChartBar /> Measured from records
+                                            </span>
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                                <FaCheckCircle /> Targets are intentions
+                                            </span>
+                                        </div>
+                                    </motion.div>
+
+                                    <motion.div className="w-full max-w-md mx-auto lg:ml-auto" variants={fadeIn} transition={{ delay: 0.2 }}>
+                                        <div className="group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl p-6 transform-gpu overflow-hidden">
+                                            <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px]" />
+                                            <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40" />
+                                            <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)]" />
+
+                                            <div className="relative z-10">
+                                                <div className="flex justify-between items-center mb-6">
+                                                    <Typography variant="h4" className="text-primary font-bold">A measured path</Typography>
+                                                    <FaHistory className="text-accent/50 text-xl" />
+                                                </div>
+                                                <div className="space-y-4">
+                                                    {[
+                                                        { icon: FaClipboardList, title: 'Record real inputs', desc: 'Log organic inputs per application' },
+                                                        { icon: FaChartBar, title: 'Measure from records', desc: 'Show recorded liquid and solid totals' },
+                                                        { icon: FaCheckCircle, title: 'Set clear intentions', desc: 'Targets are goals, not measurements' },
+                                                        { icon: FaLeaf, title: 'Expand as data grows', desc: 'Add other metrics when their records exist' },
+                                                    ].map((step, i, arr) => (
+                                                        <div key={step.title} className="flex gap-4 relative">
+                                                            {i < arr.length - 1 && <div className="absolute left-[15px] top-[32px] bottom-[-16px] w-0.5 bg-primary/20" />}
+                                                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center relative z-10 border border-primary/20">
+                                                                <step.icon className="text-primary text-xs" />
+                                                            </div>
+                                                            <div className="pb-1">
+                                                                <div className="text-sm font-semibold text-gray-800">{step.title}</div>
+                                                                <div className="text-xs text-gray-500 mt-0.5">{step.desc}</div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                                <div className="mt-6 pt-4 border-t border-gray-200/50 text-center">
+                                                    <p className="text-[10px] text-gray-500 uppercase tracking-wider">Measured from records, never estimated</p>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </motion.div>
                                 </motion.div>
                             </div>
