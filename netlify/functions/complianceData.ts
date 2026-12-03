@@ -183,6 +183,29 @@ function mapDocument(doc: QueryDocumentSnapshot<DocumentData>) {
     };
 }
 
+function mapOrganicInput(doc: QueryDocumentSnapshot<DocumentData>) {
+    const data = doc.data();
+    return {
+        inputId: doc.id,
+        certificationId: data.certificationId ?? '',
+        certificationName: data.certificationName ?? '',
+        inputType: data.inputType ?? '',
+        inputName: data.inputName ?? '',
+        inputSource: data.inputSource ?? '',
+        applicationDate: Number(data.applicationDate ?? 0),
+        blockId: data.blockId ?? null,
+        quantity: Number(data.quantity ?? 0),
+        unit: data.unit ?? '',
+        operatorId: data.operatorId ?? '',
+        certificationCompliance: data.certificationCompliance ?? false,
+        approvalDate: Number(data.approvalDate ?? 0),
+        documentUrl: data.documentUrl ?? '',
+        farmId: data.farmId ?? FARM_ID,
+        createdAt: optionalValue(data, 'createdAt'),
+        updatedAt: optionalValue(data, 'updatedAt'),
+    };
+}
+
 async function addValidatorNames<T extends { validatedBy: unknown }>(records: T[]): Promise<Array<T & { validatedByName: string | null }>> {
     const validatorUids = [...new Set(
         records
@@ -361,11 +384,12 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 return { statusCode: 404, headers, body: JSON.stringify({ error: 'programme_not_found' }) };
             }
 
-            const [audits, inspections, verifications, documents] = await Promise.all([
+            const [audits, inspections, verifications, documents, inputs] = await Promise.all([
                 farmRef.collection('audits').where('certificationId', '==', certificationId).get(),
                 farmRef.collection('inspections').where('certificationId', '==', certificationId).get(),
                 farmRef.collection('verifications').where('certificationId', '==', certificationId).get(),
                 farmRef.collection('documents').where('certificationId', '==', certificationId).get(),
+                farmRef.collection('organic_inputs').where('certificationId', '==', certificationId).get(),
             ]);
 
             const byDate = (field: string) => (a: any, b: any) => Number(b[field] ?? 0) - Number(a[field] ?? 0);
@@ -390,6 +414,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     inspections: namedInspections,
                     verifications: namedVerifications,
                     documents: documents.docs.map(mapDocument).sort(byDate('issueDate')),
+                    inputs: inputs.docs.map(mapOrganicInput).sort(byDate('applicationDate')),
                 }),
             };
         }

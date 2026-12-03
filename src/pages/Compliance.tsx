@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     FaArrowLeft, FaCertificate, FaClipboardCheck, FaClipboardList,
-    FaExclamationTriangle, FaExternalLinkAlt, FaFileAlt, FaHistory, FaCheckCircle,
+    FaExclamationTriangle, FaExternalLinkAlt, FaFileAlt, FaHistory, FaCheckCircle, FaLeaf,
 } from 'react-icons/fa';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
@@ -56,6 +56,7 @@ type ProgrammeDetail = {
     inspections: ComplianceRecord[];
     verifications: ComplianceRecord[];
     documents: ComplianceRecord[];
+    inputs: ComplianceRecord[];
 };
 
 const EXPIRING_WINDOW_DAYS = 90;
@@ -131,7 +132,7 @@ const Compliance: React.FC = () => {
     const [programmes, setProgrammes] = useState<Programme[]>([]);
     const [queue, setQueue] = useState<QueueItem[]>([]);
     const [detail, setDetail] = useState<ProgrammeDetail | null>(null);
-    const [activeTab, setActiveTab] = useState<'audits' | 'inspections' | 'verifications' | 'documents' | 'history'>('audits');
+    const [activeTab, setActiveTab] = useState<'audits' | 'inspections' | 'verifications' | 'documents' | 'inputs' | 'history'>('audits');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -452,8 +453,8 @@ function ProgrammePage({
     publishingPublic,
 }: {
     detail: ProgrammeDetail;
-    activeTab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'history';
-    setActiveTab: (tab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'history') => void;
+    activeTab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'inputs' | 'history';
+    setActiveTab: (tab: 'audits' | 'inspections' | 'verifications' | 'documents' | 'inputs' | 'history') => void;
     canPublish: boolean;
     onPublish: () => void;
     publishing: boolean;
@@ -477,6 +478,7 @@ function ProgrammePage({
         ['inspections', 'Compliance inspections', FaClipboardList],
         ['verifications', 'Verifications', FaCheckCircle],
         ['documents', 'Documents', FaFileAlt],
+        ['inputs', 'Inputs', FaLeaf],
         ['history', 'Status history', FaHistory],
     ] as const;
     const history = [...(programme.statusHistory || [])].sort((a, b) => Number(b.date ?? 0) - Number(a.date ?? 0));
@@ -550,6 +552,42 @@ function ProgrammePage({
             {activeTab === 'documents' && <GlassCard>
                 <div className="flex items-start gap-3 mb-4"><FaFileAlt className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Documents</h2></div></div>
                 {detail.documents.length === 0 ? <EmptyState>No documents recorded.</EmptyState> : <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b border-gray-200 text-xs uppercase text-gray-500"><th className="py-3 pr-4">Document</th><th className="py-3 pr-4">Type</th><th className="py-3 pr-4">Issue date</th><th className="py-3 pr-4">Expiry date</th><th className="py-3">Status</th></tr></thead><tbody>{detail.documents.map(document => { const url = safeFileUrl(document.fileUrl); return <tr key={document.documentId} className="border-b border-gray-100 last:border-0"><td className="py-3 pr-4">{url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{document.documentName || document.documentId} <FaExternalLinkAlt className="inline" size={10} /></a> : document.documentName || document.documentId}</td><td className="py-3 pr-4">{formatStatus(document.documentType || '—')}</td><td className="py-3 pr-4">{formatDate(document.issueDate)}</td><td className="py-3 pr-4">{formatDate(document.expiryDate)}</td><td className="py-3">{document.status ? <StatusPill status={document.status} /> : '—'}</td></tr>; })}</tbody></table></div>}
+            </GlassCard>}
+
+            {activeTab === 'inputs' && <GlassCard>
+                <div className="flex items-start gap-3 mb-4"><FaLeaf className="text-accent text-xl mt-1" /><div><h2 className="text-lg font-semibold text-text-dark">Inputs</h2></div></div>
+                {detail.inputs.length === 0 ? <EmptyState>No inputs recorded.</EmptyState> : <div className="space-y-4">{detail.inputs.map(input => {
+                    const inputTypeLabels: Record<string, string> = {
+                        FERTILIZER: 'Fertilizer',
+                        PESTICIDE: 'Pesticide',
+                        SOIL_AMENDMENT: 'Soil Amendment',
+                        SEED: 'Seed',
+                        WATER_TREATMENT: 'Water Treatment',
+                    };
+                    const type = String(input.inputType || '');
+                    const sourceUrl = safeFileUrl(input.inputSource);
+                    const documentUrl = safeFileUrl(input.documentUrl);
+                    const quantity = `${input.quantity ?? 0} ${input.unit || ''}`.trim();
+                    return <div key={input.inputId} className="rounded-xl border border-primary/10 bg-white/30 p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <h3 className="font-semibold text-primary">{input.inputName || '—'}</h3>
+                                <p className="text-xs text-gray-500">{input.inputId}</p>
+                                <p className="mt-1 text-sm text-gray-600">{inputTypeLabels[type] || type || '—'} · {quantity} · {input.blockId || 'Farm-wide'}</p>
+                            </div>
+                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${input.certificationCompliance ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                {input.certificationCompliance ? 'Compliant' : 'Not compliant'}
+                            </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-500">
+                            <span>Date: {formatDate(input.applicationDate)}</span>
+                            <span>Applied by: {input.operatorId || '—'}</span>
+                            <span>Source: {sourceUrl ? <a className="text-primary hover:underline" href={sourceUrl} target="_blank" rel="noreferrer">Open source <FaExternalLinkAlt className="inline" size={10} /></a> : input.inputSource || '—'}</span>
+                            <span>Approved: {formatDate(input.approvalDate)}</span>
+                        </div>
+                        {documentUrl && <a className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline" href={documentUrl} target="_blank" rel="noreferrer">Open documentation <FaExternalLinkAlt size={11} /></a>}
+                    </div>;
+                })}</div>}
             </GlassCard>}
 
             {activeTab === 'history' && <GlassCard>
