@@ -153,23 +153,18 @@
     "description": "Nous concevons chaque étape de notre transformation pour réduire les déchets, conserver les ressources et utiliser les énergies renouvelables.",
     "water": {
       "title": "Efficacité de l'Eau",
-      "description": "Recyclage en circuit fermé pour minimiser l'utilisation de l'eau.",
+      "description": "Conçu pour un recyclage en circuit fermé afin de minimiser l'utilisation de l'eau.",
       "kpi": "Objectif : 30 % de recyclage d'ici 2030"
     },
     "waste": {
       "title": "Gestion des Déchets",
-      "description": "Les sous-produits de coques réutilisés comme combustible et biomatériaux.",
+      "description": "Sous-produits de coques conçus pour être réutilisés comme combustible et biomatériaux.",
       "kpi": "Objectif : 40 % de réutilisation d'ici 2028"
     },
     "energy": {
       "title": "Énergie Verte",
-      "description": "Solaire et équipements économes en énergie.",
+      "description": "Énergie solaire et équipements économes en énergie prévus.",
       "kpi": "Objectif : 20 % solaire d'ici 2030"
-    },
-    "kpis": {
-      "water": "Réduction de la Consommation d'Eau",
-      "waste": "Réduction des Déchets Enfouis",
-      "energy": "Énergie de Sources Renouvelables"
     }
   },
   "cta": {
@@ -242,15 +237,15 @@
     },
     "revenue": {
       "title": "4. Impact sur les Revenus",
-      "description": "À pleine capacité, le CNSL devrait contribuer à 8-12 % du revenu total de transformation — transformant un coût d'élimination en centre de profit tout en atteignant un niveau proche du zéro déchet.",
-      "zeroWaste": "Proche du Zéro Déchet",
+      "description": "À pleine capacité, le CNSL devrait contribuer à 8-12 % du revenu total de transformation — transformant un coût d'élimination en centre de profit tout en visant un niveau proche du zéro déchet.",
+      "zeroWaste": "Objectif : Proche du Zéro Déchet",
       "revenueShare": "8-12 % des Revenus",
       "industrial": "Qualité Industrielle"
     }
   },
   "chemicalFree": {
-    "title": "Transformation 100 % Sans Produits Chimiques. Vérifiée par Farm OS.",
-    "description": "Contrairement aux méthodes traditionnelles qui utilisent des produits chimiques pour ramollir les coques, notre procédé à la vapeur préserve l'intégrité biologique — et chaque lot est documenté pour le prouver.",
+    "title": "Transformation 100 % Sans Produits Chimiques, par Conception.",
+    "description": "Contrairement aux méthodes traditionnelles qui utilisent des produits chimiques pour ramollir les coques, notre procédé à la vapeur prévu est conçu pour préserver l'intégrité biologique — sans produits chimiques, juste de la chaleur et de la pression.",
     "traditional": {
       "title": "Méthode Traditionnelle",
       "description": "Le trempage chimique laisse des résidus, endommage les amandes et crée des déchets dangereux — avec des registres papier difficiles à vérifier.",
@@ -261,15 +256,15 @@
     },
     "afrinuts": {
       "title": "La Méthode AfriNuts",
-      "description": "Torréfaction à la vapeur. Zéro produit chimique. Chaque lot enregistré dans Farm OS avec la température, la durée et l'ID de l'opérateur.",
-      "point1": "100 % sans produits chimiques — vérifié par lot",
-      "point2": "Zéro déchet dangereux issu du décorticage",
+      "description": "Torréfaction à la vapeur. Zéro produit chimique — juste de la chaleur et de la pression. Conçu pour des amandes plus propres, des travailleurs plus en sécurité et zéro déchet chimique.",
+      "point1": "100 % sans produits chimiques, par conception",
+      "point2": "Aucun déchet chimique issu du décorticage, par conception",
       "point3": "Préserve l'éligibilité à la certification biologique",
-      "point4": "Conditions plus sûres — documentées dans les registres de sécurité"
+      "point4": "Conditions de travail plus sûres, par conception"
     },
     "bottomLine": {
       "title": "Pourquoi C'est Important pour les Acheteurs",
-      "description": "La transformation sans produits chimiques signifie que nos amandes respectent les normes d'importation biologique les plus strictes de l'UE. Et comme tout est suivi dans Farm OS, vous n'avez pas à nous croire sur parole — vous pouvez le vérifier par vous-même."
+      "description": "La transformation sans produits chimiques est conçue pour respecter les normes d'importation biologique les plus strictes de l'UE. Pour vous, cela signifie moins de livraisons rejetées, des étiquettes plus propres et un produit auquel les consommateurs font confiance."
     }
   }
 }

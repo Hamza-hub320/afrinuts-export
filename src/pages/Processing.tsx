@@ -18,7 +18,7 @@ import {
     FaPlay,
     FaPause,
     FaAward,
-    FaRibbon, FaCheckCircle, FaChartLine, FaFlask, FaTimes, FaGlobe, FaBolt, FaTint,
+    FaRibbon, FaCheckCircle, FaChartLine, FaFlask, FaTimes, FaGlobe,
 } from "react-icons/fa";
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
@@ -174,7 +174,7 @@ const Processing: React.FC = () => {
         <main className="text-text-dark font-sans">
             <Helmet>
                 <title>Cashew Processing Center | AfriNuts Export – Chemical-Free & Certified | Côte d'Ivoire</title>
-                <meta name="description" content="Chemical-free cashew processing in two phases: pilot facility (1,000-2,000 MT/year) to industrial scale (5,000+ MT/year). Steam roasting, not chemical shelling. Farm OS documented at every stage." />
+                <meta name="description" content="Chemical-free cashew processing in two phases: pilot facility (1,000-2,000 MT/year) to industrial scale (5,000+ MT/year). Steam roasting, not chemical shelling. Designed for full traceability at every stage." />
                 <link rel="canonical" href="https://www.afrinutsexport.com/processing" />
             </Helmet>
 
@@ -344,14 +344,14 @@ const Processing: React.FC = () => {
                                 className="h-full"
                             >
                                 <Typography variant="body" className="text-gray-600 mb-4">
-                                    {t('chemicalFree.afrinuts.description', 'We use steam roasting to naturally soften cashew shells. No chemicals — just heat and pressure. Cleaner kernels, safer workers, zero chemical waste.')}
+                                    {t('chemicalFree.afrinuts.description', 'Steam roasting. Zero chemicals — just heat and pressure. Designed for cleaner kernels, safer workers, and zero chemical waste.')}
                                 </Typography>
                                 <ul className="space-y-2">
                                     {[
-                                        t('chemicalFree.afrinuts.point1', '100% chemical-free processing'),
-                                        t('chemicalFree.afrinuts.point2', 'Zero hazardous waste from shelling'),
+                                        t('chemicalFree.afrinuts.point1', '100% chemical-free by design'),
+                                        t('chemicalFree.afrinuts.point2', 'No chemical waste from shelling, by design'),
                                         t('chemicalFree.afrinuts.point3', 'Preserves organic certification eligibility'),
-                                        t('chemicalFree.afrinuts.point4', 'Safer working conditions for our team'),
+                                        t('chemicalFree.afrinuts.point4', 'Safer working conditions, by design'),
                                     ].map((point, i) => (
                                         <li key={i} className="flex items-start gap-2 text-sm text-green-700">
                                             <FaCheckCircle className="text-green-500 mt-0.5 flex-shrink-0 text-xs" />
@@ -380,7 +380,7 @@ const Processing: React.FC = () => {
                             className="text-center"
                         >
                             <Typography variant="body" className="text-gray-600">
-                                {t('chemicalFree.bottomLine.description', 'Chemical-free processing means our kernels meet the strictest EU organic import standards. For you, that means fewer rejected shipments, cleaner labels, and a product consumers trust.')}
+                                {t('chemicalFree.bottomLine.description', 'Chemical-free processing is designed to meet the strictest EU organic import standards. For you, that means fewer rejected shipments, cleaner labels, and a product consumers trust.')}
                             </Typography>
                         </InfoCard>
                     </motion.div>
@@ -745,6 +745,7 @@ const Processing: React.FC = () => {
                             iconColor="text-accent"
                         >
                             {t('sustainability.water.description')}
+                            <p className="mt-2 text-sm font-medium text-gray-500">{t('sustainability.water.kpi')}</p>
                         </InfoCard>
                         <InfoCard
                             icon={FaRecycle}
@@ -753,6 +754,7 @@ const Processing: React.FC = () => {
                             iconColor="text-accent"
                         >
                             {t('sustainability.waste.description')}
+                            <p className="mt-2 text-sm font-medium text-gray-500">{t('sustainability.waste.kpi')}</p>
                         </InfoCard>
                         <InfoCard
                             icon={FaLeaf}
@@ -761,6 +763,7 @@ const Processing: React.FC = () => {
                             iconColor="text-accent"
                         >
                             {t('sustainability.energy.description')}
+                            <p className="mt-2 text-sm font-medium text-gray-500">{t('sustainability.energy.kpi')}</p>
                         </InfoCard>
                     </div>
                 </div>
@@ -923,12 +926,12 @@ const Processing: React.FC = () => {
                                 className="text-center"
                             >
                                 <Typography variant="body" className="text-gray-600">
-                                    {t('cnsl.revenue.description', 'At full capacity, CNSL is projected to contribute 8-12% of total processing revenue — transforming a disposal cost into a profit center while achieving near-zero waste.')}
+                                    {t('cnsl.revenue.description', 'At full capacity, CNSL is projected to contribute 8-12% of total processing revenue — transforming a disposal cost into a profit center while aiming for near-zero waste.')}
                                 </Typography>
                                 <div className="flex items-center justify-center gap-3 mt-4 text-xs sm:text-sm">
                         <span className="flex items-center gap-1 px-3 py-1 bg-green-50 text-green-700 rounded-full">
                             <FaLeaf />
-                            {t('cnsl.revenue.zeroWaste', 'Near-Zero Waste')}
+                            {t('cnsl.revenue.zeroWaste', 'Near-Zero Waste Target')}
                         </span>
                                     <span className="flex items-center gap-1 px-3 py-1 bg-primary/10 text-primary rounded-full">
                             <FaChartLine />
@@ -941,139 +944,6 @@ const Processing: React.FC = () => {
                                 </div>
                             </InfoCard>
                         </div>
-                    </div>
-                </div>
-            </Section>
-
-            {/* KPI Section - Using InfoCard */}
-            <Section className="py-16">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-                        {/* Water KPI */}
-                        <InfoCard
-                            icon={FaTint}
-                            title={t('sustainability.kpis.water')}
-                            subtitle={t('sustainability.water.kpi')}
-                            variant="primary"
-                            iconColor="text-blue-500"
-                            className="text-center"
-                        >
-                            <div className="relative w-28 h-28 mx-auto mt-4">
-                                <svg className="w-28 h-28 transform -rotate-90" viewBox="0 0 120 120">
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(59, 130, 246, 0.12)" strokeWidth="8" />
-                                    <motion.circle
-                                        cx="60" cy="60" r="52" fill="none" stroke="url(#waterGradient)" strokeWidth="8"
-                                        strokeLinecap="round"
-                                        strokeDasharray={`${2 * Math.PI * 52}`}
-                                        initial={{ strokeDashoffset: 2 * Math.PI * 52 }}
-                                        whileInView={{ strokeDashoffset: 2 * Math.PI * 52 * (1 - 38 / 100) }}
-                                        viewport={{ once: true }}
-                                        transition={{ duration: 1.5, ease: 'easeOut' }}
-                                    />
-                                    <defs>
-                                        <linearGradient id="waterGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                                            <stop offset="0%" stopColor="#3B82F6" />
-                                            <stop offset="100%" stopColor="#06B6D4" />
-                                        </linearGradient>
-                                    </defs>
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <motion.span
-                                        className="text-3xl font-bold text-blue-600"
-                                        initial={{ opacity: 0, scale: 0.5 }}
-                                        whileInView={{ opacity: 1, scale: 1 }}
-                                        viewport={{ once: true }}
-                                        transition={{ delay: 0.8, duration: 0.4 }}
-                                    >
-                                        38<sup className="text-sm">%</sup>
-                                    </motion.span>
-                                </div>
-                            </div>
-                        </InfoCard>
-
-                        {/* Waste KPI */}
-                        <InfoCard
-                            icon={FaRecycle}
-                            title={t('sustainability.kpis.waste')}
-                            subtitle={t('sustainability.waste.kpi')}
-                            variant="accent"
-                            iconColor="text-amber-500"
-                            className="text-center"
-                        >
-                            <div className="relative w-28 h-28 mx-auto mt-4">
-                                <svg className="w-28 h-28 transform -rotate-90" viewBox="0 0 120 120">
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(245, 158, 11, 0.12)" strokeWidth="8" />
-                                    <motion.circle
-                                        cx="60" cy="60" r="52" fill="none" stroke="url(#wasteGradient)" strokeWidth="8"
-                                        strokeLinecap="round"
-                                        strokeDasharray={`${2 * Math.PI * 52}`}
-                                        initial={{ strokeDashoffset: 2 * Math.PI * 52 }}
-                                        whileInView={{ strokeDashoffset: 2 * Math.PI * 52 * (1 - 45 / 100) }}
-                                        viewport={{ once: true }}
-                                        transition={{ duration: 1.5, ease: 'easeOut', delay: 0.2 }}
-                                    />
-                                    <defs>
-                                        <linearGradient id="wasteGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                                            <stop offset="0%" stopColor="#F59E0B" />
-                                            <stop offset="100%" stopColor="#F97316" />
-                                        </linearGradient>
-                                    </defs>
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <motion.span
-                                        className="text-3xl font-bold text-amber-600"
-                                        initial={{ opacity: 0, scale: 0.5 }}
-                                        whileInView={{ opacity: 1, scale: 1 }}
-                                        viewport={{ once: true }}
-                                        transition={{ delay: 1.0, duration: 0.4 }}
-                                    >
-                                        45<sup className="text-sm">%</sup>
-                                    </motion.span>
-                                </div>
-                            </div>
-                        </InfoCard>
-
-                        {/* Energy KPI */}
-                        <InfoCard
-                            icon={FaBolt}
-                            title={t('sustainability.kpis.energy')}
-                            subtitle={t('sustainability.energy.kpi')}
-                            variant="secondary"
-                            iconColor="text-green-500"
-                            className="text-center"
-                        >
-                            <div className="relative w-28 h-28 mx-auto mt-4">
-                                <svg className="w-28 h-28 transform -rotate-90" viewBox="0 0 120 120">
-                                    <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(16, 185, 129, 0.12)" strokeWidth="8" />
-                                    <motion.circle
-                                        cx="60" cy="60" r="52" fill="none" stroke="url(#energyGradient)" strokeWidth="8"
-                                        strokeLinecap="round"
-                                        strokeDasharray={`${2 * Math.PI * 52}`}
-                                        initial={{ strokeDashoffset: 2 * Math.PI * 52 }}
-                                        whileInView={{ strokeDashoffset: 2 * Math.PI * 52 * (1 - 29 / 100) }}
-                                        viewport={{ once: true }}
-                                        transition={{ duration: 1.5, ease: 'easeOut', delay: 0.4 }}
-                                    />
-                                    <defs>
-                                        <linearGradient id="energyGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                                            <stop offset="0%" stopColor="#10B981" />
-                                            <stop offset="100%" stopColor="#059669" />
-                                        </linearGradient>
-                                    </defs>
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    <motion.span
-                                        className="text-3xl font-bold text-green-600"
-                                        initial={{ opacity: 0, scale: 0.5 }}
-                                        whileInView={{ opacity: 1, scale: 1 }}
-                                        viewport={{ once: true }}
-                                        transition={{ delay: 1.2, duration: 0.4 }}
-                                    >
-                                        29<sup className="text-sm">%</sup>
-                                    </motion.span>
-                                </div>
-                            </div>
-                        </InfoCard>
                     </div>
                 </div>
             </Section>

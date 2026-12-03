@@ -153,23 +153,18 @@
     "description": "We design every stage of our processing to reduce waste, conserve resources, and use renewable energy.",
     "water": {
       "title": "Water Efficiency",
-      "description": "Closed-loop recycling to minimize water usage.",
+      "description": "Designed for closed-loop recycling to minimize water usage.",
       "kpi": "Target: 30% recycling by 2030"
     },
     "waste": {
       "title": "Waste Management",
-      "description": "Shell byproducts repurposed as fuel and biomaterials.",
+      "description": "Shell byproducts designed to be repurposed as fuel and biomaterials.",
       "kpi": "Target: 40% reuse by 2028"
     },
     "energy": {
       "title": "Green Energy",
-      "description": "Solar and energy-efficient equipment.",
+      "description": "Planned solar power and energy-efficient equipment.",
       "kpi": "Target: 20% solar by 2030"
-    },
-    "kpis": {
-      "water": "Water Usage Reduction",
-      "waste": "Waste to Landfill Reduction",
-      "energy": "Energy from Renewable Sources"
     }
   },
   "cta": {
@@ -242,15 +237,15 @@
     },
     "revenue": {
       "title": "4. Revenue Impact",
-      "description": "At full capacity, CNSL is projected to contribute 8-12% of total processing revenue — transforming a disposal cost into a profit center while achieving near-zero waste.",
-      "zeroWaste": "Near-Zero Waste",
+      "description": "At full capacity, CNSL is projected to contribute 8-12% of total processing revenue — transforming a disposal cost into a profit center while aiming for near-zero waste.",
+      "zeroWaste": "Near-Zero Waste Target",
       "revenueShare": "8-12% Revenue",
       "industrial": "Industrial Grade"
     }
   },
   "chemicalFree": {
-    "title": "100% Chemical-Free Processing. Farm OS Verified.",
-    "description": "Unlike traditional methods that use chemicals to soften shells, our steaming process preserves organic integrity — and every batch is documented to prove it.",
+    "title": "100% Chemical-Free Processing by Design.",
+    "description": "Unlike traditional methods that use chemicals to soften shells, our planned steaming process is designed to preserve organic integrity — no chemicals, just heat and pressure.",
     "traditional": {
       "title": "Traditional Method",
       "description": "Chemical soaking leaves residues, damages kernels, and creates hazardous waste — with paper records that are hard to verify.",
@@ -261,15 +256,15 @@
     },
     "afrinuts": {
       "title": "The AfriNuts Method",
-      "description": "Steam roasting. Zero chemicals. Every batch logged in Farm OS with temperature, duration, and operator ID.",
-      "point1": "100% chemical-free — verified per batch",
-      "point2": "Zero hazardous waste from shelling",
+      "description": "Steam roasting. Zero chemicals — just heat and pressure. Designed for cleaner kernels, safer workers, and zero chemical waste.",
+      "point1": "100% chemical-free by design",
+      "point2": "No chemical waste from shelling, by design",
       "point3": "Preserves organic certification eligibility",
-      "point4": "Safer conditions — documented in safety logs"
+      "point4": "Safer working conditions, by design"
     },
     "bottomLine": {
       "title": "Why It Matters for Buyers",
-      "description": "Chemical-free processing means our kernels meet the strictest EU organic import standards. And because it's tracked in Farm OS, you don't have to take our word for it — you can verify it yourself."
+      "description": "Chemical-free processing is designed to meet the strictest EU organic import standards. For you, that means fewer rejected shipments, cleaner labels, and a product consumers trust."
     }
   }
 }
