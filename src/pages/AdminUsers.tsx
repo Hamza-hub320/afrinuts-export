@@ -33,7 +33,7 @@ interface UserRecord {
     company?: string;
 }
 
-const ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'FIELD_OFFICER', 'MANAGER', 'INVESTOR'];
+const ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'SUPERVISOR', 'QC_OFFICER', 'FIELD_OFFICER', 'INVESTOR'];
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'];
 const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO']);
 const normalizeBusinessRoles = (value: string) => [...new Set(value.split(',').map(role => role.trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
