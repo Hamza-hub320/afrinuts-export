@@ -929,8 +929,8 @@ const Workforce: React.FC = () => {
                                         <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                                         <input className={`${inputClass} pl-10`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" aria-label="Search employees" />
                                     </label>
-                                    <div className="mt-4 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_auto] gap-3 px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-                                        <span>Employee</span><span>Role</span><span>Today</span>
+                                    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                                        <span>Employee</span><span>Today</span>
                                     </div>
                                 </div>
                                 <div className="min-h-[260px] flex-1 overflow-y-auto p-3">
@@ -941,15 +941,14 @@ const Workforce: React.FC = () => {
                                                 const todayRecord = attendanceRecords.find(record => record.employeeId === employee.employeeId && farmDateKey(record.date) === todayKey);
                                                 const todayStatus = todayRecord ? attendanceStatus(todayRecord.status) : undefined;
                                                 return <button key={employee.employeeId} onClick={() => setSelectedId(employee.employeeId)}
-                                                    className={`mb-1 grid w-full grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 text-left transition last:border-b-0 ${active ? 'bg-primary/[0.08]' : 'bg-white/35 hover:bg-white/80'}`}>
+                                                    className={`mb-1 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 text-left transition last:border-b-0 ${active ? 'bg-primary/[0.08]' : 'bg-white/35 hover:bg-white/80'}`}>
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{employee.name.trim().charAt(0).toUpperCase()}</div>
                                                         <div className="min-w-0">
-                                                            <p className="whitespace-normal break-words font-bold text-gray-900">{employee.name}</p>
+                                                            <p className="whitespace-normal font-bold text-gray-900">{employee.name}</p>
                                                             <p className="mt-1 text-xs text-gray-500">{employee.employeeId}</p>
                                                         </div>
                                                     </div>
-                                                    <span className="min-w-0 truncate text-sm text-gray-700">{employee.role}</span>
                                                     {attendanceLoading ? <span className="whitespace-nowrap text-sm text-gray-400" aria-label="Loading today attendance">…</span>
                                                         : todayStatus ? <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${todayStatus.className}`}>{todayStatus.label}</span>
                                                             : <span className="whitespace-nowrap text-sm text-gray-500" aria-label="No attendance recorded for today">—</span>}
