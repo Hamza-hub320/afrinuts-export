@@ -503,30 +503,34 @@ const Workforce: React.FC = () => {
             <DashboardNavbar />
             <main className={`mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
                 {activeSection === 'Overview' ? (
-                    <div className="mb-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
-                        <div className="text-center lg:text-left">
-                            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary"><FaUsers className="mr-2 inline text-accent" aria-hidden="true" />WORKFORCE MANAGEMENT</p>
-                            <h1 className="mb-4 font-display text-3xl leading-tight tracking-tight text-text-dark md:text-4xl lg:text-5xl">People behind the harvest.</h1>
-                            <p className="mx-auto mb-2 max-w-lg text-base leading-relaxed text-text-dark/80 lg:mx-0 lg:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
+                    <div className="mt-8 mb-7 flex min-h-[40vh] items-center justify-center">
+                        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+                            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
+                            <div className="text-center lg:text-left">
+                                <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary"><FaUsers className="mr-2 inline text-accent" aria-hidden="true" />WORKFORCE MANAGEMENT</p>
+                                <h1 className="mb-4 font-display text-3xl leading-tight tracking-tight text-text-dark md:text-4xl lg:text-5xl">People behind the harvest.</h1>
+                                <p className="mx-auto mb-2 max-w-lg text-base leading-relaxed text-text-dark/80 lg:mx-0 lg:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
+                            </div>
+                            <GlassCard className="mx-auto w-full max-w-xl lg:ml-auto" bodyClassName="p-6 sm:p-7">
+                                <div className="mb-6 flex items-center justify-between gap-4">
+                                    <h2 className="text-2xl font-semibold text-text-dark">A clear picture</h2>
+                                    <FaUsers className="text-xl text-accent/70" aria-hidden="true" />
+                                </div>
+                                <div className="space-y-4">
+                                    {[
+                                        { title: 'Record today’s attendance', description: 'See who is on site, on leave or not recorded yet.' },
+                                        { title: 'Review leave requests', description: 'Keep pending requests visible to the HR team.' },
+                                        { title: 'Reconcile monthly wages', description: 'Use attendance records to preview payroll totals.' },
+                                    ].map((item, index, items) => <div key={item.title} className="relative flex gap-4">
+                                        {index < items.length - 1 && <div className="absolute bottom-[-16px] left-[15px] top-[32px] w-0.5 bg-primary/20" />}
+                                        <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary">{index + 1}</div>
+                                        <div className="pb-1"><p className="text-sm font-semibold text-gray-800">{item.title}</p><p className="mt-0.5 text-xs text-gray-500">{item.description}</p></div>
+                                    </div>)}
+                                </div>
+                                <div className="mt-6 border-t border-gray-200/60 pt-4 text-center"><p className="text-[10px] uppercase tracking-wider text-gray-500">People, attendance and pay in one view</p></div>
+                            </GlassCard>
+                            </div>
                         </div>
-                        <GlassCard className="mx-auto w-full max-w-xl lg:ml-auto" bodyClassName="p-6 sm:p-7">
-                            <div className="mb-6 flex items-center justify-between gap-4">
-                                <h2 className="text-2xl font-semibold text-text-dark">A clear picture</h2>
-                                <FaUsers className="text-xl text-accent/70" aria-hidden="true" />
-                            </div>
-                            <div className="space-y-4">
-                                {[
-                                    { title: 'Record today’s attendance', description: 'See who is on site, on leave or not recorded yet.' },
-                                    { title: 'Review leave requests', description: 'Keep pending requests visible to the HR team.' },
-                                    { title: 'Reconcile monthly wages', description: 'Use attendance records to preview payroll totals.' },
-                                ].map((item, index, items) => <div key={item.title} className="relative flex gap-4">
-                                    {index < items.length - 1 && <div className="absolute bottom-[-16px] left-[15px] top-[32px] w-0.5 bg-primary/20" />}
-                                    <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary">{index + 1}</div>
-                                    <div className="pb-1"><p className="text-sm font-semibold text-gray-800">{item.title}</p><p className="mt-0.5 text-xs text-gray-500">{item.description}</p></div>
-                                </div>)}
-                            </div>
-                            <div className="mt-6 border-t border-gray-200/60 pt-4 text-center"><p className="text-[10px] uppercase tracking-wider text-gray-500">People, attendance and pay in one view</p></div>
-                        </GlassCard>
                     </div>
                 ) : <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
                     <div>
