@@ -27,6 +27,21 @@ type AttendanceRecord = {
     recordedAt: number | null;
 };
 
+type LeaveRequest = {
+    leaveId: string;
+    employeeId: string;
+    type: 'ANNUAL' | 'MEDICAL';
+    startDate: number;
+    endDate: number;
+    workingDays: number;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    requestedBy: string;
+    requestedByName?: string;
+    approvedBy?: string | null;
+    approvedByName?: string;
+    reason?: string;
+};
+
 const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -114,6 +129,25 @@ const farmDateKey = (milliseconds: number | null | undefined) => {
 
 const currentFarmDateKey = () => farmDateKey(Date.now());
 
+const workingDaysBetween = (start: string, end: string, fixedDays: string | undefined) => {
+    if (!start || !end || start > end) return 0;
+    const [sy, sm, sd] = start.split('-').map(Number);
+    const [ey, em, ed] = end.split('-').map(Number);
+    const first = Date.UTC(sy, sm - 1, sd);
+    const last = Date.UTC(ey, em - 1, ed);
+    const scheduled = new Set(parsedDays(fixedDays));
+    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    let count = 0;
+    for (let date = first; date <= last; date += 86400000) {
+        if (scheduled.has(weekdays[new Date(date).getUTCDay()])) count += 1;
+    }
+    return count;
+};
+
+const leaveStatusStyle = (status: LeaveRequest['status']) => status === 'APPROVED'
+    ? 'bg-green-100 text-green-800'
+    : status === 'REJECTED' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800';
+
 const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
     ? new Date(milliseconds).toLocaleTimeString('en-GB', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' })
     : '—';
@@ -137,6 +171,15 @@ const Workforce: React.FC = () => {
     const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
     const [attendanceLoading, setAttendanceLoading] = useState(false);
     const [attendanceError, setAttendanceError] = useState('');
+    const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+    const [leaveLoading, setLeaveLoading] = useState(false);
+    const [leaveSaving, setLeaveSaving] = useState(false);
+    const [leaveError, setLeaveError] = useState('');
+    const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
+    const [leaveType, setLeaveType] = useState<'ANNUAL' | 'MEDICAL'>('ANNUAL');
+    const [leaveStartDate, setLeaveStartDate] = useState('');
+    const [leaveEndDate, setLeaveEndDate] = useState('');
+    const [leaveReason, setLeaveReason] = useState('');
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
         setLoading(true);
@@ -154,6 +197,23 @@ const Workforce: React.FC = () => {
     }, []);
 
     useEffect(() => { void refreshEmployees(); }, [refreshEmployees]);
+
+    const refreshLeaveRequests = useCallback(async () => {
+        setLeaveLoading(true);
+        setLeaveError('');
+        try {
+            const result = await getWorkforceData('getLeaveRequests');
+            setLeaveRequests(Array.isArray(result?.leaveRequests) ? result.leaveRequests as LeaveRequest[] : []);
+        } catch (loadError: any) {
+            setLeaveError(loadError?.message || 'Unable to load leave requests. Please try again.');
+        } finally {
+            setLeaveLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (activeSection === 'Leave management') void refreshLeaveRequests();
+    }, [activeSection, refreshLeaveRequests]);
 
     const attendanceFetchMonth = activeSection === 'Employees' ? currentFarmMonth() : attendanceMonth;
 
@@ -212,6 +272,17 @@ const Workforce: React.FC = () => {
     const selectedEmployeeCounts = selectedEmployee
         ? attendanceCounts.get(selectedEmployee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 }
         : { worked: 0, leave: 0, unauthorized: 0 };
+    const leaveYear = Number(currentFarmMonth().slice(0, 4));
+    const annualUsedByEmployee = useMemo(() => {
+        const used = new Map<string, number>();
+        leaveRequests.forEach(request => {
+            if (request.type !== 'ANNUAL' || request.status !== 'APPROVED' || !request.startDate || new Date(request.startDate).getUTCFullYear() !== leaveYear) return;
+            used.set(request.employeeId, (used.get(request.employeeId) || 0) + Math.max(0, Number(request.workingDays) || 0));
+        });
+        return used;
+    }, [leaveRequests, leaveYear]);
+    const selectedLeaveEmployee = activeEmployees.find(employee => employee.employeeId === leaveEmployeeId) || activeEmployees[0];
+    const leaveWorkingDays = workingDaysBetween(leaveStartDate, leaveEndDate, selectedLeaveEmployee?.fixedDays);
 
     const openAddForm = () => {
         setFormMode('add');
@@ -238,6 +309,56 @@ const Workforce: React.FC = () => {
     const toggleDay = (day: string) => setFormDays(current => current.includes(day)
         ? current.filter(item => item !== day)
         : weekDays.filter(item => current.includes(item) || item === day));
+
+    const submitLeaveRequest = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!leaveEmployeeId && !activeEmployees.length) {
+            setLeaveError('There are no active employees to select.');
+            return;
+        }
+        setLeaveSaving(true);
+        setLeaveError('');
+        try {
+            const result = await getWorkforceData('addLeaveRequest', {
+                employeeId: leaveEmployeeId || activeEmployees[0]?.employeeId,
+                type: leaveType,
+                startDate: leaveStartDate,
+                endDate: leaveEndDate,
+                reason: leaveReason.trim() || undefined,
+            });
+            if (result?.error) throw new Error(result.error);
+            setLeaveStartDate('');
+            setLeaveEndDate('');
+            setLeaveReason('');
+            await refreshLeaveRequests();
+        } catch (saveError: any) {
+            setLeaveError(saveError?.message || 'Unable to add the leave request. Please try again.');
+        } finally {
+            setLeaveSaving(false);
+        }
+    };
+
+    const decideLeave = async (request: LeaveRequest, decision: 'APPROVED' | 'REJECTED') => {
+        setLeaveSaving(true);
+        setLeaveError('');
+        try {
+            const result = await getWorkforceData('decideLeaveRequest', { leaveId: request.leaveId, decision });
+            if (result?.error) throw new Error(result.error);
+            await refreshLeaveRequests();
+        } catch (decisionError: any) {
+            setLeaveError(decisionError?.message || 'Unable to update this leave request. Please try again.');
+        } finally {
+            setLeaveSaving(false);
+        }
+    };
+
+    const readableLeaveError = (message: string) => ({
+        annual_balance_exceeded: 'This annual leave request exceeds the employee’s remaining annual balance.',
+        annual_approval_requires_ceo_owner: 'Annual leave over 5 working days requires approval from a CEO or Owner.',
+        director_annual_approval_requires_ceo_owner: 'A Farm Director’s annual leave requires approval from a CEO or Owner.',
+        medical_approval_requires_ceo_owner: 'Medical leave over 3 working days requires approval from a CEO or Owner.',
+        leave_request_not_pending: 'This request has already been decided. Refresh the list and try again.',
+    } as Record<string, string>)[message] || message;
 
     const submitEmployee = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -386,6 +507,66 @@ const Workforce: React.FC = () => {
                             </div>
                         </GlassCard>
                         <p className="mt-4 text-sm text-gray-500">Attendance is recorded by the on-site supervisor in Farm OS. This page shows the field records.</p>
+                    </>
+                ) : activeSection === 'Leave management' ? (
+                    <>
+                        <div className="mb-5">
+                            <h2 className="text-2xl font-bold text-gray-900">Leave management</h2>
+                            <p className="mt-1 text-sm text-gray-600">Odienné Farm · Requests, approvals and annual balances</p>
+                        </div>
+                        {leaveError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{readableLeaveError(leaveError)}</div>}
+
+                        <GlassCard className="mb-5" bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900">Leave balances</h3>
+                            <p className="mt-1 text-sm text-gray-500">Annual leave for {leaveYear}; medical leave does not reduce this balance.</p>
+                            <div className="mt-4 overflow-x-auto">
+                                <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                                    <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Entitlement</th><th className="px-3 py-3">Annual used</th><th className="px-3 py-3">Balance</th></tr></thead>
+                                    <tbody>
+                                        {activeEmployees.map(employee => {
+                                            const entitlement = Math.max(0, Number(employee.leaveEntitlementDays) || 0);
+                                            const used = annualUsedByEmployee.get(employee.employeeId) || 0;
+                                            return <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0"><td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td><td className="px-3 py-3 text-gray-700">{entitlement} days</td><td className="px-3 py-3 text-gray-700">{used} days</td><td className="px-3 py-3 font-semibold text-gray-900">{entitlement - used} days</td></tr>;
+                                        })}
+                                        {!activeEmployees.length && <tr><td colSpan={4} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </GlassCard>
+
+                        <GlassCard className="mb-5" bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900">Add leave request</h3>
+                            <p className="mt-1 text-sm text-gray-500">Working days are calculated from the selected employee’s fixed schedule.</p>
+                            <form onSubmit={submitLeaveRequest} className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+                                <label className="block text-sm font-semibold text-gray-700">Employee<select className={`${inputClass} mt-1.5`} value={leaveEmployeeId || activeEmployees[0]?.employeeId || ''} onChange={event => setLeaveEmployeeId(event.target.value)} required disabled={!activeEmployees.length || leaveSaving}><option value="" disabled>Select employee</option>{activeEmployees.map(employee => <option key={employee.employeeId} value={employee.employeeId}>{employee.name}</option>)}</select></label>
+                                <label className="block text-sm font-semibold text-gray-700">Type<select className={`${inputClass} mt-1.5`} value={leaveType} onChange={event => setLeaveType(event.target.value as 'ANNUAL' | 'MEDICAL')}><option value="ANNUAL">Annual</option><option value="MEDICAL">Medical</option></select></label>
+                                <label className="block text-sm font-semibold text-gray-700">Start date<input className={`${inputClass} mt-1.5`} type="date" value={leaveStartDate} onChange={event => setLeaveStartDate(event.target.value)} required /></label>
+                                <label className="block text-sm font-semibold text-gray-700">End date<input className={`${inputClass} mt-1.5`} type="date" value={leaveEndDate} min={leaveStartDate || undefined} onChange={event => setLeaveEndDate(event.target.value)} required /></label>
+                                <label className="block text-sm font-semibold text-gray-700">Reason (optional)<input className={`${inputClass} mt-1.5`} value={leaveReason} onChange={event => setLeaveReason(event.target.value)} placeholder="Add a note" /></label>
+                                <div className="flex items-end justify-between gap-3 md:col-span-2 xl:col-span-5"><p aria-live="polite" className="text-sm text-gray-600">{leaveStartDate && leaveEndDate && leaveStartDate <= leaveEndDate ? <><span className="font-bold text-gray-900">{leaveWorkingDays}</span> working {leaveWorkingDays === 1 ? 'day' : 'days'} in this range</> : 'Choose a valid date range to preview working days.'}</p><button type="submit" disabled={leaveSaving || !activeEmployees.length} className="shrink-0 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{leaveSaving ? 'Saving…' : 'Add request'}</button></div>
+                            </form>
+                        </GlassCard>
+
+                        <GlassCard bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900">Leave requests</h3>
+                            <div className="mt-4 overflow-x-auto">
+                                {leaveLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading leave requests…</p>
+                                    : leaveRequests.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No leave requests yet.</p>
+                                        : <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
+                                            <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Dates</th><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Days</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Requested by</th><th className="px-3 py-3">Decided by</th><th className="px-3 py-3">Action</th></tr></thead>
+                                            <tbody>{leaveRequests.map(request => <tr key={request.leaveId} className="border-b border-primary/10 last:border-b-0">
+                                                <td className="whitespace-nowrap px-3 py-3 text-gray-700">{farmDateLabel(request.startDate)} – {farmDateLabel(request.endDate)}</td>
+                                                <td className="px-3 py-3 font-semibold text-gray-900">{employeeById.get(request.employeeId)?.name || request.employeeId}</td>
+                                                <td className="px-3 py-3 text-gray-700">{request.type === 'ANNUAL' ? 'Annual' : 'Medical'}</td>
+                                                <td className="px-3 py-3 text-gray-700">{request.workingDays}</td>
+                                                <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${leaveStatusStyle(request.status)}`}>{request.status === 'PENDING' ? 'Pending' : request.status === 'APPROVED' ? 'Approved' : 'Rejected'}</span></td>
+                                                <td className="px-3 py-3 text-gray-700">{request.requestedByName || request.requestedBy}</td>
+                                                <td className="px-3 py-3 text-gray-700">{request.status === 'PENDING' ? '—' : request.approvedByName || request.approvedBy || '—'}</td>
+                                                <td className="px-3 py-3">{request.status === 'PENDING' ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
+                                            </tr>)}</tbody>
+                                        </table>}
+                            </div>
+                        </GlassCard>
                     </>
                 ) : activeSection !== 'Employees' ? (
                     <GlassCard className="min-h-[320px]">

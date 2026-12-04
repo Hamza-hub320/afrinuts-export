@@ -57,6 +57,56 @@ function normalizeAttendance(id: string, data: FirebaseFirestore.DocumentData): 
     };
 }
 
+function timestampMillis(value: unknown): number | null {
+    if (value instanceof Timestamp) return value.toMillis();
+    if (value instanceof Date) return value.getTime();
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function normalizeLeaveRequest(id: string, data: FirebaseFirestore.DocumentData): Record<string, any> {
+    return {
+        ...data,
+        leaveId: data.leaveId || id,
+        startDate: timestampMillis(data.startDate),
+        endDate: timestampMillis(data.endDate),
+        requestedAt: timestampMillis(data.requestedAt),
+        decidedAt: timestampMillis(data.decidedAt),
+        createdAt: timestampMillis(data.createdAt),
+        updatedAt: timestampMillis(data.updatedAt),
+    };
+}
+
+function parseFarmDate(value: unknown): number | null {
+    if (typeof value !== 'string') return null;
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const millis = Date.UTC(year, month - 1, day);
+    const date = new Date(millis);
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? millis : null;
+}
+
+function countWorkingDays(startMillis: number, endMillis: number, fixedDays: unknown): number {
+    const scheduled = new Set(String(fixedDays || '').split(',').map(day => day.trim()).filter(Boolean));
+    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    let count = 0;
+    for (let day = startMillis; day <= endMillis; day += 24 * 60 * 60 * 1000) {
+        if (scheduled.has(weekdays[new Date(day).getUTCDay()])) count += 1;
+    }
+    return count;
+}
+
+function approvedAnnualUsed(snapshot: FirebaseFirestore.QuerySnapshot, employeeId: string, year: number): number {
+    return snapshot.docs.reduce((total, doc) => {
+        const leave = doc.data();
+        const startDate = timestampMillis(leave.startDate);
+        if (leave.employeeId !== employeeId || leave.type !== 'ANNUAL' || leave.status !== 'APPROVED' || startDate === null || new Date(startDate).getUTCFullYear() !== year) return total;
+        return total + Math.max(0, Number(leave.workingDays) || 0);
+    }, 0);
+}
+
 function validateEditableFields(params: Record<string, any>, partial = false): Record<string, unknown> {
     const fields: Record<string, unknown> = {};
     if (!partial || params.name !== undefined) {
@@ -119,6 +169,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         const params = JSON.parse(event.body || '{}') as Record<string, any>;
         const action = params.action;
         const employees = db.collection('farms').doc(FARM_ID).collection('employees');
+        const leaveRequests = db.collection('farms').doc(FARM_ID).collection('leave_requests');
 
         if (action === 'getAllEmployees') {
             const snapshot = await employees.get();
@@ -157,6 +208,134 @@ export const handler: Handler = async (event: HandlerEvent) => {
             }
             records.sort((a, b) => (Number(b.date) || 0) - (Number(a.date) || 0) || (Number(b.recordedAt) || 0) - (Number(a.recordedAt) || 0));
             return response(200, { attendance: records });
+        }
+
+        if (action === 'getLeaveRequests') {
+            const snapshot = await leaveRequests.get();
+            const records = snapshot.docs.map(doc => normalizeLeaveRequest(doc.id, doc.data()));
+            records.sort((a, b) => (Number(b.startDate) || 0) - (Number(a.startDate) || 0) || (Number(b.requestedAt) || 0) - (Number(a.requestedAt) || 0));
+            const actorIds = [...new Set(records.flatMap(record => [String(record.requestedBy || ''), String(record.approvedBy || '')]).filter(Boolean))];
+            if (actorIds.length) {
+                const userDocs = await db.getAll(...actorIds.map(id => db.collection('users').doc(id)));
+                const names = new Map<string, string>(userDocs.map(user => {
+                    const data = user.data() || {};
+                    return [user.id, String(data.displayName || data.name || user.id)];
+                }));
+                records.forEach(record => {
+                    const requestedBy = String(record.requestedBy || '');
+                    const approvedBy = String(record.approvedBy || '');
+                    if (requestedBy) record.requestedByName = names.get(requestedBy) || requestedBy;
+                    if (approvedBy) record.approvedByName = names.get(approvedBy) || approvedBy;
+                });
+            }
+            return response(200, { leaveRequests: records });
+        }
+
+        if (action === 'addLeaveRequest') {
+            const employeeId = String(params.employeeId || '');
+            const type = params.type;
+            const startMillis = parseFarmDate(params.startDate);
+            const endMillis = parseFarmDate(params.endDate);
+            if (!/^EMP-\d{4}-\d+$/.test(employeeId)) return response(200, { error: 'employee_not_found' });
+            if (type !== 'ANNUAL' && type !== 'MEDICAL') return response(200, { error: 'leave_type_invalid' });
+            if (startMillis === null || endMillis === null) return response(200, { error: 'leave_date_invalid' });
+            if (startMillis > endMillis) return response(200, { error: 'leave_date_order_invalid' });
+            if (params.reason !== undefined && typeof params.reason !== 'string') return response(200, { error: 'leave_reason_invalid' });
+
+            const employeeSnapshot = await employees.doc(employeeId).get();
+            if (!employeeSnapshot.exists) return response(200, { error: 'employee_not_found' });
+            const employee = employeeSnapshot.data() || {};
+            if (employee.status !== 'ACTIVE') return response(200, { error: 'employee_not_active' });
+
+            const workingDays = countWorkingDays(startMillis, endMillis, employee.fixedDays);
+            const leaveYear = new Date(startMillis).getUTCFullYear();
+            if (type === 'ANNUAL') {
+                const allRequests = await leaveRequests.get();
+                const used = approvedAnnualUsed(allRequests, employeeId, leaveYear);
+                const entitlement = Math.max(0, Number(employee.leaveEntitlementDays) || 0);
+                if (workingDays > entitlement - used) return response(200, { error: 'annual_balance_exceeded' });
+            }
+
+            const now = Timestamp.now();
+            const reason = typeof params.reason === 'string' ? params.reason.trim() : '';
+            const created = await db.runTransaction(async transaction => {
+                const snapshot = await transaction.get(leaveRequests);
+                let latestNumber = 0;
+                for (const doc of snapshot.docs) {
+                    const match = doc.id.match(/^LEAVE-(\d{4})-(\d+)$/);
+                    if (match && Number(match[1]) === leaveYear) latestNumber = Math.max(latestNumber, Number(match[2]));
+                }
+                const leaveId = `LEAVE-${leaveYear}-${String(latestNumber + 1).padStart(3, '0')}`;
+                const request = {
+                    leaveId,
+                    employeeId,
+                    type,
+                    startDate: startMillis,
+                    endDate: endMillis,
+                    workingDays,
+                    status: 'PENDING',
+                    ...(reason ? { reason } : {}),
+                    requestedBy: uid,
+                    requestedAt: now.toMillis(),
+                    approvedBy: null,
+                    decidedAt: null,
+                    farmId: Number(FARM_ID),
+                    createdAt: now,
+                    updatedAt: now,
+                };
+                transaction.create(leaveRequests.doc(leaveId), request);
+                return request;
+            });
+            return response(200, { leaveRequest: normalizeLeaveRequest(String(created.leaveId), created) });
+        }
+
+        if (action === 'decideLeaveRequest') {
+            const leaveId = String(params.leaveId || '');
+            const decision = params.decision;
+            if (!/^LEAVE-\d{4}-\d{3,}$/.test(leaveId)) return response(200, { error: 'leave_id_invalid' });
+            if (decision !== 'APPROVED' && decision !== 'REJECTED') return response(200, { error: 'leave_decision_invalid' });
+
+            const now = Timestamp.now();
+            const decided = await db.runTransaction(async transaction => {
+                const requestRef = leaveRequests.doc(leaveId);
+                const requestSnapshot = await transaction.get(requestRef);
+                if (!requestSnapshot.exists) throw new Error('leave_request_not_found');
+                const request = requestSnapshot.data() || {};
+                if (request.status !== 'PENDING') throw new Error('leave_request_not_pending');
+
+                let employee: FirebaseFirestore.DocumentData = {};
+                if (decision === 'APPROVED') {
+                    const employeeSnapshot = await transaction.get(employees.doc(String(request.employeeId || '')));
+                    if (!employeeSnapshot.exists) throw new Error('employee_not_found');
+                    employee = employeeSnapshot.data() || {};
+                    const workingDays = Math.max(0, Number(request.workingDays) || 0);
+                    const seniorApprover = role === 'CEO' || role === 'OWNER';
+                    if (request.type === 'ANNUAL') {
+                        const isFarmDirector = String(employee.role || '').trim().toLocaleLowerCase() === 'farm director';
+                        if ((workingDays > 5 || isFarmDirector) && !seniorApprover) {
+                            throw new Error(isFarmDirector ? 'director_annual_approval_requires_ceo_owner' : 'annual_approval_requires_ceo_owner');
+                        }
+                        if (!seniorApprover && role !== 'MANAGER') throw new Error('manager_approval_required');
+                        const annualStart = timestampMillis(request.startDate);
+                        const leaveYear = annualStart === null ? NaN : new Date(annualStart).getUTCFullYear();
+                        const allRequests = await transaction.get(leaveRequests);
+                        const used = approvedAnnualUsed(allRequests, String(request.employeeId), leaveYear);
+                        const entitlement = Math.max(0, Number(employee.leaveEntitlementDays) || 0);
+                        if (workingDays > entitlement - used) throw new Error('annual_balance_exceeded');
+                    } else if (request.type === 'MEDICAL') {
+                        if (workingDays > 3 && !seniorApprover) throw new Error('medical_approval_requires_ceo_owner');
+                        if (workingDays <= 3 && !seniorApprover && role !== 'MANAGER') throw new Error('manager_approval_required');
+                    } else {
+                        throw new Error('leave_type_invalid');
+                    }
+                    // Harvest-period escalation remains manual in v1 because no harvest calendar exists.
+                }
+
+                const updates = { status: decision, approvedBy: uid, decidedAt: now.toMillis(), updatedAt: now };
+                transaction.update(requestRef, updates);
+                return { ...request, ...updates, leaveId };
+            });
+            return response(200, { leaveRequest: normalizeLeaveRequest(leaveId, decided) });
         }
 
         if (action === 'addEmployee') {
@@ -211,7 +390,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
         return response(400, { error: 'unknown_action' });
     } catch (error: any) {
         const message = String(error?.message || 'request_failed');
+        const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required)$/.test(message);
         const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|employee_id_invalid|month_invalid)$/.test(message);
+        // The current portal API wrapper discards non-2xx response bodies, so return leave validation errors in-band for clear UI feedback.
+        if (isLeaveValidation) return response(200, { error: message });
         return response(isValidation ? 400 : 500, { error: message });
     }
 };
