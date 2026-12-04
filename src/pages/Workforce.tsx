@@ -180,6 +180,7 @@ const Workforce: React.FC = () => {
     const [leaveStartDate, setLeaveStartDate] = useState('');
     const [leaveEndDate, setLeaveEndDate] = useState('');
     const [leaveReason, setLeaveReason] = useState('');
+    const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
         setLoading(true);
@@ -248,6 +249,12 @@ const Workforce: React.FC = () => {
     const deactivatedCount = employees.filter(employee => employee.status === 'DEACTIVATED').length;
     const salarySetCount = employees.filter(employee => typeof employee.monthlySalary === 'number').length;
     const activeEmployees = employees.filter(employee => employee.status === 'ACTIVE');
+    useEffect(() => {
+        setLeaveBalancesPage(page => Math.min(page, Math.max(1, Math.ceil(activeEmployees.length / 10))));
+    }, [activeEmployees.length]);
+    const leaveBalancesPageCount = Math.max(1, Math.ceil(activeEmployees.length / 10));
+    const visibleLeaveBalancesPage = Math.min(leaveBalancesPage, leaveBalancesPageCount);
+    const visibleLeaveEmployees = activeEmployees.slice((visibleLeaveBalancesPage - 1) * 10, visibleLeaveBalancesPage * 10);
     const employeeById = new Map(employees.map(employee => [employee.employeeId, employee]));
     const attendanceCounts = useMemo(() => {
         const counts = new Map<string, { worked: number; leave: number; unauthorized: number }>();
@@ -523,7 +530,7 @@ const Workforce: React.FC = () => {
                                 <table className="w-full min-w-[620px] border-collapse text-left text-sm">
                                     <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Entitlement</th><th className="px-3 py-3">Annual used</th><th className="px-3 py-3">Balance</th></tr></thead>
                                     <tbody>
-                                        {activeEmployees.map(employee => {
+                                        {visibleLeaveEmployees.map(employee => {
                                             const entitlement = Math.max(0, Number(employee.leaveEntitlementDays) || 0);
                                             const used = annualUsedByEmployee.get(employee.employeeId) || 0;
                                             return <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0"><td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td><td className="px-3 py-3 text-gray-700">{entitlement} days</td><td className="px-3 py-3 text-gray-700">{used} days</td><td className="px-3 py-3 font-semibold text-gray-900">{entitlement - used} days</td></tr>;
@@ -531,6 +538,11 @@ const Workforce: React.FC = () => {
                                         {!activeEmployees.length && <tr><td colSpan={4} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
                                     </tbody>
                                 </table>
+                            </div>
+                            <div className="mt-4 flex items-center justify-center gap-3" aria-label="Leave balances pagination">
+                                <button type="button" onClick={() => setLeaveBalancesPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={!activeEmployees.length || visibleLeaveBalancesPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visibleLeaveBalancesPage} of {leaveBalancesPageCount}</span>
+                                <button type="button" onClick={() => setLeaveBalancesPage(page => Math.min(leaveBalancesPageCount, page + 1))} aria-label="Next page" disabled={!activeEmployees.length || visibleLeaveBalancesPage >= leaveBalancesPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
                             </div>
                         </GlassCard>
 
