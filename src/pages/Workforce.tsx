@@ -55,6 +55,7 @@ type PayrollRow = {
 const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const overviewWorkforcePageSize = 5;
 const inputClass = 'w-full rounded-xl border border-primary/15 bg-white/80 px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
 
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
@@ -192,6 +193,7 @@ const Workforce: React.FC = () => {
     const [leaveEndDate, setLeaveEndDate] = useState('');
     const [leaveReason, setLeaveReason] = useState('');
     const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
+    const [overviewEmployeesPage, setOverviewEmployeesPage] = useState(1);
     const [payrollPage, setPayrollPage] = useState(1);
     const [payslipEmployee, setPayslipEmployee] = useState<PayrollRow | null>(null);
 
@@ -262,6 +264,12 @@ const Workforce: React.FC = () => {
     const deactivatedCount = employees.filter(employee => employee.status === 'DEACTIVATED').length;
     const salarySetCount = employees.filter(employee => typeof employee.monthlySalary === 'number').length;
     const activeEmployees = employees.filter(employee => employee.status === 'ACTIVE');
+    const overviewEmployeesPageCount = Math.max(1, Math.ceil(activeEmployees.length / overviewWorkforcePageSize));
+    const visibleOverviewEmployeesPage = Math.min(overviewEmployeesPage, overviewEmployeesPageCount);
+    const visibleOverviewEmployees = activeEmployees.slice((visibleOverviewEmployeesPage - 1) * overviewWorkforcePageSize, visibleOverviewEmployeesPage * overviewWorkforcePageSize);
+    useEffect(() => {
+        setOverviewEmployeesPage(page => Math.min(page, Math.max(1, Math.ceil(activeEmployees.length / overviewWorkforcePageSize))));
+    }, [activeEmployees.length]);
     useEffect(() => {
         setLeaveBalancesPage(page => Math.min(page, Math.max(1, Math.ceil(activeEmployees.length / 10))));
     }, [activeEmployees.length]);
@@ -494,14 +502,40 @@ const Workforce: React.FC = () => {
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
             <main className={`mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
-                <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''} ${activeSection === 'Overview' ? 'hidden' : ''}`}>
+                {activeSection === 'Overview' ? (
+                    <div className="mb-7 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
+                        <div className="text-center lg:text-left">
+                            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary"><FaUsers className="mr-2 inline text-accent" aria-hidden="true" />WORKFORCE MANAGEMENT</p>
+                            <h1 className="mb-4 font-display text-3xl leading-tight tracking-tight text-text-dark md:text-4xl lg:text-5xl">People behind the harvest.</h1>
+                            <p className="mx-auto mb-2 max-w-lg text-base leading-relaxed text-text-dark/80 lg:mx-0 lg:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
+                        </div>
+                        <GlassCard className="mx-auto w-full max-w-xl lg:ml-auto" bodyClassName="p-6 sm:p-7">
+                            <div className="mb-6 flex items-center justify-between gap-4">
+                                <h2 className="text-2xl font-semibold text-text-dark">A clear picture</h2>
+                                <FaUsers className="text-xl text-accent/70" aria-hidden="true" />
+                            </div>
+                            <div className="space-y-4">
+                                {[
+                                    { title: 'Record today’s attendance', description: 'See who is on site, on leave or not recorded yet.' },
+                                    { title: 'Review leave requests', description: 'Keep pending requests visible to the HR team.' },
+                                    { title: 'Reconcile monthly wages', description: 'Use attendance records to preview payroll totals.' },
+                                ].map((item, index, items) => <div key={item.title} className="relative flex gap-4">
+                                    {index < items.length - 1 && <div className="absolute bottom-[-16px] left-[15px] top-[32px] w-0.5 bg-primary/20" />}
+                                    <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary">{index + 1}</div>
+                                    <div className="pb-1"><p className="text-sm font-semibold text-gray-800">{item.title}</p><p className="mt-0.5 text-xs text-gray-500">{item.description}</p></div>
+                                </div>)}
+                            </div>
+                            <div className="mt-6 border-t border-gray-200/60 pt-4 text-center"><p className="text-[10px] uppercase tracking-wider text-gray-500">People, attendance and pay in one view</p></div>
+                        </GlassCard>
+                    </div>
+                ) : <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Workforce</h1>
                         <p className="mt-2 text-sm text-gray-600">Employee records for Odienné Farm</p>
                     </div>
                     <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur">HR workspace · Internal only</span>
-                </div>
+                </div>}
 
                 <div className={`mb-6 flex gap-2 overflow-x-auto pb-1 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`} role="tablist" aria-label="Workforce sections">
                     {sections.map(section => (
@@ -743,12 +777,6 @@ const Workforce: React.FC = () => {
                     </>
                 ) : activeSection === 'Overview' ? (
                     <div className="space-y-6">
-                        <header className="rounded-2xl bg-[#164b3a] px-6 py-8 text-white sm:px-8 sm:py-10">
-                            <p className="text-sm font-semibold uppercase tracking-wide text-white/75">WORKFORCE MANAGEMENT</p>
-                            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">People behind the harvest.</h1>
-                            <p className="mt-4 max-w-4xl text-base text-white/80 sm:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
-                        </header>
-
                         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                             <InfoCard title="Active employees" icon={FaUsers} variant="primary" iconColor="text-primary" className="!min-h-0 !p-4">
                                 <div className="text-3xl font-bold text-gray-900">{activeEmployees.length}</div>
@@ -779,10 +807,10 @@ const Workforce: React.FC = () => {
                                     <span>Employee</span><span>Role</span><span>Today</span>
                                 </div>
                                 <div className="flex-1">
-                                    {activeEmployees.map((employee, index) => {
+                                    {visibleOverviewEmployees.map(employee => {
                                         const record = todayAttendanceByEmployee.get(employee.employeeId);
                                         const status = record ? attendanceStatus(record.status) : { label: 'Not recorded yet', className: 'bg-gray-100 text-gray-700' };
-                                        return <div key={employee.employeeId} className={`grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 ${index % 2 === 0 ? 'bg-green-50/70' : ''}`}>
+                                        return <div key={employee.employeeId} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4">
                                             <div className="min-w-0"><p className="truncate font-semibold text-gray-900">{employee.name}</p><p className="text-sm text-gray-500">{employee.employeeId}</p></div>
                                             <p className="text-sm text-gray-700">{employee.role}</p>
                                             <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${status.className}`}>{status.label}</span>
@@ -790,10 +818,14 @@ const Workforce: React.FC = () => {
                                     })}
                                     {!activeEmployees.length && <p className="py-8 text-center text-sm text-gray-500">No active employees found.</p>}
                                 </div>
+                                <div className="mt-4 flex items-center justify-center gap-3">
+                                    <button type="button" onClick={() => setOverviewEmployeesPage(page => Math.max(1, page - 1))} aria-label="Previous workforce page" disabled={!activeEmployees.length || visibleOverviewEmployeesPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                    <span className="text-sm text-gray-600">Page {visibleOverviewEmployeesPage} of {overviewEmployeesPageCount}</span>
+                                    <button type="button" onClick={() => setOverviewEmployeesPage(page => Math.min(overviewEmployeesPageCount, page + 1))} aria-label="Next workforce page" disabled={!activeEmployees.length || visibleOverviewEmployeesPage >= overviewEmployeesPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                                </div>
                             </GlassCard>
 
-                            <GlassCard className="h-full" bodyClassName="flex h-full flex-col p-5 sm:p-6">
-                                <h2 className="text-2xl font-bold text-gray-900">Attendance snapshot</h2>
+                            <InfoCard title="Attendance snapshot" icon={FaUserCheck} variant="accent" iconColor="text-green-700" className="!h-full !min-h-0 !p-5 sm:!p-6">
                                 {attendanceLoading ? <p className="mt-4 text-sm text-gray-500">Loading today’s attendance…</p> : <>
                                     <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-gray-200" aria-label="Today’s attendance breakdown">
                                         {([
@@ -814,7 +846,7 @@ const Workforce: React.FC = () => {
                                 </div>
                                 {leaveError && <p role="alert" className="mb-3 text-sm text-red-700">{leaveError}</p>}
                                 <button type="button" onClick={() => setActiveSection('Leave management')} className="mt-5 self-start rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-white">Review leave requests</button>
-                            </GlassCard>
+                            </InfoCard>
                         </div>
 
                         <GlassCard bodyClassName="p-5 sm:p-6">
