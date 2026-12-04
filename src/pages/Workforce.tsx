@@ -191,7 +191,7 @@ const Workforce: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-[#f6f8f6] via-[#eef4ef] to-[#f5f2e9] pb-12">
+        <div className="min-h-screen pb-12">
             <DashboardNavbar />
             <main className="mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8">
                 <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -242,44 +242,53 @@ const Workforce: React.FC = () => {
                         </div>
 
                         {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-                        <div className="grid items-start gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.4fr)]">
-                            <GlassCard className="overflow-hidden" bodyClassName="!p-0">
+                        <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.4fr)]">
+                            <GlassCard className="h-full overflow-hidden" bodyClassName="!p-0 flex h-full flex-col">
                                 <div className="border-b border-primary/10 p-5">
                                     <div className="mb-4 flex items-center justify-between gap-3">
                                         <div>
                                             <h2 className="text-lg font-bold text-gray-900">Employee register</h2>
                                             <p className="mt-1 text-xs text-gray-500">{employees.length} records · Odienné Farm</p>
                                         </div>
-                                        <button onClick={openAddForm} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90">
-                                            <FaPlus aria-hidden="true" /> <span>Add Employee</span>
-                                        </button>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <button type="button" onClick={() => { setSearch(''); setSelectedId(employees[0]?.employeeId || ''); }} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2.5 text-sm font-semibold text-primary transition hover:bg-white">
+                                                All employees
+                                            </button>
+                                            <button onClick={openAddForm} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90">
+                                                <FaPlus aria-hidden="true" /> <span>Add Employee</span>
+                                            </button>
+                                        </div>
                                     </div>
                                     <label className="relative block">
                                         <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                                         <input className={`${inputClass} pl-10`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" aria-label="Search employees" />
                                     </label>
+                                    <div className="mt-4 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_auto] gap-3 px-1 text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                                        <span>Employee</span><span>Role</span><span>Today</span>
+                                    </div>
                                 </div>
-                                <div className="max-h-[680px] overflow-y-auto p-3">
+                                <div className="min-h-[260px] flex-1 overflow-y-auto p-3">
                                     {loading ? <p className="p-6 text-center text-sm text-gray-500">Loading employee records…</p>
                                         : filteredEmployees.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">{search ? 'No employees match this search.' : 'No employee records found.'}</p>
                                             : filteredEmployees.map(employee => {
                                                 const active = employee.employeeId === selectedEmployee?.employeeId;
                                                 return <button key={employee.employeeId} onClick={() => setSelectedId(employee.employeeId)}
-                                                    className={`mb-2 w-full rounded-2xl border p-4 text-left transition ${active ? 'border-primary/30 bg-primary/[0.08] shadow-sm' : 'border-transparent bg-white/45 hover:border-primary/15 hover:bg-white/80'}`}>
-                                                    <div className="flex items-start justify-between gap-3">
+                                                    className={`mb-1 grid w-full grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 text-left transition last:border-b-0 ${active ? 'bg-primary/[0.08]' : 'bg-white/35 hover:bg-white/80'}`}>
+                                                    <div className="flex min-w-0 items-center gap-3">
+                                                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{employee.name.trim().charAt(0).toUpperCase()}</div>
                                                         <div className="min-w-0">
                                                             <p className="truncate font-bold text-gray-900">{employee.name}</p>
-                                                            <p className="mt-1 text-sm text-gray-600">{employee.role}</p>
-                                                            <p className="mt-2 text-xs text-gray-500">{employee.fixedDays.replaceAll(',', ' · ')} · Started {formatDate(employee.startDate)}</p>
+                                                            <p className="mt-1 text-xs text-gray-500">{employee.employeeId}</p>
                                                         </div>
-                                                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${employee.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'}`}>{employee.status}</span>
                                                     </div>
+                                                    <span className="min-w-0 truncate text-sm text-gray-700">{employee.role}</span>
+                                                    <span className="whitespace-nowrap rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500" aria-label="Today's attendance is not available">—</span>
                                                 </button>;
                                             })}
                                 </div>
                             </GlassCard>
 
-                            <GlassCard className="overflow-hidden" bodyClassName="!p-0">
+                            <GlassCard className="h-full overflow-hidden" bodyClassName="!p-0 flex h-full flex-col">
                                 {loading && !selectedEmployee ? <div className="p-8 text-sm text-gray-500">Loading employee details…</div>
                                     : !selectedEmployee ? <div className="flex min-h-[420px] items-center justify-center p-8 text-center text-gray-500">Choose an employee to view their details.</div>
                                         : <>
