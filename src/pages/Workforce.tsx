@@ -163,7 +163,7 @@ const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
     : '—';
 
 const Workforce: React.FC = () => {
-    const [activeSection, setActiveSection] = useState('Employees');
+    const [activeSection, setActiveSection] = useState('Overview');
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [selectedId, setSelectedId] = useState('');
     const [search, setSearch] = useState('');
@@ -226,13 +226,13 @@ const Workforce: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        if (activeSection === 'Leave management') void refreshLeaveRequests();
+        if (activeSection === 'Leave management' || activeSection === 'Overview') void refreshLeaveRequests();
     }, [activeSection, refreshLeaveRequests]);
 
-    const attendanceFetchMonth = activeSection === 'Employees' ? currentFarmMonth() : activeSection === 'Monthly payroll' ? payrollMonth : attendanceMonth;
+    const attendanceFetchMonth = activeSection === 'Employees' || activeSection === 'Overview' ? currentFarmMonth() : activeSection === 'Monthly payroll' ? payrollMonth : attendanceMonth;
 
     useEffect(() => {
-        if (activeSection !== 'Employees' && activeSection !== 'Attendance history' && activeSection !== 'Monthly payroll') return;
+        if (activeSection !== 'Employees' && activeSection !== 'Attendance history' && activeSection !== 'Monthly payroll' && activeSection !== 'Overview') return;
         let cancelled = false;
         setAttendanceLoading(true);
         setAttendanceError('');
@@ -315,6 +315,33 @@ const Workforce: React.FC = () => {
         const [year, month] = payrollMonth.split('-').map(Number);
         return year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', month: 'long', year: 'numeric' }) : payrollMonth;
     }, [payrollMonth]);
+    const overviewMonth = currentFarmMonth();
+    const overviewMonthLabel = useMemo(() => {
+        const [year, month] = overviewMonth.split('-').map(Number);
+        return year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : overviewMonth;
+    }, [overviewMonth]);
+    const todayAttendanceByEmployee = new Map(attendanceRecords
+        .filter(record => farmDateKey(record.date) === todayKey)
+        .map(record => [record.employeeId, record] as const));
+    const overviewTodayCounts = { present: 0, leave: 0, unauthorized: 0, unrecorded: 0 };
+    activeEmployees.forEach(employee => {
+        const record = todayAttendanceByEmployee.get(employee.employeeId);
+        if (!record) overviewTodayCounts.unrecorded += 1;
+        else if (record.status === 'PRESENT') overviewTodayCounts.present += 1;
+        else if (record.status === 'ABSENT_LEAVE') overviewTodayCounts.leave += 1;
+        else if (record.status === 'ABSENT_UNAUTHORISED') overviewTodayCounts.unauthorized += 1;
+        else overviewTodayCounts.unrecorded += 1;
+    });
+    const overviewFlaggedEmployees = activeEmployees.filter(employee => (attendanceCounts.get(employee.employeeId)?.unauthorized || 0) >= 3);
+    const overviewPendingLeaveCount = leaveRequests.filter(request => request.status === 'PENDING').length;
+    const overviewPayrollTotals = activeEmployees.reduce((totals, employee) => {
+        const salary = typeof employee.monthlySalary === 'number' && Number.isFinite(employee.monthlySalary) ? employee.monthlySalary : null;
+        if (salary === null) return totals;
+        const counts = attendanceCounts.get(employee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
+        const scheduled = scheduledDaysInMonth(employee.fixedDays, overviewMonth);
+        const deduction = scheduled > 0 ? Math.round(salary * (counts.unauthorized / scheduled)) : 0;
+        return { gross: totals.gross + salary, deduction: totals.deduction + deduction, netPay: totals.netPay + salary - deduction };
+    }, { gross: 0, deduction: 0, netPay: 0 });
     const leaveYear = Number(currentFarmMonth().slice(0, 4));
     const annualUsedByEmployee = useMemo(() => {
         const used = new Map<string, number>();
@@ -467,7 +494,7 @@ const Workforce: React.FC = () => {
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
             <main className={`mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
-                <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
+                <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''} ${activeSection === 'Overview' ? 'hidden' : ''}`}>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Workforce</h1>
@@ -714,6 +741,96 @@ const Workforce: React.FC = () => {
                             </>}
                         </section>
                     </>
+                ) : activeSection === 'Overview' ? (
+                    <div className="space-y-6">
+                        <header className="rounded-2xl bg-[#164b3a] px-6 py-8 text-white sm:px-8 sm:py-10">
+                            <p className="text-sm font-semibold uppercase tracking-wide text-white/75">WORKFORCE MANAGEMENT</p>
+                            <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">People behind the harvest.</h1>
+                            <p className="mt-4 max-w-4xl text-base text-white/80 sm:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
+                        </header>
+
+                        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                            <InfoCard title="Active employees" icon={FaUsers} variant="primary" iconColor="text-primary" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-gray-900">{activeEmployees.length}</div>
+                                <p className="mt-1 text-xs text-gray-600">Salary track</p>
+                            </InfoCard>
+                            <InfoCard title="On site today" icon={FaUserCheck} variant="accent" iconColor="text-green-700" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-gray-900">{overviewTodayCounts.present}</div>
+                                <p className="mt-1 text-xs text-gray-600">Field attendance</p>
+                            </InfoCard>
+                            <InfoCard title="Approved leave today" icon={FaCheckCircle} variant="secondary" iconColor="text-amber-700" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-gray-900">{overviewTodayCounts.leave}</div>
+                                <p className="mt-1 text-xs text-gray-600">Paid leave</p>
+                            </InfoCard>
+                            <InfoCard title="Unauthorized absence" icon={FaUserTimes} variant="primary" iconColor="text-red-700" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-gray-900">{overviewTodayCounts.unauthorized}</div>
+                                <p className="mt-1 text-xs text-gray-600">Requires payroll review</p>
+                            </InfoCard>
+                        </div>
+
+                        <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,1fr)]">
+                            <GlassCard className="h-full" bodyClassName="flex h-full flex-col p-5 sm:p-6">
+                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                    <h2 className="text-2xl font-bold text-gray-900">Today’s workforce</h2>
+                                    <button type="button" onClick={() => setActiveSection('Employees')} className="rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-white">All employees</button>
+                                </div>
+                                {attendanceError && <p role="alert" className="mb-3 text-sm text-red-700">{attendanceError}</p>}
+                                <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto] gap-3 border-b border-primary/15 px-2 py-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                    <span>Employee</span><span>Role</span><span>Today</span>
+                                </div>
+                                <div className="flex-1">
+                                    {activeEmployees.map((employee, index) => {
+                                        const record = todayAttendanceByEmployee.get(employee.employeeId);
+                                        const status = record ? attendanceStatus(record.status) : { label: 'Not recorded yet', className: 'bg-gray-100 text-gray-700' };
+                                        return <div key={employee.employeeId} className={`grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 ${index % 2 === 0 ? 'bg-green-50/70' : ''}`}>
+                                            <div className="min-w-0"><p className="truncate font-semibold text-gray-900">{employee.name}</p><p className="text-sm text-gray-500">{employee.employeeId}</p></div>
+                                            <p className="text-sm text-gray-700">{employee.role}</p>
+                                            <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${status.className}`}>{status.label}</span>
+                                        </div>;
+                                    })}
+                                    {!activeEmployees.length && <p className="py-8 text-center text-sm text-gray-500">No active employees found.</p>}
+                                </div>
+                            </GlassCard>
+
+                            <GlassCard className="h-full" bodyClassName="flex h-full flex-col p-5 sm:p-6">
+                                <h2 className="text-2xl font-bold text-gray-900">Attendance snapshot</h2>
+                                {attendanceLoading ? <p className="mt-4 text-sm text-gray-500">Loading today’s attendance…</p> : <>
+                                    <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-gray-200" aria-label="Today’s attendance breakdown">
+                                        {([
+                                            ['On site', overviewTodayCounts.present, 'bg-green-700'],
+                                            ['Approved leave', overviewTodayCounts.leave, 'bg-amber-500'],
+                                            ['Unauthorized absence', overviewTodayCounts.unauthorized, 'bg-red-600'],
+                                            ['Not recorded', overviewTodayCounts.unrecorded, 'bg-gray-300'],
+                                        ] as const).map(([label, count, color]) => count > 0 && <div key={label} title={`${count} ${label.toLowerCase()}`} className={color} style={{ width: `${activeEmployees.length ? (count / activeEmployees.length) * 100 : 0}%` }} />)}
+                                    </div>
+                                    <p className="mt-4 text-sm leading-relaxed text-gray-700">{overviewTodayCounts.present} on site · {overviewTodayCounts.leave} approved leave · {overviewTodayCounts.unauthorized} unauthorized absence · {overviewTodayCounts.unrecorded} not recorded</p>
+                                </>}
+                                <div className="mt-6 flex-1">
+                                    <h3 className="text-lg font-bold text-gray-900">HR attention</h3>
+                                    {overviewFlaggedEmployees.length || overviewPendingLeaveCount ? <div className="mt-3 space-y-2 text-sm text-gray-700">
+                                        {overviewFlaggedEmployees.map(employee => <p key={employee.employeeId}><span className="font-semibold">{employee.name}</span> — 3 or more unauthorized absences this month</p>)}
+                                        {overviewPendingLeaveCount > 0 && <p>{overviewPendingLeaveCount} pending leave {overviewPendingLeaveCount === 1 ? 'request' : 'requests'}</p>}
+                                    </div> : <p className="mt-3 text-sm text-gray-700">Nothing needs attention.</p>}
+                                </div>
+                                {leaveError && <p role="alert" className="mb-3 text-sm text-red-700">{leaveError}</p>}
+                                <button type="button" onClick={() => setActiveSection('Leave management')} className="mt-5 self-start rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-white">Review leave requests</button>
+                            </GlassCard>
+                        </div>
+
+                        <GlassCard bodyClassName="p-5 sm:p-6">
+                            <div className="flex flex-wrap items-end justify-between gap-5">
+                                <div className="min-w-0 flex-1">
+                                    <div className="mb-4 flex items-baseline gap-3"><h2 className="text-2xl font-bold text-gray-900">Monthly payroll preview</h2><span className="text-sm text-gray-500">{overviewMonthLabel}</span></div>
+                                    <div className="grid gap-5 sm:grid-cols-3">
+                                        <div><p className="text-sm text-gray-500">Gross salaries</p><p className="mt-2 text-2xl font-bold text-gray-900">{formatSalary(overviewPayrollTotals.gross)}</p></div>
+                                        <div><p className="text-sm text-gray-500">Unauthorized absence deductions</p><p className="mt-2 text-2xl font-bold text-gray-900">{formatSalary(overviewPayrollTotals.deduction)}</p></div>
+                                        <div><p className="text-sm text-gray-500">Net payable</p><p className="mt-2 text-2xl font-bold text-gray-900">{formatSalary(overviewPayrollTotals.netPay)}</p></div>
+                                    </div>
+                                </div>
+                                <button type="button" onClick={() => setActiveSection('Monthly payroll')} className="rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-white">Open payroll</button>
+                            </div>
+                        </GlassCard>
+                    </div>
                 ) : activeSection !== 'Employees' ? (
                     <GlassCard className="min-h-[320px]">
                         <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
