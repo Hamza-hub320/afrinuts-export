@@ -75,6 +75,13 @@ const currentFarmMonth = () => {
     return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
 };
 
+const stepFarmMonth = (month: string, direction: -1 | 1) => {
+    const [year, monthNumber] = month.split('-').map(Number);
+    if (!year || !monthNumber) return month;
+    const next = new Date(Date.UTC(year, monthNumber - 1 + direction, 1));
+    return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
 const scheduledDaysInMonth = (fixedDays: string | undefined, month: string) => {
     const [year, monthNumber] = month.split('-').map(Number);
     if (!year || !monthNumber) return 0;
@@ -98,6 +105,14 @@ const attendanceStatus = (status: string) => {
 const farmDateLabel = (milliseconds: number | null | undefined) => milliseconds
     ? new Date(milliseconds).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', day: 'numeric', month: 'short', year: 'numeric' })
     : '—';
+
+const farmDateKey = (milliseconds: number | null | undefined) => {
+    if (typeof milliseconds !== 'number' || !Number.isFinite(milliseconds)) return '';
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Abidjan', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(milliseconds));
+    return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
+};
+
+const currentFarmDateKey = () => farmDateKey(Date.now());
 
 const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
     ? new Date(milliseconds).toLocaleTimeString('en-GB', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' })
@@ -140,12 +155,15 @@ const Workforce: React.FC = () => {
 
     useEffect(() => { void refreshEmployees(); }, [refreshEmployees]);
 
+    const attendanceFetchMonth = activeSection === 'Employees' ? currentFarmMonth() : attendanceMonth;
+
     useEffect(() => {
-        if (activeSection !== 'Attendance history') return;
+        if (activeSection !== 'Employees' && activeSection !== 'Attendance history') return;
         let cancelled = false;
         setAttendanceLoading(true);
         setAttendanceError('');
-        void getWorkforceData('getAttendance', { month: attendanceMonth })
+        setAttendanceRecords([]);
+        void getWorkforceData('getAttendance', { month: attendanceFetchMonth })
             .then(result => {
                 if (!cancelled) setAttendanceRecords(Array.isArray(result?.attendance) ? result.attendance as AttendanceRecord[] : []);
             })
@@ -157,7 +175,7 @@ const Workforce: React.FC = () => {
             })
             .finally(() => { if (!cancelled) setAttendanceLoading(false); });
         return () => { cancelled = true; };
-    }, [activeSection, attendanceMonth]);
+    }, [activeSection, attendanceFetchMonth]);
 
     const filteredEmployees = useMemo(() => {
         const normalized = search.trim().toLocaleLowerCase();
@@ -186,6 +204,14 @@ const Workforce: React.FC = () => {
         const [year, month] = attendanceMonth.split('-').map(Number);
         return year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', month: 'long', year: 'numeric' }) : attendanceMonth;
     }, [attendanceMonth]);
+    const todayKey = currentFarmDateKey();
+    const selectedEmployeeTodayRecord = selectedEmployee
+        ? attendanceRecords.find(record => record.employeeId === selectedEmployee.employeeId && farmDateKey(record.date) === todayKey)
+        : undefined;
+    const selectedEmployeeTodayStatus = selectedEmployeeTodayRecord ? attendanceStatus(selectedEmployeeTodayRecord.status) : undefined;
+    const selectedEmployeeCounts = selectedEmployee
+        ? attendanceCounts.get(selectedEmployee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 }
+        : { worked: 0, leave: 0, unauthorized: 0 };
 
     const openAddForm = () => {
         setFormMode('add');
@@ -302,9 +328,11 @@ const Workforce: React.FC = () => {
                                 <h2 className="text-2xl font-bold text-gray-900">Attendance history</h2>
                                 <p className="mt-1 text-sm text-gray-600">Odienné Farm · Read-only field records</p>
                             </div>
-                            <label className="text-sm font-semibold text-gray-700">Month
-                                <input type="month" value={attendanceMonth} onChange={event => { if (event.target.value) setAttendanceMonth(event.target.value); }} className={`${inputClass} mt-1 min-w-52`} />
-                            </label>
+                            <div className="flex items-center gap-2" aria-label="Attendance month selector">
+                                <button type="button" onClick={() => setAttendanceMonth(month => stepFarmMonth(month, -1))} aria-label="Previous month" className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white">‹</button>
+                                <span aria-live="polite" className="min-w-36 text-center text-sm font-semibold text-gray-800">{attendanceMonthLabel}</span>
+                                <button type="button" onClick={() => setAttendanceMonth(month => stepFarmMonth(month, 1))} aria-label="Next month" disabled={attendanceMonth >= currentFarmMonth()} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                            </div>
                         </div>
                         {attendanceError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{attendanceError}</div>}
                         <GlassCard className="mb-5" bodyClassName="p-5 sm:p-6">
@@ -398,9 +426,6 @@ const Workforce: React.FC = () => {
                                             <p className="mt-1 text-xs text-gray-500">{employees.length} records · Odienné Farm</p>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2">
-                                            <button type="button" onClick={() => { setSearch(''); setSelectedId(employees[0]?.employeeId || ''); }} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2.5 text-sm font-semibold text-primary transition hover:bg-white">
-                                                All employees
-                                            </button>
                                             <button onClick={openAddForm} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90">
                                                 <FaPlus aria-hidden="true" /> <span>Add Employee</span>
                                             </button>
@@ -419,6 +444,8 @@ const Workforce: React.FC = () => {
                                         : filteredEmployees.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">{search ? 'No employees match this search.' : 'No employee records found.'}</p>
                                             : filteredEmployees.map(employee => {
                                                 const active = employee.employeeId === selectedEmployee?.employeeId;
+                                                const todayRecord = attendanceRecords.find(record => record.employeeId === employee.employeeId && farmDateKey(record.date) === todayKey);
+                                                const todayStatus = todayRecord ? attendanceStatus(todayRecord.status) : undefined;
                                                 return <button key={employee.employeeId} onClick={() => setSelectedId(employee.employeeId)}
                                                     className={`mb-1 grid w-full grid-cols-[minmax(0,1.3fr)_minmax(0,1.25fr)_auto] items-center gap-3 border-b border-primary/10 px-2 py-4 text-left transition last:border-b-0 ${active ? 'bg-primary/[0.08]' : 'bg-white/35 hover:bg-white/80'}`}>
                                                     <div className="flex min-w-0 items-center gap-3">
@@ -429,7 +456,9 @@ const Workforce: React.FC = () => {
                                                         </div>
                                                     </div>
                                                     <span className="min-w-0 truncate text-sm text-gray-700">{employee.role}</span>
-                                                    <span className="whitespace-nowrap rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500" aria-label="Today's attendance is not available">—</span>
+                                                    {attendanceLoading ? <span className="whitespace-nowrap text-sm text-gray-400" aria-label="Loading today attendance">…</span>
+                                                        : todayStatus ? <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${todayStatus.className}`}>{todayStatus.label}</span>
+                                                            : <span className="whitespace-nowrap text-sm text-gray-500" aria-label="No attendance recorded for today">—</span>}
                                                 </button>;
                                             })}
                                 </div>
@@ -470,6 +499,15 @@ const Workforce: React.FC = () => {
                                                         <div className="mt-3 flex justify-between border-t border-primary/10 pt-3 text-sm"><span className="text-gray-500">Balance</span><span className="font-bold text-primary">{selectedEmployee.leaveEntitlementDays} days</span></div>
                                                         <p className="mt-2 text-xs text-gray-500">No approved annual leave records yet.</p>
                                                     </div>
+                                                </section>
+                                                <section className="border-t border-primary/10 pt-5 md:col-span-2">
+                                                    <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Attendance</h3>
+                                                    <dl className="grid gap-x-8 md:grid-cols-2">
+                                                        <div className="flex items-center justify-between gap-4 border-b border-primary/10 py-3"><dt className="text-sm text-gray-500">Today</dt><dd>{attendanceLoading ? <span className="text-sm text-gray-400">Loading…</span> : selectedEmployeeTodayStatus ? <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${selectedEmployeeTodayStatus.className}`}>{selectedEmployeeTodayStatus.label}</span> : <span className="text-sm text-gray-500">Not recorded yet.</span>}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 py-3"><dt className="text-sm text-gray-500">Worked this month</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployeeCounts.worked}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 py-3"><dt className="text-sm text-gray-500">Approved leave this month</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployeeCounts.leave}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 py-3"><dt className="text-sm text-gray-500">Unauthorized this month</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployeeCounts.unauthorized}</dd></div>
+                                                    </dl>
                                                 </section>
                                             </div>
                                             <div className="flex flex-wrap gap-3 border-t border-primary/10 p-5">
