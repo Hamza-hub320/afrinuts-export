@@ -182,6 +182,7 @@ const Workforce: React.FC = () => {
     const [leaveEndDate, setLeaveEndDate] = useState('');
     const [leaveReason, setLeaveReason] = useState('');
     const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
+    const [payrollPage, setPayrollPage] = useState(1);
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
         setLoading(true);
@@ -288,6 +289,12 @@ const Workforce: React.FC = () => {
         const deduction = salary === null ? null : scheduled > 0 ? Math.round(salary * (counts.unauthorized / scheduled)) : 0;
         return { employee, counts, scheduled, salary, deduction, netPay: salary === null || deduction === null ? null : salary - deduction };
     });
+    const payrollPageCount = Math.max(1, Math.ceil(payrollRows.length / 10));
+    const visiblePayrollPage = Math.min(payrollPage, payrollPageCount);
+    const visiblePayrollRows = payrollRows.slice((visiblePayrollPage - 1) * 10, visiblePayrollPage * 10);
+    useEffect(() => {
+        setPayrollPage(page => Math.min(page, Math.max(1, Math.ceil(payrollRows.length / 10))));
+    }, [payrollRows.length]);
     const payrollTotals = payrollRows.reduce((totals, row) => row.salary === null || row.deduction === null || row.netPay === null
         ? totals
         : { gross: totals.gross + row.salary, deduction: totals.deduction + row.deduction, netPay: totals.netPay + row.netPay }, { gross: 0, deduction: 0, netPay: 0 });
@@ -624,22 +631,47 @@ const Workforce: React.FC = () => {
                             <p className="mt-1 text-sm text-gray-500 print:hidden">{payrollMonthLabel} · unauthorized-absence deductions are prorated over scheduled working days.</p>
                             <div className="mt-4 overflow-x-auto">
                                 {attendanceLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading attendance records…</p>
-                                    : <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-                                        <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
-                                        <tbody>
-                                            {payrollRows.map(({ employee, counts, scheduled, salary, deduction, netPay }) => <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
-                                                <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
-                                                <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(salary)}</td>
-                                                <td className="px-3 py-3 text-gray-700">{scheduled}</td>
-                                                <td className="px-3 py-3 text-gray-700">{counts.leave}</td>
-                                                <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
-                                                <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(deduction)}</td>
-                                                <td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900">{formatSalary(netPay)}</td>
-                                            </tr>)}
-                                            {!activeEmployees.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
-                                            {!!activeEmployees.length && <tr className="border-t-2 border-primary/20 bg-white/50 font-bold text-gray-900"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td></tr>}
-                                        </tbody>
-                                    </table>}
+                                    : <>
+                                        <table className="w-full min-w-[980px] border-collapse text-left text-sm print:hidden">
+                                            <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
+                                            <tbody>
+                                                {visiblePayrollRows.map(({ employee, counts, scheduled, salary, deduction, netPay }) => <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
+                                                    <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
+                                                    <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(salary)}</td>
+                                                    <td className="px-3 py-3 text-gray-700">{scheduled}</td>
+                                                    <td className="px-3 py-3 text-gray-700">{counts.leave}</td>
+                                                    <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
+                                                    <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(deduction)}</td>
+                                                    <td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900">{formatSalary(netPay)}</td>
+                                                </tr>)}
+                                                {!activeEmployees.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                                {!!activeEmployees.length && <tr className="border-t-2 border-primary/20 bg-white/50 font-bold text-gray-900"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td></tr>}
+                                            </tbody>
+                                        </table>
+                                        <div className="mt-4 flex items-center justify-center gap-3 print:hidden" aria-label="Payroll pagination">
+                                            <button type="button" onClick={() => setPayrollPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={!payrollRows.length || visiblePayrollPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                            <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visiblePayrollPage} of {payrollPageCount}</span>
+                                            <button type="button" onClick={() => setPayrollPage(page => Math.min(payrollPageCount, page + 1))} aria-label="Next page" disabled={!payrollRows.length || visiblePayrollPage >= payrollPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                                        </div>
+                                        <div className="hidden print-keep">
+                                            <table className="w-full border-collapse text-left text-sm">
+                                                <thead><tr className="border-b border-gray-400 text-xs font-bold uppercase tracking-wide text-black"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
+                                                <tbody>
+                                                    {payrollRows.map(({ employee, counts, scheduled, salary, deduction, netPay }) => <tr key={`print-${employee.employeeId}`} className="border-b border-gray-300">
+                                                        <td className="px-3 py-2 font-semibold text-black">{employee.name}</td>
+                                                        <td className="whitespace-nowrap px-3 py-2 text-black">{formatSalary(salary)}</td>
+                                                        <td className="px-3 py-2 text-black">{scheduled}</td>
+                                                        <td className="px-3 py-2 text-black">{counts.leave}</td>
+                                                        <td className="px-3 py-2 text-black">{counts.unauthorized}</td>
+                                                        <td className="whitespace-nowrap px-3 py-2 text-black">{formatSalary(deduction)}</td>
+                                                        <td className="whitespace-nowrap px-3 py-2 font-semibold text-black">{formatSalary(netPay)}</td>
+                                                    </tr>)}
+                                                    {!activeEmployees.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-black">No active employees found.</td></tr>}
+                                                    {!!activeEmployees.length && <tr className="border-t-2 border-gray-500 font-bold text-black"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td></tr>}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </>}
                             </div>
                             <div className="mt-4 space-y-2 rounded-xl bg-white/60 px-4 py-3 text-sm text-gray-600 print:hidden">
                                 <p>All figures are gross. PAYE, CNPS and other deductions are handled outside Farm OS.</p>
