@@ -17,6 +17,16 @@ type Employee = {
     status: 'ACTIVE' | 'DEACTIVATED';
 };
 
+type AttendanceRecord = {
+    attendanceId: string;
+    employeeId: string;
+    date: number | null;
+    status: string;
+    recordedBy: string;
+    recordedByName?: string;
+    recordedAt: number | null;
+};
+
 const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -60,6 +70,39 @@ const formatSalary = (salary: number | null | undefined) => typeof salary === 'n
 
 const parsedDays = (fixedDays: string | undefined) => (fixedDays || '').split(',').map(day => day.trim()).filter(Boolean);
 
+const currentFarmMonth = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Abidjan', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+    return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
+};
+
+const scheduledDaysInMonth = (fixedDays: string | undefined, month: string) => {
+    const [year, monthNumber] = month.split('-').map(Number);
+    if (!year || !monthNumber) return 0;
+    const scheduled = new Set(parsedDays(fixedDays));
+    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    let count = 0;
+    for (let day = 1; day <= daysInMonth; day += 1) {
+        if (scheduled.has(weekdayNames[new Date(Date.UTC(year, monthNumber - 1, day)).getUTCDay()])) count += 1;
+    }
+    return count;
+};
+
+const attendanceStatus = (status: string) => {
+    if (status === 'PRESENT') return { label: 'Present', className: 'bg-green-100 text-green-800' };
+    if (status === 'ABSENT_LEAVE') return { label: 'On leave', className: 'bg-amber-100 text-amber-800' };
+    if (status === 'ABSENT_UNAUTHORISED') return { label: 'Absent', className: 'bg-red-100 text-red-800' };
+    return { label: status || 'Unknown', className: 'bg-gray-100 text-gray-700' };
+};
+
+const farmDateLabel = (milliseconds: number | null | undefined) => milliseconds
+    ? new Date(milliseconds).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', day: 'numeric', month: 'short', year: 'numeric' })
+    : '—';
+
+const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
+    ? new Date(milliseconds).toLocaleTimeString('en-GB', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit' })
+    : '—';
+
 const Workforce: React.FC = () => {
     const [activeSection, setActiveSection] = useState('Employees');
     const [employees, setEmployees] = useState<Employee[]>([]);
@@ -75,6 +118,10 @@ const Workforce: React.FC = () => {
     const [formSalary, setFormSalary] = useState('');
     const [formStartDate, setFormStartDate] = useState('');
     const [formEntitlement, setFormEntitlement] = useState('26');
+    const [attendanceMonth, setAttendanceMonth] = useState(currentFarmMonth);
+    const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+    const [attendanceLoading, setAttendanceLoading] = useState(false);
+    const [attendanceError, setAttendanceError] = useState('');
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
         setLoading(true);
@@ -93,6 +140,25 @@ const Workforce: React.FC = () => {
 
     useEffect(() => { void refreshEmployees(); }, [refreshEmployees]);
 
+    useEffect(() => {
+        if (activeSection !== 'Attendance history') return;
+        let cancelled = false;
+        setAttendanceLoading(true);
+        setAttendanceError('');
+        void getWorkforceData('getAttendance', { month: attendanceMonth })
+            .then(result => {
+                if (!cancelled) setAttendanceRecords(Array.isArray(result?.attendance) ? result.attendance as AttendanceRecord[] : []);
+            })
+            .catch((loadError: any) => {
+                if (!cancelled) {
+                    setAttendanceRecords([]);
+                    setAttendanceError(loadError?.message || 'Unable to load attendance records. Please try again.');
+                }
+            })
+            .finally(() => { if (!cancelled) setAttendanceLoading(false); });
+        return () => { cancelled = true; };
+    }, [activeSection, attendanceMonth]);
+
     const filteredEmployees = useMemo(() => {
         const normalized = search.trim().toLocaleLowerCase();
         if (!normalized) return employees;
@@ -103,6 +169,23 @@ const Workforce: React.FC = () => {
     const activeCount = employees.filter(employee => employee.status === 'ACTIVE').length;
     const deactivatedCount = employees.filter(employee => employee.status === 'DEACTIVATED').length;
     const salarySetCount = employees.filter(employee => typeof employee.monthlySalary === 'number').length;
+    const activeEmployees = employees.filter(employee => employee.status === 'ACTIVE');
+    const employeeById = new Map(employees.map(employee => [employee.employeeId, employee]));
+    const attendanceCounts = useMemo(() => {
+        const counts = new Map<string, { worked: number; leave: number; unauthorized: number }>();
+        attendanceRecords.forEach(record => {
+            const current = counts.get(record.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
+            if (record.status === 'PRESENT') current.worked += 1;
+            if (record.status === 'ABSENT_LEAVE') current.leave += 1;
+            if (record.status === 'ABSENT_UNAUTHORISED') current.unauthorized += 1;
+            counts.set(record.employeeId, current);
+        });
+        return counts;
+    }, [attendanceRecords]);
+    const attendanceMonthLabel = useMemo(() => {
+        const [year, month] = attendanceMonth.split('-').map(Number);
+        return year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', month: 'long', year: 'numeric' }) : attendanceMonth;
+    }, [attendanceMonth]);
 
     const openAddForm = () => {
         setFormMode('add');
@@ -212,7 +295,69 @@ const Workforce: React.FC = () => {
                     ))}
                 </div>
 
-                {activeSection !== 'Employees' ? (
+                {activeSection === 'Attendance history' ? (
+                    <>
+                        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900">Attendance history</h2>
+                                <p className="mt-1 text-sm text-gray-600">Odienné Farm · Read-only field records</p>
+                            </div>
+                            <label className="text-sm font-semibold text-gray-700">Month
+                                <input type="month" value={attendanceMonth} onChange={event => { if (event.target.value) setAttendanceMonth(event.target.value); }} className={`${inputClass} mt-1 min-w-52`} />
+                            </label>
+                        </div>
+                        {attendanceError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{attendanceError}</div>}
+                        <GlassCard className="mb-5" bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900">Monthly attendance reconciliation</h3>
+                            <p className="mt-1 text-sm text-gray-500">{attendanceMonthLabel} · Scheduled days are calculated from each employee’s fixed working days.</p>
+                            <div className="mt-5 overflow-x-auto">
+                                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                                    <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                        <th className="px-3 py-3">Employee</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Worked</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        {activeEmployees.map(employee => {
+                                            const counts = attendanceCounts.get(employee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
+                                            return <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
+                                                <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
+                                                <td className="px-3 py-3 text-gray-700">{scheduledDaysInMonth(employee.fixedDays, attendanceMonth)}</td>
+                                                <td className="px-3 py-3 text-gray-700">{counts.worked}</td>
+                                                <td className="px-3 py-3 text-gray-700">{counts.leave}</td>
+                                                <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
+                                            </tr>;
+                                        })}
+                                        {!activeEmployees.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </GlassCard>
+
+                        <GlassCard bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900">Day history</h3>
+                            <div className="mt-5 overflow-x-auto">
+                                {attendanceLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading attendance records…</p>
+                                    : attendanceRecords.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No attendance records for this month.</p>
+                                        : <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                                            <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                                <th className="px-3 py-3">Date</th><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Recorded by</th><th className="px-3 py-3">Recorded at</th>
+                                            </tr></thead>
+                                            <tbody>{attendanceRecords.map((record, index) => {
+                                                const status = attendanceStatus(record.status);
+                                                const recordedBy = record.recordedByName || record.recordedBy || 'Unknown';
+                                                return <tr key={record.attendanceId || `${record.employeeId}-${record.date}-${index}`} className="border-b border-primary/10 last:border-b-0">
+                                                    <td className="whitespace-nowrap px-3 py-3 text-gray-700">{farmDateLabel(record.date)}</td>
+                                                    <td className="px-3 py-3 font-semibold text-gray-900">{employeeById.get(record.employeeId)?.name || record.employeeId}</td>
+                                                    <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${status.className}`}>{status.label}</span></td>
+                                                    <td className="px-3 py-3 text-gray-700">{recordedBy}</td>
+                                                    <td className="whitespace-nowrap px-3 py-3 text-gray-700">{farmTimeLabel(record.recordedAt)}</td>
+                                                </tr>;
+                                            })}</tbody>
+                                        </table>}
+                            </div>
+                        </GlassCard>
+                        <p className="mt-4 text-sm text-gray-500">Attendance is recorded by the on-site supervisor in Farm OS. This page shows the field records.</p>
+                    </>
+                ) : activeSection !== 'Employees' ? (
                     <GlassCard className="min-h-[320px]">
                         <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
                             <div className="mb-4 rounded-2xl bg-primary/10 p-4 text-primary"><FaUsers className="text-2xl" /></div>

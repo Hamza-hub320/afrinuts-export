@@ -43,6 +43,20 @@ function normalizeEmployee(id: string, data: FirebaseFirestore.DocumentData): Re
     return { ...data, employeeId: id, startDate };
 }
 
+function normalizeAttendance(id: string, data: FirebaseFirestore.DocumentData): Record<string, any> {
+    const toMillis = (value: unknown) => value instanceof Timestamp
+        ? value.toMillis()
+        : value instanceof Date ? value.getTime() : typeof value === 'number' ? value : null;
+    return {
+        ...data,
+        attendanceId: data.attendanceId || id,
+        date: toMillis(data.date),
+        recordedAt: toMillis(data.recordedAt),
+        createdAt: toMillis(data.createdAt),
+        updatedAt: toMillis(data.updatedAt),
+    };
+}
+
 function validateEditableFields(params: Record<string, any>, partial = false): Record<string, unknown> {
     const fields: Record<string, unknown> = {};
     if (!partial || params.name !== undefined) {
@@ -113,6 +127,38 @@ export const handler: Handler = async (event: HandlerEvent) => {
             return response(200, { employees: records });
         }
 
+        if (action === 'getAttendance') {
+            const month = typeof params.month === 'string' ? params.month : '';
+            const matchMonth = month.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+            if (!matchMonth) return response(400, { error: 'month_invalid' });
+            const year = Number(matchMonth[1]);
+            const monthIndex = Number(matchMonth[2]) - 1;
+            // Odienné is UTC+0, so UTC month boundaries are the farm-local boundaries.
+            const monthStart = Date.UTC(year, monthIndex, 1);
+            const nextMonthStart = Date.UTC(year, monthIndex + 1, 1);
+            const snapshot = await db.collection('farms').doc(FARM_ID).collection('attendance')
+                .where('date', '>=', monthStart)
+                .where('date', '<', nextMonthStart)
+                .get();
+            const records = snapshot.docs.map(doc => normalizeAttendance(doc.id, doc.data()));
+
+            const supervisorIds = [...new Set(records.map(record => String(record.recordedBy || '')).filter(Boolean))];
+            if (supervisorIds.length) {
+                const userRefs = supervisorIds.map(id => db.collection('users').doc(id));
+                const userDocs = await db.getAll(...userRefs);
+                const userNames = new Map(userDocs.map(user => {
+                    const data = user.data() || {};
+                    return [user.id, String(data.displayName || data.name || user.id)];
+                }));
+                records.forEach(record => {
+                    const uid = String(record.recordedBy || '');
+                    record.recordedByName = userNames.get(uid) || uid;
+                });
+            }
+            records.sort((a, b) => (Number(b.date) || 0) - (Number(a.date) || 0) || (Number(b.recordedAt) || 0) - (Number(a.recordedAt) || 0));
+            return response(200, { attendance: records });
+        }
+
         if (action === 'addEmployee') {
             const fields = validateEditableFields(params);
             const now = Timestamp.now();
@@ -165,7 +211,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         return response(400, { error: 'unknown_action' });
     } catch (error: any) {
         const message = String(error?.message || 'request_failed');
-        const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|employee_id_invalid)$/.test(message);
+        const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|employee_id_invalid|month_invalid)$/.test(message);
         return response(isValidation ? 400 : 500, { error: message });
     }
 };
