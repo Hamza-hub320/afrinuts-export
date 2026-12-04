@@ -945,7 +945,7 @@ const Workforce: React.FC = () => {
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{employee.name.trim().charAt(0).toUpperCase()}</div>
                                                         <div className="min-w-0">
-                                                            <p className="truncate font-bold text-gray-900">{employee.name}</p>
+                                                            <p className="whitespace-normal break-words font-bold text-gray-900">{employee.name}</p>
                                                             <p className="mt-1 text-xs text-gray-500">{employee.employeeId}</p>
                                                         </div>
                                                     </div>
