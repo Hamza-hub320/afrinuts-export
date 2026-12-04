@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaPrint, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
+import { Typography } from '@/components/Typography/Typography';
 import { getWorkforceData } from '@/services/api';
 
 type Employee = {
@@ -501,17 +502,31 @@ const Workforce: React.FC = () => {
     return (
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
-            <main className={`mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
+            <main className={`mx-auto max-w-7xl px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
                 {activeSection === 'Overview' ? (
-                    <div className="mt-8 mb-7 flex min-h-[40vh] items-center justify-center">
-                        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-                            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12">
+                    <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
                             <div className="text-center lg:text-left">
-                                <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-primary"><FaUsers className="mr-2 inline text-accent" aria-hidden="true" />WORKFORCE MANAGEMENT</p>
-                                <h1 className="mb-4 font-display text-3xl leading-tight tracking-tight text-text-dark md:text-4xl lg:text-5xl">People behind the harvest.</h1>
-                                <p className="mx-auto mb-2 max-w-lg text-base leading-relaxed text-text-dark/80 lg:mx-0 lg:text-lg">Monitor attendance, manage leave and reconcile monthly wages from field records.</p>
+                                <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                    <FaUsers className="inline mr-2 text-accent" aria-hidden="true" />
+                                    WORKFORCE MANAGEMENT
+                                </Typography>
+                                <h1 className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight">
+                                    People behind the harvest.
+                                </h1>
+                                <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                    Monitor attendance, manage leave and reconcile monthly wages from field records.
+                                </Typography>
+                                <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                        <FaUserCheck aria-hidden="true" /> Recorded by supervisors on site
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                        <FaCheckCircle aria-hidden="true" /> Approved leave is paid
+                                    </span>
+                                </div>
                             </div>
-                            <GlassCard className="mx-auto w-full max-w-xl lg:ml-auto" bodyClassName="p-6 sm:p-7">
+                            <GlassCard className="mx-auto w-full max-w-md lg:ml-auto" bodyClassName="p-6 sm:p-7">
                                 <div className="mb-6 flex items-center justify-between gap-4">
                                     <h2 className="text-2xl font-semibold text-text-dark">A clear picture</h2>
                                     <FaUsers className="text-xl text-accent/70" aria-hidden="true" />
