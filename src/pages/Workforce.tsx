@@ -1,6 +1,6 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
+import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaPrint, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { getWorkforceData } from '@/services/api';
@@ -168,6 +168,7 @@ const Workforce: React.FC = () => {
     const [formStartDate, setFormStartDate] = useState('');
     const [formEntitlement, setFormEntitlement] = useState('26');
     const [attendanceMonth, setAttendanceMonth] = useState(currentFarmMonth);
+    const [payrollMonth, setPayrollMonth] = useState(currentFarmMonth);
     const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
     const [attendanceLoading, setAttendanceLoading] = useState(false);
     const [attendanceError, setAttendanceError] = useState('');
@@ -216,10 +217,10 @@ const Workforce: React.FC = () => {
         if (activeSection === 'Leave management') void refreshLeaveRequests();
     }, [activeSection, refreshLeaveRequests]);
 
-    const attendanceFetchMonth = activeSection === 'Employees' ? currentFarmMonth() : attendanceMonth;
+    const attendanceFetchMonth = activeSection === 'Employees' ? currentFarmMonth() : activeSection === 'Monthly payroll' ? payrollMonth : attendanceMonth;
 
     useEffect(() => {
-        if (activeSection !== 'Employees' && activeSection !== 'Attendance history') return;
+        if (activeSection !== 'Employees' && activeSection !== 'Attendance history' && activeSection !== 'Monthly payroll') return;
         let cancelled = false;
         setAttendanceLoading(true);
         setAttendanceError('');
@@ -279,6 +280,23 @@ const Workforce: React.FC = () => {
     const selectedEmployeeCounts = selectedEmployee
         ? attendanceCounts.get(selectedEmployee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 }
         : { worked: 0, leave: 0, unauthorized: 0 };
+    // Payroll reads the employee's current salary; changing it will also change past-month views.
+    const payrollRows = activeEmployees.map(employee => {
+        const counts = attendanceCounts.get(employee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
+        const scheduled = scheduledDaysInMonth(employee.fixedDays, payrollMonth);
+        const salary = typeof employee.monthlySalary === 'number' && Number.isFinite(employee.monthlySalary) ? employee.monthlySalary : null;
+        const deduction = salary === null ? null : scheduled > 0 ? Math.round(salary * (counts.unauthorized / scheduled)) : 0;
+        return { employee, counts, scheduled, salary, deduction, netPay: salary === null || deduction === null ? null : salary - deduction };
+    });
+    const payrollTotals = payrollRows.reduce((totals, row) => row.salary === null || row.deduction === null || row.netPay === null
+        ? totals
+        : { gross: totals.gross + row.salary, deduction: totals.deduction + row.deduction, netPay: totals.netPay + row.netPay }, { gross: 0, deduction: 0, netPay: 0 });
+    const payrollHasUnsetSalary = payrollRows.some(row => row.salary === null);
+    const payrollPrintedDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', day: 'numeric', month: 'long', year: 'numeric' });
+    const payrollMonthLabel = useMemo(() => {
+        const [year, month] = payrollMonth.split('-').map(Number);
+        return year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', month: 'long', year: 'numeric' }) : payrollMonth;
+    }, [payrollMonth]);
     const leaveYear = Number(currentFarmMonth().slice(0, 4));
     const annualUsedByEmployee = useMemo(() => {
         const used = new Map<string, number>();
@@ -430,8 +448,8 @@ const Workforce: React.FC = () => {
     return (
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
-            <main className="mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8">
-                <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <main className={`mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
+                <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
                         <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Workforce</h1>
@@ -440,7 +458,7 @@ const Workforce: React.FC = () => {
                     <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur">HR workspace · Internal only</span>
                 </div>
 
-                <div className="mb-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Workforce sections">
+                <div className={`mb-6 flex gap-2 overflow-x-auto pb-1 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`} role="tablist" aria-label="Workforce sections">
                     {sections.map(section => (
                         <button key={section} role="tab" aria-selected={activeSection === section} onClick={() => setActiveSection(section)}
                             className={`whitespace-nowrap rounded-full border px-4 py-2.5 text-sm font-semibold transition ${activeSection === section ? 'border-primary bg-primary text-white shadow-md' : 'border-white/80 bg-white/65 text-gray-600 hover:bg-white'}`}>
@@ -577,6 +595,56 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3">{request.status === 'PENDING' ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
                                             </tr>)}</tbody>
                                         </table>}
+                            </div>
+                        </GlassCard>
+                    </>
+                ) : activeSection === 'Monthly payroll' ? (
+                    <>
+                        <div className="hidden print-keep mb-5 border-b border-gray-300 pb-4 text-black">
+                            <h1 className="text-2xl font-bold">AfriNuts Export — Monthly Payroll</h1>
+                            <p className="mt-1 text-sm">{payrollMonthLabel} · Printed {payrollPrintedDate}</p>
+                        </div>
+                        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 print:hidden">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900">Monthly payroll</h2>
+                                <p className="mt-1 text-sm text-gray-600">Odienné Farm · Gross payroll preview from recorded attendance</p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex items-center gap-2" aria-label="Payroll month selector">
+                                    <button type="button" onClick={() => setPayrollMonth(month => stepFarmMonth(month, -1))} aria-label="Previous month" className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white">‹</button>
+                                    <span aria-live="polite" className="min-w-36 text-center text-sm font-semibold text-gray-800">{payrollMonthLabel}</span>
+                                    <button type="button" onClick={() => setPayrollMonth(month => stepFarmMonth(month, 1))} aria-label="Next month" disabled={payrollMonth >= currentFarmMonth()} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                                </div>
+                                <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-white"><FaPrint aria-hidden="true" /> Print payroll</button>
+                            </div>
+                        </div>
+                        {attendanceError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden">{attendanceError}</div>}
+                        <GlassCard bodyClassName="p-5 sm:p-6">
+                            <h3 className="text-xl font-bold text-gray-900 print:hidden">Payroll register</h3>
+                            <p className="mt-1 text-sm text-gray-500 print:hidden">{payrollMonthLabel} · unauthorized-absence deductions are prorated over scheduled working days.</p>
+                            <div className="mt-4 overflow-x-auto">
+                                {attendanceLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading attendance records…</p>
+                                    : <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+                                        <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
+                                        <tbody>
+                                            {payrollRows.map(({ employee, counts, scheduled, salary, deduction, netPay }) => <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
+                                                <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
+                                                <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(salary)}</td>
+                                                <td className="px-3 py-3 text-gray-700">{scheduled}</td>
+                                                <td className="px-3 py-3 text-gray-700">{counts.leave}</td>
+                                                <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
+                                                <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(deduction)}</td>
+                                                <td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900">{formatSalary(netPay)}</td>
+                                            </tr>)}
+                                            {!activeEmployees.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                            {!!activeEmployees.length && <tr className="border-t-2 border-primary/20 bg-white/50 font-bold text-gray-900"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td></tr>}
+                                        </tbody>
+                                    </table>}
+                            </div>
+                            <div className="mt-4 space-y-2 rounded-xl bg-white/60 px-4 py-3 text-sm text-gray-600 print:hidden">
+                                <p>All figures are gross. PAYE, CNPS and other deductions are handled outside Farm OS.</p>
+                                {payrollHasUnsetSalary && <p>Some employees have no monthly salary set — set it on the Employees tab (Edit employee) before their payroll can be computed.</p>}
+                                <p>Deduction applies only to recorded unauthorized absences. Approved leave is paid in full.</p>
                             </div>
                         </GlassCard>
                     </>
