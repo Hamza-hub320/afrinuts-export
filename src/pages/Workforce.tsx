@@ -90,8 +90,8 @@ const scheduledDaysInMonth = (fixedDays: string | undefined, month: string) => {
 
 const attendanceStatus = (status: string) => {
     if (status === 'PRESENT') return { label: 'Present', className: 'bg-green-100 text-green-800' };
-    if (status === 'ABSENT_LEAVE') return { label: 'On leave', className: 'bg-amber-100 text-amber-800' };
-    if (status === 'ABSENT_UNAUTHORISED') return { label: 'Absent', className: 'bg-red-100 text-red-800' };
+    if (status === 'ABSENT_LEAVE') return { label: 'Authorized absence', className: 'bg-amber-100 text-amber-800' };
+    if (status === 'ABSENT_UNAUTHORISED') return { label: 'Unauthorized absence', className: 'bg-red-100 text-red-800' };
     return { label: status || 'Unknown', className: 'bg-gray-100 text-gray-700' };
 };
 
@@ -311,9 +311,9 @@ const Workforce: React.FC = () => {
                             <h3 className="text-xl font-bold text-gray-900">Monthly attendance reconciliation</h3>
                             <p className="mt-1 text-sm text-gray-500">{attendanceMonthLabel} · Scheduled days are calculated from each employee’s fixed working days.</p>
                             <div className="mt-5 overflow-x-auto">
-                                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
                                     <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500">
-                                        <th className="px-3 py-3">Employee</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Worked</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th>
+                                        <th className="px-3 py-3">Employee</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Worked</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Flag</th>
                                     </tr></thead>
                                     <tbody>
                                         {activeEmployees.map(employee => {
@@ -324,12 +324,14 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3 text-gray-700">{counts.worked}</td>
                                                 <td className="px-3 py-3 text-gray-700">{counts.leave}</td>
                                                 <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
+                                                <td className="px-3 py-3">{counts.unauthorized >= 3 ? <span className="inline-flex whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800">Flagged</span> : <span className="text-gray-500">—</span>}</td>
                                             </tr>;
                                         })}
-                                        {!activeEmployees.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                        {!activeEmployees.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
                                     </tbody>
                                 </table>
                             </div>
+                            <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Flagged: 3 or more unauthorized absences in a month — the employee needs a one-on-one with their supervisor to give an explanation.</p>
                         </GlassCard>
 
                         <GlassCard bodyClassName="p-5 sm:p-6">
