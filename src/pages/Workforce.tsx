@@ -53,6 +53,14 @@ type PayrollRow = {
     netPay: number | null;
 };
 
+type ContractorPerformance = {
+    contractorName: string;
+    assignedTasks: number;
+    completedTasks: number;
+    daysOfWork: number;
+    payBasis: 'Per contract';
+};
+
 const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -184,6 +192,9 @@ const Workforce: React.FC = () => {
     const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
     const [attendanceLoading, setAttendanceLoading] = useState(false);
     const [attendanceError, setAttendanceError] = useState('');
+    const [contractors, setContractors] = useState<ContractorPerformance[]>([]);
+    const [contractorsLoading, setContractorsLoading] = useState(false);
+    const [contractorsError, setContractorsError] = useState('');
     const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
     const [leaveLoading, setLeaveLoading] = useState(false);
     const [leaveSaving, setLeaveSaving] = useState(false);
@@ -253,6 +264,26 @@ const Workforce: React.FC = () => {
             .finally(() => { if (!cancelled) setAttendanceLoading(false); });
         return () => { cancelled = true; };
     }, [activeSection, attendanceFetchMonth]);
+
+    useEffect(() => {
+        if (activeSection !== 'Contractor performance') return;
+        let cancelled = false;
+        setContractorsLoading(true);
+        setContractorsError('');
+        setContractors([]);
+        void getWorkforceData('getContractorPerformance')
+            .then(result => {
+                if (!cancelled) setContractors(Array.isArray(result?.contractors) ? result.contractors as ContractorPerformance[] : []);
+            })
+            .catch((loadError: any) => {
+                if (!cancelled) {
+                    setContractors([]);
+                    setContractorsError(loadError?.message || 'Unable to load contractor performance. Please try again.');
+                }
+            })
+            .finally(() => { if (!cancelled) setContractorsLoading(false); });
+        return () => { cancelled = true; };
+    }, [activeSection]);
 
     const filteredEmployees = useMemo(() => {
         const normalized = search.trim().toLocaleLowerCase();
@@ -881,6 +912,27 @@ const Workforce: React.FC = () => {
                             </div>
                         </GlassCard>
                     </div>
+                ) : activeSection === 'Contractor performance' ? (
+                    <GlassCard bodyClassName="p-5 sm:p-6">
+                        <div className="mb-5">
+                            <h2 className="text-2xl font-bold text-gray-900">Contractor performance</h2>
+                            <p className="mt-2 text-sm text-gray-600">Separate task-based track · sourced from task assignment history.</p>
+                        </div>
+                        {contractorsError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{contractorsError}</div>}
+                        {contractorsLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading contractor task records…</p>
+                            : contractors.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No contractor task records yet.</p>
+                                : <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                                        <thead><tr className="border-b border-primary/15 text-xs font-bold uppercase tracking-wide text-gray-500">
+                                            <th className="px-3 py-3">Contractor name</th><th className="px-3 py-3">Assigned tasks</th><th className="px-3 py-3">Completed</th><th className="px-3 py-3">Days of work</th><th className="px-3 py-3">Pay basis</th>
+                                        </tr></thead>
+                                        <tbody>{contractors.map(contractor => <tr key={contractor.contractorName} className="border-b border-primary/10 last:border-b-0">
+                                            <td className="px-3 py-4 font-semibold text-gray-900">{contractor.contractorName}</td><td className="px-3 py-4 text-gray-700">{contractor.assignedTasks}</td><td className="px-3 py-4 text-gray-700">{contractor.completedTasks}</td><td className="px-3 py-4 text-gray-700">{contractor.daysOfWork}</td><td className="px-3 py-4 text-gray-700">{contractor.payBasis}</td>
+                                        </tr>)}</tbody>
+                                    </table>
+                                </div>}
+                        <p className="mt-5 rounded-xl bg-white/60 px-4 py-3 text-sm text-gray-600">Contractors are not salaried employees. No employee attendance or monthly salary deductions apply.</p>
+                    </GlassCard>
                 ) : activeSection !== 'Employees' ? (
                     <GlassCard className="min-h-[320px]">
                         <div className="flex min-h-[280px] flex-col items-center justify-center text-center">

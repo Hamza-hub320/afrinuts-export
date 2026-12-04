@@ -63,6 +63,14 @@ function timestampMillis(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+function completedAssignmentDays(assignedAt: number, unassignedAt: number): number {
+    const assignedDate = new Date(assignedAt);
+    const unassignedDate = new Date(unassignedAt);
+    const assignedDay = Date.UTC(assignedDate.getUTCFullYear(), assignedDate.getUTCMonth(), assignedDate.getUTCDate());
+    const unassignedDay = Date.UTC(unassignedDate.getUTCFullYear(), unassignedDate.getUTCMonth(), unassignedDate.getUTCDate());
+    return Math.max(1, Math.round((unassignedDay - assignedDay) / 86400000));
+}
+
 function normalizeLeaveRequest(id: string, data: FirebaseFirestore.DocumentData): Record<string, any> {
     return {
         ...data,
@@ -176,6 +184,34 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const records = snapshot.docs.map(doc => normalizeEmployee(doc.id, doc.data()));
             records.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
             return response(200, { employees: records });
+        }
+
+        if (action === 'getContractorPerformance') {
+            const snapshot = await db.collection('farms').doc(FARM_ID).collection('task_assignments').get();
+            const byContractor = new Map<string, { assignedTasks: number; completedTasks: number; daysOfWork: number }>();
+            snapshot.docs.forEach(doc => {
+                const data = doc.data();
+                if (typeof data.assignedTo !== 'string' || !data.assignedTo) return;
+                const contractorName = data.assignedTo;
+                const stats = byContractor.get(contractorName) || { assignedTasks: 0, completedTasks: 0, daysOfWork: 0 };
+                stats.assignedTasks += 1;
+
+                const completed = data.unassignedAt !== null && data.unassignedAt !== undefined;
+                if (completed) {
+                    stats.completedTasks += 1;
+                    const assignedAt = timestampMillis(data.assignedAt);
+                    const unassignedAt = timestampMillis(data.unassignedAt);
+                    if (assignedAt !== null && unassignedAt !== null) {
+                        stats.daysOfWork += completedAssignmentDays(assignedAt, unassignedAt);
+                    }
+                }
+                byContractor.set(contractorName, stats);
+            });
+
+            const contractors = [...byContractor.entries()]
+                .map(([contractorName, stats]) => ({ contractorName, ...stats, payBasis: 'Per contract' }))
+                .sort((a, b) => a.contractorName.localeCompare(b.contractorName));
+            return response(200, { contractors });
         }
 
         if (action === 'getAttendance') {
