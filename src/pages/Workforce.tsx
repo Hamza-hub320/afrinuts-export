@@ -1,4 +1,5 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
 import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaPrint, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
@@ -40,6 +41,15 @@ type LeaveRequest = {
     approvedBy?: string | null;
     approvedByName?: string;
     reason?: string;
+};
+
+type PayrollRow = {
+    employee: Employee;
+    counts: { worked: number; leave: number; unauthorized: number };
+    scheduled: number;
+    salary: number | null;
+    deduction: number | null;
+    netPay: number | null;
 };
 
 const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
@@ -183,6 +193,7 @@ const Workforce: React.FC = () => {
     const [leaveReason, setLeaveReason] = useState('');
     const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
     const [payrollPage, setPayrollPage] = useState(1);
+    const [payslipEmployee, setPayslipEmployee] = useState<PayrollRow | null>(null);
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
         setLoading(true);
@@ -282,7 +293,7 @@ const Workforce: React.FC = () => {
         ? attendanceCounts.get(selectedEmployee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 }
         : { worked: 0, leave: 0, unauthorized: 0 };
     // Payroll reads the employee's current salary; changing it will also change past-month views.
-    const payrollRows = activeEmployees.map(employee => {
+    const payrollRows: PayrollRow[] = activeEmployees.map(employee => {
         const counts = attendanceCounts.get(employee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
         const scheduled = scheduledDaysInMonth(employee.fixedDays, payrollMonth);
         const salary = typeof employee.monthlySalary === 'number' && Number.isFinite(employee.monthlySalary) ? employee.monthlySalary : null;
@@ -607,7 +618,7 @@ const Workforce: React.FC = () => {
                     </>
                 ) : activeSection === 'Monthly payroll' ? (
                     <>
-                        <div className="hidden print-keep mb-5 border-b border-gray-300 pb-4 text-black">
+                        <div className={`hidden ${payslipEmployee ? 'print:hidden' : 'print-keep'} mb-5 border-b border-gray-300 pb-4 text-black`}>
                             <h1 className="text-2xl font-bold">AfriNuts Export — Monthly Payroll</h1>
                             <p className="mt-1 text-sm">{payrollMonthLabel} · Printed {payrollPrintedDate}</p>
                         </div>
@@ -622,20 +633,20 @@ const Workforce: React.FC = () => {
                                     <span aria-live="polite" className="min-w-36 text-center text-sm font-semibold text-gray-800">{payrollMonthLabel}</span>
                                     <button type="button" onClick={() => setPayrollMonth(month => stepFarmMonth(month, 1))} aria-label="Next month" disabled={payrollMonth >= currentFarmMonth()} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
                                 </div>
-                                <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-white"><FaPrint aria-hidden="true" /> Print payroll</button>
+                                <button type="button" onClick={() => { flushSync(() => setPayslipEmployee(null)); window.print(); }} className="inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-white"><FaPrint aria-hidden="true" /> Print payroll</button>
                             </div>
                         </div>
                         {attendanceError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden">{attendanceError}</div>}
-                        <GlassCard bodyClassName="p-5 sm:p-6">
+                        <GlassCard className={payslipEmployee ? 'print:hidden' : ''} bodyClassName="p-5 sm:p-6">
                             <h3 className="text-xl font-bold text-gray-900 print:hidden">Payroll register</h3>
                             <p className="mt-1 text-sm text-gray-500 print:hidden">{payrollMonthLabel} · unauthorized-absence deductions are prorated over scheduled working days.</p>
                             <div className="mt-4 overflow-x-auto">
                                 {attendanceLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading attendance records…</p>
                                     : <>
                                         <table className="w-full min-w-[980px] border-collapse text-left text-sm print:hidden">
-                                            <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
+                                            <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th><th className="px-3 py-3">Payslip</th></tr></thead>
                                             <tbody>
-                                                {visiblePayrollRows.map(({ employee, counts, scheduled, salary, deduction, netPay }) => <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
+                                                {visiblePayrollRows.map(row => { const { employee, counts, scheduled, salary, deduction, netPay } = row; return <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
                                                     <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(salary)}</td>
                                                     <td className="px-3 py-3 text-gray-700">{scheduled}</td>
@@ -643,9 +654,10 @@ const Workforce: React.FC = () => {
                                                     <td className="px-3 py-3 text-gray-700">{counts.unauthorized}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 text-gray-700">{formatSalary(deduction)}</td>
                                                     <td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900">{formatSalary(netPay)}</td>
-                                                </tr>)}
-                                                {!activeEmployees.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
-                                                {!!activeEmployees.length && <tr className="border-t-2 border-primary/20 bg-white/50 font-bold text-gray-900"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td></tr>}
+                                                    <td className="px-3 py-3"><button type="button" aria-label={`Print payslip for ${employee.name}`} disabled={salary === null} onClick={() => { flushSync(() => setPayslipEmployee(row)); window.print(); }} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/20 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"><FaPrint aria-hidden="true" /> Payslip</button></td>
+                                                </tr>; })}
+                                                {!activeEmployees.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-gray-500">No active employees found.</td></tr>}
+                                                {!!activeEmployees.length && <tr className="border-t-2 border-primary/20 bg-white/50 font-bold text-gray-900"><td className="px-3 py-3">Total</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.gross)}</td><td /><td /><td /><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.deduction)}</td><td className="whitespace-nowrap px-3 py-3">{formatSalary(payrollTotals.netPay)}</td><td /> </tr>}
                                             </tbody>
                                         </table>
                                         <div className="mt-4 flex items-center justify-center gap-3 print:hidden" aria-label="Payroll pagination">
@@ -653,7 +665,7 @@ const Workforce: React.FC = () => {
                                             <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visiblePayrollPage} of {payrollPageCount}</span>
                                             <button type="button" onClick={() => setPayrollPage(page => Math.min(payrollPageCount, page + 1))} aria-label="Next page" disabled={!payrollRows.length || visiblePayrollPage >= payrollPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
                                         </div>
-                                        <div className="hidden print-keep">
+                                        <div className={`hidden ${payslipEmployee ? 'print:hidden' : 'print-keep'}`}>
                                             <table className="w-full border-collapse text-left text-sm">
                                                 <thead><tr className="border-b border-gray-400 text-xs font-bold uppercase tracking-wide text-black"><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Gross salary</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Deduction</th><th className="px-3 py-3">Net pay</th></tr></thead>
                                                 <tbody>
@@ -679,6 +691,28 @@ const Workforce: React.FC = () => {
                                 <p>Deduction applies only to recorded unauthorized absences. Approved leave is paid in full.</p>
                             </div>
                         </GlassCard>
+                        <section className={payslipEmployee ? 'hidden print-keep mx-auto max-w-3xl bg-white p-8 text-black' : 'hidden'} aria-label="Employee payslip">
+                            {payslipEmployee && <>
+                                <header className="mb-8 border-b border-gray-400 pb-5">
+                                    <h1 className="text-2xl font-bold">AfriNuts Export — Payslip</h1>
+                                    <p className="mt-2 text-sm">{payrollMonthLabel} · Printed {payrollPrintedDate}</p>
+                                </header>
+                                <section className="mb-7">
+                                    <h2 className="text-lg font-bold">{payslipEmployee.employee.name}</h2>
+                                    <p className="mt-1 text-sm">{payslipEmployee.employee.role}</p>
+                                    <p className="mt-1 text-sm">{payslipEmployee.employee.employeeId}</p>
+                                </section>
+                                <dl className="space-y-3 text-sm">
+                                    <div className="flex justify-between gap-6 border-b border-gray-200 py-2"><dt>Gross salary</dt><dd>{formatSalary(payslipEmployee.salary)}</dd></div>
+                                    <div className="flex justify-between gap-6 border-b border-gray-200 py-2"><dt>Scheduled days</dt><dd>{payslipEmployee.scheduled}</dd></div>
+                                    <div className="flex justify-between gap-6 border-b border-gray-200 py-2"><dt>Approved leave days</dt><dd>{payslipEmployee.counts.leave}</dd></div>
+                                    <div className="flex justify-between gap-6 border-b border-gray-200 py-2"><dt>Unauthorized absence days</dt><dd>{payslipEmployee.counts.unauthorized}</dd></div>
+                                    <div className="flex justify-between gap-6 border-b border-gray-200 py-2"><dt>Unauthorized absence deduction — {payslipEmployee.counts.unauthorized} of {payslipEmployee.scheduled} scheduled days</dt><dd>{formatSalary(payslipEmployee.deduction)}</dd></div>
+                                    <div className="flex justify-between gap-6 border-b-2 border-gray-500 py-3 text-base font-bold"><dt>Net pay</dt><dd>{formatSalary(payslipEmployee.netPay)}</dd></div>
+                                </dl>
+                                <p className="mt-7 text-xs">All figures are gross. PAYE, CNPS and other deductions are handled outside Farm OS.</p>
+                            </>}
+                        </section>
                     </>
                 ) : activeSection !== 'Employees' ? (
                     <GlassCard className="min-h-[320px]">
