@@ -1,0 +1,344 @@
+import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
+import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import { GlassCard } from '@/components/buyer/GlassCard';
+import { InfoCard } from '@/components/InfoCard/InfoCard';
+import { getWorkforceData } from '@/services/api';
+
+type Employee = {
+    employeeId: string;
+    name: string;
+    role: string;
+    site: string;
+    fixedDays: string;
+    monthlySalary?: number | null;
+    startDate: number | null;
+    leaveEntitlementDays: number;
+    status: 'ACTIVE' | 'DEACTIVATED';
+};
+
+const sections = ['Overview', 'Employees', 'Attendance history', 'Leave management', 'Monthly payroll', 'Contractor performance'];
+const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const inputClass = 'w-full rounded-xl border border-primary/15 bg-white/80 px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
+
+const dateForInput = (milliseconds: number | null | undefined) => {
+    if (!milliseconds) return '';
+    const date = new Date(milliseconds);
+    if (Number.isNaN(date.getTime())) return '';
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 10);
+};
+
+const formatDate = (milliseconds: number | null | undefined) => {
+    if (!milliseconds) return 'Not set';
+    const date = new Date(milliseconds);
+    return Number.isNaN(date.getTime()) ? 'Not set' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+const formatSalary = (salary: number | null | undefined) => typeof salary === 'number' && Number.isFinite(salary)
+    ? `${Math.round(salary).toLocaleString('en-US')} FCFA`
+    : 'Not set';
+
+const parsedDays = (fixedDays: string | undefined) => (fixedDays || '').split(',').map(day => day.trim()).filter(Boolean);
+
+const Workforce: React.FC = () => {
+    const [activeSection, setActiveSection] = useState('Employees');
+    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [selectedId, setSelectedId] = useState('');
+    const [search, setSearch] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const [formMode, setFormMode] = useState<'add' | 'edit' | null>(null);
+    const [formName, setFormName] = useState('');
+    const [formRole, setFormRole] = useState('');
+    const [formDays, setFormDays] = useState<string[]>(defaultDays);
+    const [formSalary, setFormSalary] = useState('');
+    const [formStartDate, setFormStartDate] = useState('');
+    const [formEntitlement, setFormEntitlement] = useState('26');
+
+    const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
+        setLoading(true);
+        setError('');
+        try {
+            const result = await getWorkforceData('getAllEmployees');
+            const rows = Array.isArray(result?.employees) ? result.employees as Employee[] : [];
+            setEmployees(rows);
+            setSelectedId(current => selectAfterLoad || (rows.some(row => row.employeeId === current) ? current : rows[0]?.employeeId || ''));
+        } catch (loadError: any) {
+            setError(loadError?.message || 'Unable to load employees. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => { void refreshEmployees(); }, [refreshEmployees]);
+
+    const filteredEmployees = useMemo(() => {
+        const normalized = search.trim().toLocaleLowerCase();
+        if (!normalized) return employees;
+        return employees.filter(employee => `${employee.name} ${employee.role} ${employee.employeeId}`.toLocaleLowerCase().includes(normalized));
+    }, [employees, search]);
+
+    const selectedEmployee = employees.find(employee => employee.employeeId === selectedId) || filteredEmployees[0] || null;
+    const activeCount = employees.filter(employee => employee.status === 'ACTIVE').length;
+    const deactivatedCount = employees.filter(employee => employee.status === 'DEACTIVATED').length;
+    const salarySetCount = employees.filter(employee => typeof employee.monthlySalary === 'number').length;
+
+    const openAddForm = () => {
+        setFormMode('add');
+        setFormName('');
+        setFormRole('');
+        setFormDays(defaultDays);
+        setFormSalary('');
+        setFormStartDate('');
+        setFormEntitlement('26');
+        setError('');
+    };
+
+    const openEditForm = (employee: Employee) => {
+        setFormMode('edit');
+        setFormName(employee.name);
+        setFormRole(employee.role);
+        setFormDays(parsedDays(employee.fixedDays));
+        setFormSalary(typeof employee.monthlySalary === 'number' ? String(employee.monthlySalary) : '');
+        setFormStartDate(dateForInput(employee.startDate));
+        setFormEntitlement(String(employee.leaveEntitlementDays ?? 26));
+        setError('');
+    };
+
+    const toggleDay = (day: string) => setFormDays(current => current.includes(day)
+        ? current.filter(item => item !== day)
+        : weekDays.filter(item => current.includes(item) || item === day));
+
+    const submitEmployee = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!formDays.length) {
+            setError('Choose at least one scheduled working day.');
+            return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+            if (formMode === 'add') {
+                const result = await getWorkforceData('addEmployee', {
+                    name: formName.trim(),
+                    role: formRole.trim(),
+                    fixedDays: formDays.join(','),
+                    monthlySalary: Number(formSalary),
+                    startDate: new Date(`${formStartDate}T12:00:00`).getTime(),
+                    leaveEntitlementDays: Number(formEntitlement),
+                });
+                setFormMode(null);
+                await refreshEmployees(result?.employee?.employeeId);
+            } else if (formMode === 'edit' && selectedEmployee) {
+                const updates: Record<string, unknown> = {
+                    employeeId: selectedEmployee.employeeId,
+                    role: formRole.trim(),
+                    fixedDays: formDays.join(','),
+                    leaveEntitlementDays: Number(formEntitlement),
+                };
+                if (formSalary.trim()) updates.monthlySalary = Number(formSalary);
+                if (formStartDate) updates.startDate = new Date(`${formStartDate}T12:00:00`).getTime();
+                await getWorkforceData('updateEmployee', updates);
+                setFormMode(null);
+                await refreshEmployees(selectedEmployee.employeeId);
+            }
+        } catch (saveError: any) {
+            setError(saveError?.message || 'Unable to save this employee. Please try again.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const setEmployeeActive = async (employee: Employee) => {
+        const reactivating = employee.status === 'DEACTIVATED';
+        const actionLabel = reactivating ? 'reactivate' : 'deactivate';
+        if (!window.confirm(`Are you sure you want to ${actionLabel} ${employee.name}?`)) return;
+        setSaving(true);
+        setError('');
+        try {
+            if (reactivating) {
+                await getWorkforceData('updateEmployee', { employeeId: employee.employeeId, status: 'ACTIVE' });
+            } else {
+                await getWorkforceData('deactivateEmployee', { employeeId: employee.employeeId });
+            }
+            await refreshEmployees(employee.employeeId);
+        } catch (updateError: any) {
+            setError(updateError?.message || `Unable to ${actionLabel} this employee.`);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-gradient-to-br from-[#f6f8f6] via-[#eef4ef] to-[#f5f2e9] pb-12">
+            <DashboardNavbar />
+            <main className="mx-auto max-w-[1600px] px-4 pb-12 pt-24 sm:px-6 lg:px-8">
+                <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
+                        <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Workforce</h1>
+                        <p className="mt-2 text-sm text-gray-600">Employee records for Odienné Farm</p>
+                    </div>
+                    <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur">HR workspace · Internal only</span>
+                </div>
+
+                <div className="mb-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Workforce sections">
+                    {sections.map(section => (
+                        <button key={section} role="tab" aria-selected={activeSection === section} onClick={() => setActiveSection(section)}
+                            className={`whitespace-nowrap rounded-full border px-4 py-2.5 text-sm font-semibold transition ${activeSection === section ? 'border-primary bg-primary text-white shadow-md' : 'border-white/80 bg-white/65 text-gray-600 hover:bg-white'}`}>
+                            {section}
+                        </button>
+                    ))}
+                </div>
+
+                {activeSection !== 'Employees' ? (
+                    <GlassCard minimal className="min-h-[320px]">
+                        <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
+                            <div className="mb-4 rounded-2xl bg-primary/10 p-4 text-primary"><FaUsers className="text-2xl" /></div>
+                            <h2 className="text-xl font-bold text-gray-900">{activeSection}</h2>
+                            <p className="mt-2 text-sm text-gray-500">Coming next</p>
+                        </div>
+                    </GlassCard>
+                ) : (
+                    <>
+                        <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                            <InfoCard title="Total employees" icon={FaUsers} variant="primary" iconColor="text-primary" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-primary">{employees.length}</div>
+                                <p className="mt-1 text-xs text-gray-600">All employee records</p>
+                            </InfoCard>
+                            <InfoCard title="Active" icon={FaUserCheck} variant="accent" iconColor="text-green-700" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-green-700">{activeCount}</div>
+                                <p className="mt-1 text-xs text-gray-600">Currently employed</p>
+                            </InfoCard>
+                            <InfoCard title="Deactivated" icon={FaUserTimes} variant="secondary" iconColor="text-gray-600" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-gray-700">{deactivatedCount}</div>
+                                <p className="mt-1 text-xs text-gray-600">Records retained</p>
+                            </InfoCard>
+                            <InfoCard title="Salary set" icon={FaMoneyBillWave} variant="primary" iconColor="text-amber-700" className="!min-h-0 !p-4">
+                                <div className="text-3xl font-bold text-amber-700">{salarySetCount}</div>
+                                <p className="mt-1 text-xs text-gray-600">Of {employees.length} employees</p>
+                            </InfoCard>
+                        </div>
+
+                        {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+                        <div className="grid items-start gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.4fr)]">
+                            <GlassCard minimal className="overflow-hidden [&>div:last-child]:!p-0">
+                                <div className="border-b border-primary/10 p-5">
+                                    <div className="mb-4 flex items-center justify-between gap-3">
+                                        <div>
+                                            <h2 className="text-lg font-bold text-gray-900">Employee register</h2>
+                                            <p className="mt-1 text-xs text-gray-500">{employees.length} records · Odienné Farm</p>
+                                        </div>
+                                        <button onClick={openAddForm} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90">
+                                            <FaPlus aria-hidden="true" /> <span>Add Employee</span>
+                                        </button>
+                                    </div>
+                                    <label className="relative block">
+                                        <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                        <input className={`${inputClass} pl-10`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" aria-label="Search employees" />
+                                    </label>
+                                </div>
+                                <div className="max-h-[680px] overflow-y-auto p-3">
+                                    {loading ? <p className="p-6 text-center text-sm text-gray-500">Loading employee records…</p>
+                                        : filteredEmployees.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">{search ? 'No employees match this search.' : 'No employee records found.'}</p>
+                                            : filteredEmployees.map(employee => {
+                                                const active = employee.employeeId === selectedEmployee?.employeeId;
+                                                return <button key={employee.employeeId} onClick={() => setSelectedId(employee.employeeId)}
+                                                    className={`mb-2 w-full rounded-2xl border p-4 text-left transition ${active ? 'border-primary/30 bg-primary/[0.08] shadow-sm' : 'border-transparent bg-white/45 hover:border-primary/15 hover:bg-white/80'}`}>
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-bold text-gray-900">{employee.name}</p>
+                                                            <p className="mt-1 text-sm text-gray-600">{employee.role}</p>
+                                                            <p className="mt-2 text-xs text-gray-500">{employee.fixedDays.replaceAll(',', ' · ')} · Started {formatDate(employee.startDate)}</p>
+                                                        </div>
+                                                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${employee.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'}`}>{employee.status}</span>
+                                                    </div>
+                                                </button>;
+                                            })}
+                                </div>
+                            </GlassCard>
+
+                            <GlassCard minimal className="overflow-hidden [&>div:last-child]:!p-0">
+                                {loading && !selectedEmployee ? <div className="p-8 text-sm text-gray-500">Loading employee details…</div>
+                                    : !selectedEmployee ? <div className="flex min-h-[420px] items-center justify-center p-8 text-center text-gray-500">Choose an employee to view their details.</div>
+                                        : <>
+                                            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-primary/10 p-6">
+                                                <div className="flex min-w-0 items-center gap-4">
+                                                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-primary/10 text-lg font-bold text-primary">{selectedEmployee.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()}</div>
+                                                    <div className="min-w-0">
+                                                        <h2 className="truncate text-2xl font-bold text-gray-900">{selectedEmployee.name}</h2>
+                                                        <p className="mt-1 text-sm text-gray-600">{selectedEmployee.role} · Started {formatDate(selectedEmployee.startDate)}</p>
+                                                    </div>
+                                                </div>
+                                                <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${selectedEmployee.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'}`}>{selectedEmployee.status}</span>
+                                            </div>
+                                            <div className="grid gap-5 p-6 md:grid-cols-2">
+                                                <section>
+                                                    <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Employment</h3>
+                                                    <dl className="space-y-3">
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Role</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployee.role}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Monthly salary</dt><dd className="text-right text-sm font-semibold text-gray-900">{formatSalary(selectedEmployee.monthlySalary)}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Started</dt><dd className="text-right text-sm font-semibold text-gray-900">{formatDate(selectedEmployee.startDate)}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Site</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployee.site || 'Odienné Farm'}</dd></div>
+                                                    </dl>
+                                                </section>
+                                                <section>
+                                                    <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500">Fixed schedule</h3>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {weekDays.map(day => <span key={day} className={`rounded-lg px-3 py-2 text-xs font-semibold ${parsedDays(selectedEmployee.fixedDays).includes(day) ? 'bg-primary/10 text-primary' : 'bg-gray-100 text-gray-400'}`}>{day}</span>)}
+                                                    </div>
+                                                    <div className="mt-6 rounded-2xl bg-white/70 p-4">
+                                                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Annual leave entitlement</p>
+                                                        <p className="mt-2 text-2xl font-bold text-gray-900">{selectedEmployee.leaveEntitlementDays} <span className="text-sm font-medium text-gray-500">working days / year</span></p>
+                                                        <div className="mt-3 flex justify-between border-t border-primary/10 pt-3 text-sm"><span className="text-gray-500">Balance</span><span className="font-bold text-primary">{selectedEmployee.leaveEntitlementDays} days</span></div>
+                                                        <p className="mt-2 text-xs text-gray-500">No approved annual leave records yet.</p>
+                                                    </div>
+                                                </section>
+                                            </div>
+                                            <div className="flex flex-wrap gap-3 border-t border-primary/10 p-5">
+                                                <button onClick={() => openEditForm(selectedEmployee)} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-white/80 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-white disabled:opacity-50"><FaEdit /> Edit employee</button>
+                                                <button onClick={() => void setEmployeeActive(selectedEmployee)} disabled={saving} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${selectedEmployee.status === 'ACTIVE' ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'bg-primary text-white hover:bg-primary/90'}`}>
+                                                    {selectedEmployee.status === 'ACTIVE' ? <><FaUserTimes /> Deactivate</> : <><FaUserCheck /> Reactivate</>}
+                                                </button>
+                                            </div>
+                                        </>}
+                            </GlassCard>
+                        </div>
+                    </>
+                )}
+            </main>
+
+            {formMode && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-gray-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setFormMode(null); }}>
+                    <div role="dialog" aria-modal="true" aria-labelledby="employee-form-title" className="my-auto w-full max-w-2xl rounded-3xl border border-white/80 bg-[#f8faf8] p-5 shadow-2xl sm:p-7">
+                        <div className="mb-5 flex items-start justify-between gap-4">
+                            <div><h2 id="employee-form-title" className="text-2xl font-bold text-gray-900">{formMode === 'add' ? 'Add Employee' : 'Edit Employee'}</h2><p className="mt-1 text-sm text-gray-500">Employee records are managed by HR and farm managers.</p></div>
+                            <button type="button" onClick={() => setFormMode(null)} disabled={saving} aria-label="Close form" className="rounded-full bg-white p-2 text-gray-600 shadow-sm hover:text-primary">×</button>
+                        </div>
+                        <form onSubmit={submitEmployee} className="space-y-4">
+                            {formMode === 'add' && <label className="block text-sm font-semibold text-gray-700">Full name *<input className={`${inputClass} mt-1.5`} required value={formName} onChange={event => setFormName(event.target.value)} autoComplete="name" /></label>}
+                            {formMode === 'edit' && <div className="rounded-xl bg-white/70 px-4 py-3 text-sm"><span className="text-gray-500">Employee</span><span className="ml-2 font-semibold text-gray-900">{formName}</span></div>}
+                            <label className="block text-sm font-semibold text-gray-700">Role *<input className={`${inputClass} mt-1.5`} required value={formRole} onChange={event => setFormRole(event.target.value)} placeholder="e.g. Farm Director" /></label>
+                            <fieldset><legend className="mb-2 text-sm font-semibold text-gray-700">Fixed working days *</legend><div className="flex flex-wrap gap-2">{weekDays.map(day => <label key={day} className={`cursor-pointer rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${formDays.includes(day) ? 'border-primary bg-primary text-white' : 'border-primary/15 bg-white/80 text-gray-600'}`}><input type="checkbox" className="sr-only" checked={formDays.includes(day)} onChange={() => toggleDay(day)} />{day}</label>)}</div></fieldset>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="block text-sm font-semibold text-gray-700">Monthly salary (FCFA) {formMode === 'add' ? '*' : ''}<input className={`${inputClass} mt-1.5`} type="number" min="0" step="1" required={formMode === 'add'} value={formSalary} onChange={event => setFormSalary(event.target.value)} placeholder={formMode === 'edit' ? 'Leave empty to keep current value' : '0'} /></label>
+                                <label className="block text-sm font-semibold text-gray-700">Start date {formMode === 'add' ? '*' : ''}<input className={`${inputClass} mt-1.5`} type="date" required={formMode === 'add'} value={formStartDate} onChange={event => setFormStartDate(event.target.value)} /></label>
+                            </div>
+                            <label className="block text-sm font-semibold text-gray-700">Annual leave entitlement (working days/year) *<input className={`${inputClass} mt-1.5`} type="number" min="0" step="1" required value={formEntitlement} onChange={event => setFormEntitlement(event.target.value)} /></label>
+                            {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                                <button type="button" disabled={saving} onClick={() => setFormMode(null)} className="rounded-xl border border-primary/15 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+                                <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary/90 disabled:opacity-60">{formMode === 'add' ? <FaUserPlus /> : <FaCheckCircle />}{saving ? 'Saving…' : formMode === 'add' ? 'Add Employee' : 'Save changes'}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default Workforce;

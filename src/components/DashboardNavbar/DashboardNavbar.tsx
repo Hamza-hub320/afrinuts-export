@@ -52,6 +52,7 @@ const DashboardNavbar: React.FC = () => {
         { path: '/dashboard/suppliers', icon: GiFarmer, label: 'Suppliers' },
         { path: '/dashboard/compliance', icon: FaCertificate, label: 'Compliance', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
         { path: '/dashboard/integrity', icon: FaShieldAlt, label: 'Integrity', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
+        { path: '/dashboard/workforce', icon: FaUsers, label: 'Workforce', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
         { path: '/dashboard/batches', icon: FaBox, label: 'Batches' },
         { path: '/dashboard/buyers', icon: FaUsers, label: 'Buyers' },
         { path: '/dashboard/settings', icon: FaCog, label: 'Settings' },

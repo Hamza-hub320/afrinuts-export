@@ -35,6 +35,10 @@ export const getComplianceData = async (action: string, params?: any) => {
     return callApi('complianceData', { action, ...params }, true);
 };
 
+export const getWorkforceData = async (action: string, params?: any) => {
+    return callApi('workforceData', { action, ...params }, true);
+};
+
 export type CertificationClaim = {
     programmeCode: 'organic' | 'halal' | 'iso22000' | 'fairtrade' | 'rainforest';
     name: string;

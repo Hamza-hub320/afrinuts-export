@@ -60,6 +60,7 @@ const SupplierRisk = React.lazy(() => import('@/pages/SupplierRisk'));
 const SupplierDevelopmentPage = React.lazy(() => import('@/pages/SupplierDevelopmentPage'));
 const Compliance = React.lazy(() => import('@/pages/Compliance'));
 const Integrity = React.lazy(() => import('@/pages/Integrity'));
+const Workforce = React.lazy(() => import('@/pages/Workforce'));
 
 
 function ScrollToTop() {
@@ -191,6 +192,11 @@ function App(): ReactElement {
                                 <Route path="dashboard/batches" element={
                                     <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']}>
                                         <Batches />
+                                    </ProtectedRoute>
+                                } />
+                                <Route path="dashboard/workforce" element={
+                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']}>
+                                        <Workforce />
                                     </ProtectedRoute>
                                 } />
                                 <Route path="dashboard/settings" element={
