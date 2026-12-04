@@ -1,7 +1,7 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
-import { GlassCard } from '@/components/buyer/GlassCard';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { getWorkforceData } from '@/services/api';
 
@@ -21,6 +21,24 @@ const sections = ['Overview', 'Employees', 'Attendance history', 'Leave manageme
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const inputClass = 'w-full rounded-xl border border-primary/15 bg-white/80 px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
+
+const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
+    <motion.div
+        className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
+        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+        whileHover={{
+            y: -5,
+            scale: 1.01,
+            boxShadow: '0 20px 35px -10px rgba(0, 0, 0, 0.2)',
+            transition: { duration: 0.3 },
+        }}
+    >
+        <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px] group-hover:translate-z-[-10px] transition-all duration-500" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40 group-hover:opacity-60 transition-opacity duration-500" />
+        <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)] group-hover:shadow-[inset_0_4px_16px_rgba(0,0,0,0.12)] transition-shadow duration-500" />
+        <div className={`relative z-10 p-5 ${bodyClassName}`}>{children}</div>
+    </motion.div>
+);
 
 const dateForInput = (milliseconds: number | null | undefined) => {
     if (!milliseconds) return '';
@@ -195,7 +213,7 @@ const Workforce: React.FC = () => {
                 </div>
 
                 {activeSection !== 'Employees' ? (
-                    <GlassCard minimal className="min-h-[320px]">
+                    <GlassCard className="min-h-[320px]">
                         <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
                             <div className="mb-4 rounded-2xl bg-primary/10 p-4 text-primary"><FaUsers className="text-2xl" /></div>
                             <h2 className="text-xl font-bold text-gray-900">{activeSection}</h2>
@@ -225,7 +243,7 @@ const Workforce: React.FC = () => {
 
                         {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
                         <div className="grid items-start gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.4fr)]">
-                            <GlassCard minimal className="overflow-hidden [&>div:last-child]:!p-0">
+                            <GlassCard className="overflow-hidden" bodyClassName="!p-0">
                                 <div className="border-b border-primary/10 p-5">
                                     <div className="mb-4 flex items-center justify-between gap-3">
                                         <div>
@@ -261,7 +279,7 @@ const Workforce: React.FC = () => {
                                 </div>
                             </GlassCard>
 
-                            <GlassCard minimal className="overflow-hidden [&>div:last-child]:!p-0">
+                            <GlassCard className="overflow-hidden" bodyClassName="!p-0">
                                 {loading && !selectedEmployee ? <div className="p-8 text-sm text-gray-500">Loading employee details…</div>
                                     : !selectedEmployee ? <div className="flex min-h-[420px] items-center justify-center p-8 text-center text-gray-500">Choose an employee to view their details.</div>
                                         : <>
