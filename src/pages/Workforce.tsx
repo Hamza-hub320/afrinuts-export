@@ -546,7 +546,6 @@ const Workforce: React.FC = () => {
                             </GlassCard>
                             </div>
                         </div>
-                    </div>
                 ) : <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
