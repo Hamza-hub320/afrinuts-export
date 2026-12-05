@@ -1,5 +1,5 @@
 import React, { Suspense, ReactElement, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { initAnalytics } from './utils/analytics';
 import Layout from './components/Layout/Layout';
 import { I18nextProvider } from 'react-i18next';
@@ -85,7 +85,6 @@ function App(): ReactElement {
         <I18nextProvider i18n={i18n}>
             <AuthProvider>
                 <div className="min-h-screen font-sans bg-[var(--background)] text-[var(--text-dark)]">
-                    <BrowserRouter basename='/'>
                         <ScrollToTop />
                         <div className="fixed right-0 top-[30%] z-[9999] flex flex-col">
                             <AccessibilityToolbar />
@@ -244,7 +243,6 @@ function App(): ReactElement {
                                 <Route path="*" element={<Home />} />
                             </Routes>
                         </Suspense>
-                    </BrowserRouter>
                 </div>
             </AuthProvider>
         </I18nextProvider>

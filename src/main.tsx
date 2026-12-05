@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext';
 import './index.css'
 import App from './App'
@@ -9,11 +10,14 @@ import { HelmetProvider } from 'react-helmet-async';
 console.log('App starting...')
 
 try {
-    ReactDOM.createRoot(document.getElementById('root')!).render(
+    ReactDOM.hydrateRoot(
+        document.getElementById('root')!,
         <React.StrictMode>
             <AuthProvider>
                 <HelmetProvider>
-                    <App />
+                    <BrowserRouter basename='/'>
+                        <App />
+                    </BrowserRouter>
                 </HelmetProvider>
             </AuthProvider>
         </React.StrictMode>

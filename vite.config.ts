@@ -4,6 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
+import { vitePrerenderPlugin } from 'vite-prerender-plugin'
 import * as fs from "node:fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -12,6 +13,36 @@ export default defineConfig({
     base: '/',
     plugins: [
         react(),
+        vitePrerenderPlugin({
+            renderTarget: '#root',
+            prerenderScript: path.resolve(__dirname, 'src/prerender.tsx'),
+            additionalPrerenderRoutes: [
+                '/',
+                '/about',
+                '/products',
+                '/certifications',
+                '/farm',
+                '/sustainability',
+                '/vision',
+                '/contact',
+                '/privacy-policy',
+                '/cookie-policy',
+                '/terms',
+                '/news',
+                '/faq',
+                '/executive-team',
+                '/about/our-story',
+                '/trace',
+                '/processing',
+                '/processing/facility-flowchart',
+                '/accessibility',
+                '/blog',
+                '/invest',
+                '/wholesale',
+                '/partners',
+                '/community',
+            ],
+        }),
         visualizer({
             open: true,
             gzipSize: true,
