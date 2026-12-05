@@ -66,7 +66,9 @@ const DashboardNavbar: React.FC = () => {
         navigate('/');
     };
 
-    const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
+    const isActive = (path: string) => path === '/dashboard'
+        ? location.pathname === path
+        : location.pathname === path || location.pathname.startsWith(path + '/');
 
     const navItems: DashboardNavItem[] = [
         { path: '/dashboard', icon: FaTachometerAlt, label: 'Dashboard' },

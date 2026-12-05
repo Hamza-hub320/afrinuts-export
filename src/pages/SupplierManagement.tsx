@@ -456,43 +456,46 @@ const SupplierManagement: React.FC = () => {
             <DashboardNavbar />
 
             {/* 1. Hero Header */}
-            <Section
-                fullHeight={false}
-                className="flex items-center justify-center text-center min-h-[40vh] relative"
-            >
-                <motion.div
-                    className="max-w-4xl px-6 sm:px-8 py-12"
-                    initial="hidden"
-                    animate="visible"
-                    variants={staggerContainer}
-                >
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
-                            <FaUsers className="inline mr-3 text-accent" />
-                            Supplier & Partner Network
-                        </Typography>
-                    </motion.div>
-                    <motion.h1
-                        className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight"
-                        variants={fadeIn}
-                        style={{ letterSpacing: '-0.03em' }}
+            <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                    <motion.div
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                        initial="hidden"
+                        animate="visible"
+                        variants={staggerContainer}
                     >
-                        Supplier Management
-                    </motion.h1>
-                    <motion.div variants={fadeIn}>
-                        <motion.div variants={fadeIn}>
-                            <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaUsers className="inline mr-2 text-accent" aria-hidden="true" />
+                                Supplier & Partner Network
+                            </Typography>
+                            <motion.h1
+                                className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                variants={fadeIn}
+                                style={{ letterSpacing: '-0.03em' }}
+                            >
+                                Supplier Management
+                            </motion.h1>
+                            <Typography variant="lead" className="text-text-dark mb-4 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
                                 Decide who to trust, and why. Every supplier is scored on quality, traceability,
                                 sustainability, compliance and cooperation — with the evidence behind each score
                                 visible, and confidence stated separately from performance.
                             </Typography>
-                            <Typography variant="small" className="text-gray-500 max-w-2xl mx-auto mt-3">
+                            <Typography variant="small" className="text-gray-500 max-w-lg mx-auto lg:mx-0 mb-5">
                                 Capacity is shown separately from trust. Missing evidence lowers confidence, not the score.
                             </Typography>
+                            <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-5">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                    <FaStar className="text-[10px]" aria-hidden="true" /> Trust scores
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                    <FaCheckCircle className="text-[10px]" aria-hidden="true" /> Live data
+                                </span>
+                            </div>
                             <motion.button
                                 onClick={handleRecalculateAll}
                                 disabled={isRecalculating}
-                                className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 bg-white/60 border border-primary/30 text-primary hover:bg-primary hover:text-white rounded-full text-sm font-medium transition-all duration-300 shadow-sm backdrop-blur-sm disabled:opacity-50"
+                                className="inline-flex items-center gap-2 px-6 py-2.5 bg-white/60 border border-primary/30 text-primary hover:bg-primary hover:text-white rounded-full text-sm font-medium transition-all duration-300 shadow-sm backdrop-blur-sm disabled:opacity-50"
                                 whileHover={isRecalculating ? undefined : { y: -2, scale: 1.02 }}
                                 whileTap={isRecalculating ? undefined : { scale: 0.98 }}
                             >
@@ -502,8 +505,39 @@ const SupplierManagement: React.FC = () => {
                                     : 'Recalculate & Snapshot Scores'}
                             </motion.button>
                         </motion.div>
+                        <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                            <GlassCard>
+                                <div className="mb-5 flex items-center justify-between gap-4">
+                                    <h2 className="text-2xl font-semibold text-text-dark">Suppliers at a glance</h2>
+                                    <FaUsers className="text-xl text-accent/70" aria-hidden="true" />
+                                </div>
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3">
+                                        <span className="text-sm text-gray-600">Total suppliers</span>
+                                        <span className="text-lg font-semibold text-text-dark">{summary?.totalSuppliers ?? '—'}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3">
+                                        <span className="text-sm text-gray-600">Active suppliers</span>
+                                        <span className="text-lg font-semibold text-text-dark">{summary?.activeSuppliers ?? '—'}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3">
+                                        <div>
+                                            <p className="text-sm text-gray-600">Avg Trust</p>
+                                            <p className="text-xs text-gray-500">across {summary?.scoredCount ?? 0} scored</p>
+                                        </div>
+                                        <span className="text-lg font-semibold text-text-dark">
+                                            {summary?.avgTrustOverall != null ? summary.avgTrustOverall.toFixed(1) : '—'}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4">
+                                        <span className="text-sm text-gray-600">Buyer ready</span>
+                                        <span className="text-lg font-semibold text-text-dark">{summary?.buyerReadyCount ?? '—'}</span>
+                                    </div>
+                                </div>
+                            </GlassCard>
+                        </motion.div>
                     </motion.div>
-                </motion.div>
+                </div>
             </Section>
 
             {/* 2. KPI strip */}
