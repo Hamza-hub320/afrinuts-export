@@ -68,6 +68,18 @@ export default defineConfig({
                     console.log('Removed dist/_redirects to prevent asset conflicts')
                 }
             }
+        },
+        {
+            // The prerender plugin leaves the Node process alive after the build
+            // completes (diagnosed 2026-12-05: removing it lets the build exit in
+            // 16.5s; Firebase was ruled out). This forces a clean exit once
+            // Rollup has written every file. closeBundle runs after generateBundle
+            // and after all files are on disk, so no work is skipped. Do not remove
+            // without re-testing that `npm run build` exits on its own.
+            name: 'force-exit-after-build',
+            closeBundle() {
+                process.exit(0);
+            },
         }
     ],
     server: {
