@@ -4,7 +4,7 @@ import {
     FaBars,
     FaTimes,
     FaSignOutAlt,
-    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate, FaShieldAlt, FaBell
+    FaTachometerAlt, FaBorderAll, FaClipboardList, FaChartPie, FaChartBar, FaMobile, FaBox, FaCog, FaUserShield, FaUsers, FaCertificate, FaShieldAlt, FaBell, FaChevronDown, FaChevronUp
 } from 'react-icons/fa';
 import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
@@ -142,6 +142,7 @@ const DashboardNavbar: React.FC = () => {
                             >
                                 <item.icon size={14} />
                                 <span>{item.label}</span>
+                                {openDesktopDropdown === item.label ? <FaChevronUp className="ml-1 text-xs" /> : <FaChevronDown className="ml-1 text-xs" />}
                             </button>
                             {openDesktopDropdown === item.label && (
                                 <div className="absolute left-1/2 top-full z-50 mt-2 min-w-[180px] -translate-x-1/2 rounded-2xl border border-white/50 bg-white/80 p-2 shadow-lg backdrop-blur-md">
