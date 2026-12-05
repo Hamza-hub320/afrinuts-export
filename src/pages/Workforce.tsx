@@ -177,7 +177,8 @@ const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
 
 const Workforce: React.FC = () => {
     const { user } = useAuth();
-    const canDecideLeave = user?.role === 'MANAGER' || user?.role === 'CEO' || user?.role === 'OWNER';
+    const canDecideLeave = (request: LeaveRequest) => user?.role === 'MANAGER' || user?.role === 'CEO' || user?.role === 'OWNER'
+        || (user?.role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL');
     const [activeSection, setActiveSection] = useState('Overview');
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [selectedId, setSelectedId] = useState('');
@@ -453,6 +454,14 @@ const Workforce: React.FC = () => {
             setLeaveError('There are no active employees to select.');
             return;
         }
+        if (leaveType === 'ANNUAL') {
+            const todayStart = Date.parse(`${currentFarmDateKey()}T00:00:00Z`);
+            const requestedStart = Date.parse(`${leaveStartDate}T00:00:00Z`);
+            if (requestedStart - todayStart < 3 * 24 * 60 * 60 * 1000) {
+                setLeaveError('annual_leave_requires_3_days_notice');
+                return;
+            }
+        }
         setLeaveSaving(true);
         setLeaveError('');
         try {
@@ -490,6 +499,7 @@ const Workforce: React.FC = () => {
     };
 
     const readableLeaveError = (message: string) => ({
+        annual_leave_requires_3_days_notice: 'Annual leave must be requested at least 3 days before it starts.',
         annual_balance_exceeded: 'This annual leave request exceeds the employee’s remaining annual balance.',
         annual_approval_requires_ceo_owner: 'Annual leave over 5 working days requires approval from a CEO or Owner.',
         director_annual_approval_requires_ceo_owner: 'A Farm Director’s annual leave requires approval from a CEO or Owner.',
@@ -735,7 +745,7 @@ const Workforce: React.FC = () => {
                             <form onSubmit={submitLeaveRequest} className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                                 <label className="block text-sm font-semibold text-gray-700">Employee<select className={`${inputClass} mt-1.5`} value={leaveEmployeeId || activeEmployees[0]?.employeeId || ''} onChange={event => setLeaveEmployeeId(event.target.value)} required disabled={!activeEmployees.length || leaveSaving}><option value="" disabled>Select employee</option>{activeEmployees.map(employee => <option key={employee.employeeId} value={employee.employeeId}>{employee.name}</option>)}</select></label>
                                 <label className="block text-sm font-semibold text-gray-700">Type<select className={`${inputClass} mt-1.5`} value={leaveType} onChange={event => setLeaveType(event.target.value as 'ANNUAL' | 'MEDICAL')}><option value="ANNUAL">Annual</option><option value="MEDICAL">Medical</option></select></label>
-                                <label className="block text-sm font-semibold text-gray-700">Start date<input className={`${inputClass} mt-1.5`} type="date" value={leaveStartDate} onChange={event => setLeaveStartDate(event.target.value)} required /></label>
+                                <label className="block text-sm font-semibold text-gray-700">Start date<input className={`${inputClass} mt-1.5`} type="date" value={leaveStartDate} onChange={event => setLeaveStartDate(event.target.value)} required />{leaveType === 'ANNUAL' && <span className="mt-1.5 block text-xs font-normal text-gray-500">Annual leave must be requested at least 3 days before it starts.</span>}</label>
                                 <label className="block text-sm font-semibold text-gray-700">End date<input className={`${inputClass} mt-1.5`} type="date" value={leaveEndDate} min={leaveStartDate || undefined} onChange={event => setLeaveEndDate(event.target.value)} required /></label>
                                 <label className="block text-sm font-semibold text-gray-700">Reason (optional)<input className={`${inputClass} mt-1.5`} value={leaveReason} onChange={event => setLeaveReason(event.target.value)} placeholder="Add a note" /></label>
                                 <div className="flex items-end justify-between gap-3 md:col-span-2 xl:col-span-5"><p aria-live="polite" className="text-sm text-gray-600">{leaveStartDate && leaveEndDate && leaveStartDate <= leaveEndDate ? <><span className="font-bold text-gray-900">{leaveWorkingDays}</span> working {leaveWorkingDays === 1 ? 'day' : 'days'} in this range</> : 'Choose a valid date range to preview working days.'}</p><button type="submit" disabled={leaveSaving || !activeEmployees.length} className="shrink-0 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{leaveSaving ? 'Saving…' : 'Add request'}</button></div>
@@ -757,7 +767,7 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${leaveStatusStyle(request.status)}`}>{request.status === 'PENDING' ? 'Pending' : request.status === 'APPROVED' ? 'Approved' : 'Rejected'}</span></td>
                                                 <td className="px-3 py-3 text-gray-700">{request.requestedByName || request.requestedBy}</td>
                                                 <td className="px-3 py-3 text-gray-700">{request.status === 'PENDING' ? '—' : request.approvedByName || request.approvedBy || '—'}</td>
-                                                <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
+                                                <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave(request) ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
                                             </tr>)}</tbody>
                                         </table>}
                             </div>

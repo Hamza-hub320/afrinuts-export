@@ -96,6 +96,14 @@ function parseFarmDate(value: unknown): number | null {
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? millis : null;
 }
 
+function farmTodayStartMillis(): number {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Abidjan', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const value = (type: string) => Number(parts.find(part => part.type === type)?.value);
+    return Date.UTC(value('year'), value('month') - 1, value('day'));
+}
+
 function countWorkingDays(startMillis: number, endMillis: number, fixedDays: unknown): number {
     const scheduled = new Set(String(fixedDays || '').split(',').map(day => day.trim()).filter(Boolean));
     const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -286,6 +294,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const workingDays = countWorkingDays(startMillis, endMillis, employee.fixedDays);
             const leaveYear = new Date(startMillis).getUTCFullYear();
             if (type === 'ANNUAL') {
+                if (startMillis - farmTodayStartMillis() < 3 * 24 * 60 * 60 * 1000) {
+                    return response(200, { error: 'annual_leave_requires_3_days_notice' });
+                }
                 const allRequests = await leaveRequests.get();
                 const used = approvedAnnualUsed(allRequests, employeeId, leaveYear);
                 const entitlement = Math.max(0, Number(employee.leaveEntitlementDays) || 0);
@@ -338,15 +349,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (!requestSnapshot.exists) throw new Error('leave_request_not_found');
                 const request = requestSnapshot.data() || {};
                 if (request.status !== 'PENDING') throw new Error('leave_request_not_pending');
-                if (role !== 'MANAGER' && role !== 'CEO' && role !== 'OWNER') throw new Error('manager_approval_required');
+                if (role !== 'MANAGER' && role !== 'CEO' && role !== 'OWNER' && !(role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL')) throw new Error('manager_approval_required');
+                const workingDays = Math.max(0, Number(request.workingDays) || 0);
+                const seniorApprover = role === 'CEO' || role === 'OWNER';
+                if (request.type === 'MEDICAL' && workingDays > 3 && !seniorApprover) throw new Error('medical_approval_requires_ceo_owner');
 
                 let employee: FirebaseFirestore.DocumentData = {};
                 if (decision === 'APPROVED') {
                     const employeeSnapshot = await transaction.get(employees.doc(String(request.employeeId || '')));
                     if (!employeeSnapshot.exists) throw new Error('employee_not_found');
                     employee = employeeSnapshot.data() || {};
-                    const workingDays = Math.max(0, Number(request.workingDays) || 0);
-                    const seniorApprover = role === 'CEO' || role === 'OWNER';
                     if (request.type === 'ANNUAL') {
                         const isFarmDirector = String(employee.role || '').trim().toLocaleLowerCase() === 'farm director';
                         if ((workingDays > 5 || isFarmDirector) && !seniorApprover) {
@@ -361,7 +373,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         if (workingDays > entitlement - used) throw new Error('annual_balance_exceeded');
                     } else if (request.type === 'MEDICAL') {
                         if (workingDays > 3 && !seniorApprover) throw new Error('medical_approval_requires_ceo_owner');
-                        if (workingDays <= 3 && !seniorApprover && role !== 'MANAGER') throw new Error('manager_approval_required');
+                        if (workingDays <= 3 && !seniorApprover && role !== 'MANAGER' && role !== 'COMPLIANCE_OFFICER') throw new Error('manager_approval_required');
                     } else {
                         throw new Error('leave_type_invalid');
                     }
@@ -427,7 +439,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         return response(400, { error: 'unknown_action' });
     } catch (error: any) {
         const message = String(error?.message || 'request_failed');
-        const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required)$/.test(message);
+        const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_leave_requires_3_days_notice|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required)$/.test(message);
         const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|employee_id_invalid|month_invalid)$/.test(message);
         // The current portal API wrapper discards non-2xx response bodies, so return leave validation errors in-band for clear UI feedback.
         if (isLeaveValidation) return response(200, { error: message });
