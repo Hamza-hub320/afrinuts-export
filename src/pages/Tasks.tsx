@@ -79,11 +79,30 @@ interface Photo {
     taskId?: number;
 }
 
+const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+    <motion.div
+        className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
+        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+        whileHover={{
+            y: -5,
+            scale: 1.01,
+            boxShadow: '0 20px 35px -10px rgba(0, 0, 0, 0.2)',
+            transition: { duration: 0.3 }
+        }}
+    >
+        <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px] group-hover:translate-z-[-10px] transition-all duration-500" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40 group-hover:opacity-60 transition-opacity duration-500" />
+        <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)] group-hover:shadow-[inset_0_4px_16px_rgba(0,0,0,0.12)] transition-shadow duration-500" />
+        <div className="relative z-10 p-6">{children}</div>
+    </motion.div>
+);
+
 const Tasks: React.FC = () => {
     const [tasks, setTasks] = useState<TaskWithAssignments[]>([]);
     const [assignments, setAssignments] = useState<TaskAssignment[]>([]);
     const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED'>('ALL');
     const [loading, setLoading] = useState(true);
+    const [tasksLoaded, setTasksLoaded] = useState(false);
     const [taskPhotos, setTaskPhotos] = useState<Photo[]>([]);
     const [selectedTask, setSelectedTask] = useState<TaskWithAssignments | null>(null);
     const navigate = useNavigate();
@@ -130,6 +149,7 @@ const Tasks: React.FC = () => {
             });
 
             setTasks(tasksWithAssignments);
+            setTasksLoaded(true);
 
             if (!isDevelopment) {
                 const photosData = await callApi('photos', { action: 'getPhotos', farmId: '1' });
@@ -356,35 +376,61 @@ const Tasks: React.FC = () => {
             <DashboardNavbar />
 
             {/* Hero Header */}
-            <Section
-                fullHeight={false}
-                className="flex items-center justify-center text-center min-h-[40vh] relative"
-            >
-                <motion.div
-                    className="max-w-4xl px-6 sm:px-8 py-12"
-                    initial="hidden"
-                    animate="visible"
-                    variants={staggerContainer}
-                >
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
-                            <FaClipboardList className="inline mr-3 text-accent" />
-                            Task Management
-                        </Typography>
-                    </motion.div>
-                    <motion.h1
-                        className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight"
-                        variants={fadeIn}
-                        style={{ letterSpacing: '-0.03em' }}
+            <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                    <motion.div
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                        initial="hidden"
+                        animate="visible"
+                        variants={staggerContainer}
                     >
-                        Tasks Overview
-                    </motion.h1>
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
-                            Track and monitor all farm operations across the entire farm.
-                        </Typography>
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaClipboardList className="inline mr-2 text-accent" aria-hidden="true" />
+                                Task Management
+                            </Typography>
+                            <motion.h1
+                                className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                variants={fadeIn}
+                                style={{ letterSpacing: '-0.03em' }}
+                            >
+                                Tasks Overview
+                            </motion.h1>
+                            <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                Track and monitor all farm operations across the entire farm.
+                            </Typography>
+                            <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                    <FaTasks className="text-[10px]" aria-hidden="true" /> Field &amp; Farm
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                    <FaCheckCircle className="text-[10px]" aria-hidden="true" /> Live data
+                                </span>
+                            </div>
+                        </motion.div>
+                        <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                            <GlassCard>
+                                <div className="mb-5 flex items-center justify-between gap-4">
+                                    <h2 className="text-2xl font-semibold text-text-dark">Tasks at a glance</h2>
+                                    <FaTasks className="text-xl text-accent/70" aria-hidden="true" />
+                                </div>
+                                <div className="space-y-3">
+                                    {[
+                                        { label: 'Total tasks', value: tasks.length },
+                                        { label: 'Pending', value: pendingCount },
+                                        { label: 'In progress', value: inProgressCount },
+                                        { label: 'Completed', value: completedCount },
+                                    ].map(item => (
+                                        <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0">
+                                            <span className="text-sm text-gray-600">{item.label}</span>
+                                            <span className="text-lg font-semibold text-text-dark">{tasksLoaded ? item.value : '—'}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </GlassCard>
+                        </motion.div>
                     </motion.div>
-                </motion.div>
+                </div>
             </Section>
 
             {/* Dashboard Overview Intro */}
