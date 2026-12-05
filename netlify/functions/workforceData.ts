@@ -338,6 +338,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (!requestSnapshot.exists) throw new Error('leave_request_not_found');
                 const request = requestSnapshot.data() || {};
                 if (request.status !== 'PENDING') throw new Error('leave_request_not_pending');
+                if (role !== 'MANAGER' && role !== 'CEO' && role !== 'OWNER') throw new Error('manager_approval_required');
 
                 let employee: FirebaseFirestore.DocumentData = {};
                 if (decision === 'APPROVED') {

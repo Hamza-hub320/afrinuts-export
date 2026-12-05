@@ -5,6 +5,7 @@ import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaPrint, FaSearch, FaUs
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { Typography } from '@/components/Typography/Typography';
+import { useAuth } from '../contexts/AuthContext';
 import { getWorkforceData } from '@/services/api';
 
 type Employee = {
@@ -175,6 +176,8 @@ const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
     : '—';
 
 const Workforce: React.FC = () => {
+    const { user } = useAuth();
+    const canDecideLeave = user?.role === 'MANAGER' || user?.role === 'CEO' || user?.role === 'OWNER';
     const [activeSection, setActiveSection] = useState('Overview');
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [selectedId, setSelectedId] = useState('');
@@ -754,7 +757,7 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${leaveStatusStyle(request.status)}`}>{request.status === 'PENDING' ? 'Pending' : request.status === 'APPROVED' ? 'Approved' : 'Rejected'}</span></td>
                                                 <td className="px-3 py-3 text-gray-700">{request.requestedByName || request.requestedBy}</td>
                                                 <td className="px-3 py-3 text-gray-700">{request.status === 'PENDING' ? '—' : request.approvedByName || request.approvedBy || '—'}</td>
-                                                <td className="px-3 py-3">{request.status === 'PENDING' ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
+                                                <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
                                             </tr>)}</tbody>
                                         </table>}
                             </div>
