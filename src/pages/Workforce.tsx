@@ -65,6 +65,8 @@ const sections = ['Overview', 'Employees', 'Attendance history', 'Leave manageme
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const overviewWorkforcePageSize = 5;
+const employeeRegisterPageSize = 5;
+const attendanceTablePageSize = 10;
 const inputClass = 'w-full rounded-xl border border-primary/15 bg-white/80 px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
 
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
@@ -207,6 +209,9 @@ const Workforce: React.FC = () => {
     const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
     const [overviewEmployeesPage, setOverviewEmployeesPage] = useState(1);
     const [payrollPage, setPayrollPage] = useState(1);
+    const [employeeRegisterPage, setEmployeeRegisterPage] = useState(1);
+    const [attendanceReconciliationPage, setAttendanceReconciliationPage] = useState(1);
+    const [dayHistoryPage, setDayHistoryPage] = useState(1);
     const [payslipEmployee, setPayslipEmployee] = useState<PayrollRow | null>(null);
 
     const refreshEmployees = useCallback(async (selectAfterLoad?: string) => {
@@ -291,11 +296,30 @@ const Workforce: React.FC = () => {
         return employees.filter(employee => `${employee.name} ${employee.role} ${employee.employeeId}`.toLocaleLowerCase().includes(normalized));
     }, [employees, search]);
 
+    const employeeRegisterPageCount = Math.max(1, Math.ceil(filteredEmployees.length / employeeRegisterPageSize));
+    const visibleEmployeeRegisterPage = Math.min(employeeRegisterPage, employeeRegisterPageCount);
+    const visibleRegisterEmployees = filteredEmployees.slice((visibleEmployeeRegisterPage - 1) * employeeRegisterPageSize, visibleEmployeeRegisterPage * employeeRegisterPageSize);
+    useEffect(() => {
+        setEmployeeRegisterPage(page => Math.min(page, Math.max(1, Math.ceil(filteredEmployees.length / employeeRegisterPageSize))));
+    }, [filteredEmployees.length]);
+
     const selectedEmployee = employees.find(employee => employee.employeeId === selectedId) || filteredEmployees[0] || null;
     const activeCount = employees.filter(employee => employee.status === 'ACTIVE').length;
     const deactivatedCount = employees.filter(employee => employee.status === 'DEACTIVATED').length;
     const salarySetCount = employees.filter(employee => typeof employee.monthlySalary === 'number').length;
     const activeEmployees = employees.filter(employee => employee.status === 'ACTIVE');
+    const attendanceReconciliationPageCount = Math.max(1, Math.ceil(activeEmployees.length / attendanceTablePageSize));
+    const visibleAttendanceReconciliationPage = Math.min(attendanceReconciliationPage, attendanceReconciliationPageCount);
+    const visibleReconciliationEmployees = activeEmployees.slice((visibleAttendanceReconciliationPage - 1) * attendanceTablePageSize, visibleAttendanceReconciliationPage * attendanceTablePageSize);
+    useEffect(() => {
+        setAttendanceReconciliationPage(page => Math.min(page, Math.max(1, Math.ceil(activeEmployees.length / attendanceTablePageSize))));
+    }, [activeEmployees.length]);
+    const dayHistoryPageCount = Math.max(1, Math.ceil(attendanceRecords.length / attendanceTablePageSize));
+    const visibleDayHistoryPage = Math.min(dayHistoryPage, dayHistoryPageCount);
+    const visibleDayHistoryRecords = attendanceRecords.slice((visibleDayHistoryPage - 1) * attendanceTablePageSize, visibleDayHistoryPage * attendanceTablePageSize);
+    useEffect(() => {
+        setDayHistoryPage(page => Math.min(page, Math.max(1, Math.ceil(attendanceRecords.length / attendanceTablePageSize))));
+    }, [attendanceMonth, attendanceRecords.length]);
     const overviewEmployeesPageCount = Math.max(1, Math.ceil(activeEmployees.length / overviewWorkforcePageSize));
     const visibleOverviewEmployeesPage = Math.min(overviewEmployeesPage, overviewEmployeesPageCount);
     const visibleOverviewEmployees = activeEmployees.slice((visibleOverviewEmployeesPage - 1) * overviewWorkforcePageSize, visibleOverviewEmployeesPage * overviewWorkforcePageSize);
@@ -618,7 +642,7 @@ const Workforce: React.FC = () => {
                                         <th className="px-3 py-3">Employee</th><th className="px-3 py-3">Scheduled</th><th className="px-3 py-3">Worked</th><th className="px-3 py-3">Approved leave</th><th className="px-3 py-3">Unauthorized</th><th className="px-3 py-3">Flag</th>
                                     </tr></thead>
                                     <tbody>
-                                        {activeEmployees.map(employee => {
+                                        {visibleReconciliationEmployees.map(employee => {
                                             const counts = attendanceCounts.get(employee.employeeId) || { worked: 0, leave: 0, unauthorized: 0 };
                                             return <tr key={employee.employeeId} className="border-b border-primary/10 last:border-b-0">
                                                 <td className="px-3 py-3 font-semibold text-gray-900">{employee.name}</td>
@@ -633,6 +657,11 @@ const Workforce: React.FC = () => {
                                     </tbody>
                                 </table>
                             </div>
+                            <div className="mt-4 flex items-center justify-center gap-3" aria-label="Attendance reconciliation pagination">
+                                <button type="button" onClick={() => setAttendanceReconciliationPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={!activeEmployees.length || visibleAttendanceReconciliationPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visibleAttendanceReconciliationPage} of {attendanceReconciliationPageCount}</span>
+                                <button type="button" onClick={() => setAttendanceReconciliationPage(page => Math.min(attendanceReconciliationPageCount, page + 1))} aria-label="Next page" disabled={!activeEmployees.length || visibleAttendanceReconciliationPage >= attendanceReconciliationPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                            </div>
                             <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">Flagged: 3 or more unauthorized absences in a month — the employee needs a one-on-one with their supervisor to give an explanation.</p>
                         </GlassCard>
 
@@ -645,7 +674,7 @@ const Workforce: React.FC = () => {
                                             <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500">
                                                 <th className="px-3 py-3">Date</th><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Recorded by</th><th className="px-3 py-3">Recorded at</th>
                                             </tr></thead>
-                                            <tbody>{attendanceRecords.map((record, index) => {
+                                            <tbody>{visibleDayHistoryRecords.map((record, index) => {
                                                 const status = attendanceStatus(record.status);
                                                 const recordedBy = record.recordedByName || record.recordedBy || 'Unknown';
                                                 return <tr key={record.attendanceId || `${record.employeeId}-${record.date}-${index}`} className="border-b border-primary/10 last:border-b-0">
@@ -658,6 +687,11 @@ const Workforce: React.FC = () => {
                                             })}</tbody>
                                         </table>}
                             </div>
+                            {!attendanceLoading && attendanceRecords.length > 0 && <div className="mt-4 flex items-center justify-center gap-3" aria-label="Day history pagination">
+                                <button type="button" onClick={() => setDayHistoryPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={visibleDayHistoryPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visibleDayHistoryPage} of {dayHistoryPageCount}</span>
+                                <button type="button" onClick={() => setDayHistoryPage(page => Math.min(dayHistoryPageCount, page + 1))} aria-label="Next page" disabled={visibleDayHistoryPage >= dayHistoryPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                            </div>}
                         </GlassCard>
                         <p className="mt-4 text-sm text-gray-500">Attendance is recorded by the on-site supervisor in Farm OS. This page shows the field records.</p>
                     </>
@@ -988,7 +1022,7 @@ const Workforce: React.FC = () => {
                                 <div className="min-h-[260px] flex-1 overflow-y-auto p-3">
                                     {loading ? <p className="p-6 text-center text-sm text-gray-500">Loading employee records…</p>
                                         : filteredEmployees.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">{search ? 'No employees match this search.' : 'No employee records found.'}</p>
-                                            : filteredEmployees.map(employee => {
+                                            : visibleRegisterEmployees.map(employee => {
                                                 const active = employee.employeeId === selectedEmployee?.employeeId;
                                                 const todayRecord = attendanceRecords.find(record => record.employeeId === employee.employeeId && farmDateKey(record.date) === todayKey);
                                                 const todayStatus = todayRecord ? attendanceStatus(todayRecord.status) : undefined;
@@ -1007,6 +1041,11 @@ const Workforce: React.FC = () => {
                                                 </button>;
                                             })}
                                 </div>
+                                {!loading && filteredEmployees.length > 0 && <div className="flex items-center justify-center gap-3 border-t border-primary/10 px-3 py-3" aria-label="Employee register pagination">
+                                    <button type="button" onClick={() => setEmployeeRegisterPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={visibleEmployeeRegisterPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                    <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visibleEmployeeRegisterPage} of {employeeRegisterPageCount}</span>
+                                    <button type="button" onClick={() => setEmployeeRegisterPage(page => Math.min(employeeRegisterPageCount, page + 1))} aria-label="Next page" disabled={visibleEmployeeRegisterPage >= employeeRegisterPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
+                                </div>}
                             </GlassCard>
 
                             <GlassCard className="h-full overflow-hidden" bodyClassName="!p-0 flex h-full flex-col">
