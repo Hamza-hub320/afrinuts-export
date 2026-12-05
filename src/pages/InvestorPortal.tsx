@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
     FaChartLine, FaDollarSign, FaTree, FaSeedling, FaTractor,
     FaCalendarAlt, FaArrowUp, FaArrowDown, FaLightbulb, FaLeaf,
-    FaChartBar, FaChartPie, FaTrophy, FaMedal, FaAward, FaIndustry, FaBox, FaGlobeAfrica, FaUsers
+    FaChartBar, FaChartPie, FaTrophy, FaMedal, FaAward, FaIndustry, FaBox, FaGlobeAfrica, FaUsers, FaCheckCircle
 } from 'react-icons/fa';
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
@@ -269,7 +269,7 @@ const InvestorPortal: React.FC = () => {
                 {/* Hero Section */}
                 <Section
                     fullHeight={false}
-                    className="flex items-center min-h-[40vh] relative"
+                    className="flex items-center justify-center min-h-[40vh] relative"
                 >
                     <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
                     <motion.div
@@ -279,12 +279,10 @@ const InvestorPortal: React.FC = () => {
                         variants={staggerContainer}
                     >
                         <motion.div className="text-center lg:text-left" variants={fadeIn}>
-                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
                             <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                                 <FaChartBar className="inline mr-3 text-accent" />
                                 Investor Dashboard
                             </Typography>
-                        </motion.div>
                         <motion.h1
                             className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
                             variants={fadeIn}
