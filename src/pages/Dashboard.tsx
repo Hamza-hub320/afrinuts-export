@@ -19,6 +19,7 @@ import {
     FaArrowRight,
     FaMedal,
     FaAward, FaHourglassHalf, FaClipboardList, FaBox, FaChartBar, FaBorderAll,
+    FaCheckCircle, FaMapMarkerAlt,
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -36,7 +37,7 @@ import {
     BarChart, Bar
 } from 'recharts';
 import { getMockData } from '../services/mockData';
-import { callApi } from '../services/api';
+import { callApi, getComplianceData, getWorkforceData } from '../services/api';
 import {InfoCard} from "@/components/InfoCard/InfoCard";
 import Section from '@/components/Section/Section';
 import { motion } from 'framer-motion';
@@ -45,6 +46,32 @@ import { fadeIn, staggerContainer } from '@/utils/animations';
 const isDevelopment = import.meta.env.DEV;
 
 const COLORS = ['#5A7411', '#E04E00', '#A0C800', '#253746', '#698714'];
+
+type WorkforceTodaySummary = { present: number; leave: number; unauthorized: number };
+
+const currentFarmMonth = () => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Abidjan', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+    return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
+};
+
+const farmDateKey = (timestamp: unknown) => {
+    if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return '';
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Abidjan', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(timestamp));
+    return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
+};
+
+const DashboardGlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+    <motion.div
+        className={`group relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 shadow-xl ${className}`}
+        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+        whileHover={{ y: -5, transition: { duration: 0.3 } }}
+    >
+        <div className="absolute inset-0 rounded-2xl border-2 border-white/20" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40" />
+        <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)]" />
+        <div className="relative z-10 p-6 sm:p-7">{children}</div>
+    </motion.div>
+);
 
 const Dashboard: React.FC = () => {
     const { user, logout } = useAuth();
@@ -57,6 +84,8 @@ const Dashboard: React.FC = () => {
     const [expenses, setExpenses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showMobileWeather, setShowMobileWeather] = useState(false);
+    const [workforceToday, setWorkforceToday] = useState<WorkforceTodaySummary | null>(null);
+    const [organicEffectiveStatus, setOrganicEffectiveStatus] = useState<string | null>(null);
     const avgSurvivalRate = blocks.length > 0
         ? blocks.reduce((sum, b) => sum + (b.survivalRate || 0), 0) / blocks.length
         : 0;
@@ -244,6 +273,53 @@ const Dashboard: React.FC = () => {
         fetchDashboardData();
     }, []);
 
+    useEffect(() => {
+        let cancelled = false;
+        const todayKey = farmDateKey(Date.now());
+        const month = currentFarmMonth();
+
+        void Promise.all([
+            getWorkforceData('getAllEmployees'),
+            getWorkforceData('getAttendance', { month }),
+        ])
+            .then(([employeesResponse, attendanceResponse]) => {
+                if (!Array.isArray(employeesResponse?.employees) || !Array.isArray(attendanceResponse?.attendance)) {
+                    throw new Error('Invalid workforce summary response');
+                }
+                const activeEmployees = employeesResponse.employees.filter((employee: any) => employee.status === 'ACTIVE');
+                const attendanceToday = new Map(attendanceResponse.attendance
+                    .filter((record: any) => farmDateKey(record.date) === todayKey)
+                    .map((record: any) => [record.employeeId, record] as const));
+                const counts: WorkforceTodaySummary = { present: 0, leave: 0, unauthorized: 0 };
+                activeEmployees.forEach((employee: any) => {
+                    const record = attendanceToday.get(employee.employeeId);
+                    if (record?.status === 'PRESENT') counts.present += 1;
+                    else if (record?.status === 'ABSENT_LEAVE') counts.leave += 1;
+                    else if (record?.status === 'ABSENT_UNAUTHORISED') counts.unauthorized += 1;
+                });
+                if (!cancelled) setWorkforceToday(counts);
+            })
+            .catch(error => {
+                console.error('Could not load dashboard workforce summary:', error);
+                if (!cancelled) setWorkforceToday(null);
+            });
+
+        void getComplianceData('listProgrammes')
+            .then(response => {
+                if (!Array.isArray(response?.programmes)) throw new Error('Invalid compliance summary response');
+                const organicProgramme = response.programmes.find((programme: any) =>
+                    programme.certificationId === 'CERT-ORG-2026-001'
+                    || String(programme.certificationName || '').toLocaleLowerCase().includes('organic'));
+                if (!cancelled) setOrganicEffectiveStatus(organicProgramme?.effectiveStatus || null);
+            })
+            .catch(error => {
+                console.error('Could not load dashboard compliance summary:', error);
+                if (!cancelled) setOrganicEffectiveStatus(null);
+            });
+
+        return () => { cancelled = true; };
+    }, []);
+
     const handleLogout = async () => {
         await logout();
         navigate('/');
@@ -330,37 +406,70 @@ const Dashboard: React.FC = () => {
             <DashboardNavbar />
 
             {/* Hero Header */}
-            <Section
-                fullHeight={false}
-                className="flex items-center justify-center text-center min-h-[40vh] relative"
-            >
-                <motion.div
-                    className="max-w-4xl px-6 sm:px-8 py-12"
-                    initial="hidden"
-                    animate="visible"
-                    variants={staggerContainer}
-                >
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
-                            <FaTachometerAlt className="inline mr-3 text-accent" />
-                            Farm Operations Center
-                        </Typography>
-                    </motion.div>
-
-                    <motion.h1
-                        className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight"
-                        variants={fadeIn}
-                        style={{ letterSpacing: '-0.03em' }}
+            <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                    <motion.div
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                        initial="hidden"
+                        animate="visible"
+                        variants={staggerContainer}
                     >
-                        Welcome back, {user?.name || user?.email}
-                    </motion.h1>
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaTachometerAlt className="inline mr-2 text-accent" aria-hidden="true" />
+                                Farm Operations Center
+                            </Typography>
 
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
-                            Real-time intelligence from 35 hectares of organic cashew farming in Odienné, Ivory Coast.
-                        </Typography>
+                            <motion.h1
+                                className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                variants={fadeIn}
+                                style={{ letterSpacing: '-0.03em' }}
+                            >
+                                Welcome back, {user?.name || user?.email}
+                            </motion.h1>
+
+                            <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                Real-time intelligence from 35 hectares of organic cashew farming in Odienné, Ivory Coast.
+                            </Typography>
+                            <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                    <FaMapMarkerAlt className="text-[10px]" aria-hidden="true" /> Odienné, Côte d'Ivoire
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                    <FaCheckCircle className="text-[10px]" aria-hidden="true" /> Live data
+                                </span>
+                            </div>
+                        </motion.div>
+
+                    <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                        <DashboardGlassCard>
+                            <div className="mb-5 flex items-center justify-between gap-4">
+                                <h2 className="text-2xl font-semibold text-text-dark">Today on the farm</h2>
+                                <FaChartLine className="text-xl text-accent/70" aria-hidden="true" />
+                            </div>
+                            <div className="space-y-3">
+                                {[
+                                    { label: 'On site today', value: workforceToday?.present },
+                                    { label: 'On leave today', value: workforceToday?.leave },
+                                    { label: 'Unauthorized absence', value: workforceToday?.unauthorized },
+                                ].map(item => (
+                                    <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0">
+                                        <span className="text-sm text-gray-600">{item.label}</span>
+                                        <span className="text-lg font-semibold text-text-dark">{item.value ?? '—'}</span>
+                                    </div>
+                                ))}
+                                <div className="border-t border-gray-200/60 pt-3">
+                                    <div className="flex items-center justify-between gap-4">
+                                        <span className="text-sm font-medium text-gray-700">Organic</span>
+                                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">{organicEffectiveStatus || '—'}</span>
+                                    </div>
+                                    <p className="mt-1 text-xs text-gray-500">In conversion, not certified.</p>
+                                </div>
+                            </div>
+                        </DashboardGlassCard>
                     </motion.div>
-                </motion.div>
+                    </motion.div>
+                </div>
             </Section>
 
             {/* Dashboard Overview Intro */}
