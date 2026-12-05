@@ -411,16 +411,14 @@ const AdminBuyers: React.FC = () => {
             <DashboardNavbar />
 
             {/* ── Hero ──────────────────────────────────────── */}
-            <Section fullHeight={false} className="flex items-center min-h-[40vh] relative">
+            <Section fullHeight={false} className="flex items-center justify-center min-h-[40vh] relative">
                 <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
                 <motion.div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
                     <motion.div className="text-center lg:text-left" variants={fadeIn}>
                         <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                             <FaUsers className="inline mr-3 text-accent" />
                             Buyer Relations
                         </Typography>
-                    </motion.div>
                     <motion.h1
                         className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
                         variants={fadeIn}
