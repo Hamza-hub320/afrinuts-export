@@ -10,13 +10,29 @@ import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
 import IntegrityBell from './IntegrityBell';
 
+type DashboardNavLink = {
+    path: string;
+    icon: React.ComponentType<any>;
+    label: string;
+    roles?: string[];
+};
+
+type DashboardNavItem = DashboardNavLink | {
+    label: string;
+    icon: React.ComponentType<any>;
+    children: DashboardNavLink[];
+};
+
 const DashboardNavbar: React.FC = () => {
     const { user, logout } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [openDesktopDropdown, setOpenDesktopDropdown] = useState<string | null>(null);
+    const [openMobileGroups, setOpenMobileGroups] = useState<Set<string>>(() => new Set());
     const menuRef = useRef<HTMLDivElement>(null);
+    const dropdownRefs = useRef<Record<string, HTMLDivElement | null>>({});
     const navbarTop = 16;
 
     useEffect(() => {
@@ -35,6 +51,16 @@ const DashboardNavbar: React.FC = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        const handleDropdownClickOutside = (e: MouseEvent) => {
+            if (openDesktopDropdown && !dropdownRefs.current[openDesktopDropdown]?.contains(e.target as Node)) {
+                setOpenDesktopDropdown(null);
+            }
+        };
+        document.addEventListener('mousedown', handleDropdownClickOutside);
+        return () => document.removeEventListener('mousedown', handleDropdownClickOutside);
+    }, [openDesktopDropdown]);
+
     const handleLogout = async () => {
         await logout();
         navigate('/');
@@ -42,24 +68,53 @@ const DashboardNavbar: React.FC = () => {
 
     const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
 
-    const navLinks = [
+    const navItems: DashboardNavItem[] = [
         { path: '/dashboard', icon: FaTachometerAlt, label: 'Dashboard' },
-        { path: '/dashboard/blocks', icon: FaBorderAll, label: 'Map' },
-        { path: '/dashboard/tasks', icon: FaClipboardList, label: 'Tasks' },
-        { path: '/dashboard/financials', icon: FaChartPie, label: 'Financials' },
-        { path: '/investor', icon: FaChartBar, label: 'Investor' },
+        {
+            label: 'Farm', icon: FaBorderAll, children: [
+                { path: '/dashboard/blocks', icon: FaBorderAll, label: 'Map' },
+                { path: '/dashboard/tasks', icon: FaClipboardList, label: 'Tasks' },
+                { path: '/dashboard/suppliers', icon: GiFarmer, label: 'Suppliers' },
+                { path: '/dashboard/batches', icon: FaBox, label: 'Batches' },
+            ],
+        },
+        {
+            label: 'People', icon: FaUsers, children: [
+                { path: '/dashboard/workforce', icon: FaUsers, label: 'Workforce', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
+                { path: '/dashboard/users', icon: FaUserShield, label: 'Users', roles: ['OWNER'] },
+            ],
+        },
+        {
+            label: 'Assurance', icon: FaShieldAlt, children: [
+                { path: '/dashboard/compliance', icon: FaCertificate, label: 'Compliance', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
+                { path: '/dashboard/integrity', icon: FaShieldAlt, label: 'Integrity', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
+            ],
+        },
+        {
+            label: 'Business', icon: FaChartBar, children: [
+                { path: '/dashboard/financials', icon: FaChartPie, label: 'Financials' },
+                { path: '/dashboard/buyers', icon: FaUsers, label: 'Buyers' },
+                { path: '/investor', icon: FaChartBar, label: 'Investor' },
+            ],
+        },
         { path: '/farm-os', icon: FaMobile, label: 'AOS' },
-        { path: '/dashboard/suppliers', icon: GiFarmer, label: 'Suppliers' },
-        { path: '/dashboard/compliance', icon: FaCertificate, label: 'Compliance', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
-        { path: '/dashboard/integrity', icon: FaShieldAlt, label: 'Integrity', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
-        { path: '/dashboard/workforce', icon: FaUsers, label: 'Workforce', roles: ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'] },
-        { path: '/dashboard/batches', icon: FaBox, label: 'Batches' },
-        { path: '/dashboard/buyers', icon: FaUsers, label: 'Buyers' },
         { path: '/dashboard/settings', icon: FaCog, label: 'Settings' },
-        { path: '/dashboard/users', icon: FaUserShield, label: 'Users', roles: ['OWNER'] },
     ];
 
-    const filteredLinks = navLinks.filter(link => !link.roles || link.roles.includes(user?.role || ''));
+    const canSeeLink = (link: DashboardNavLink) => !link.roles || link.roles.includes(user?.role || '');
+    const filteredItems: DashboardNavItem[] = navItems.flatMap((item): DashboardNavItem[] => 'children' in item
+        ? (() => {
+            const children = item.children.filter(canSeeLink);
+            return children.length ? [{ ...item, children }] : [];
+        })()
+        : canSeeLink(item) ? [item] : []);
+    const isGroupActive = (children: Array<{ path: string }>) => children.some(child => isActive(child.path));
+    const toggleMobileGroup = (label: string) => setOpenMobileGroups(current => {
+        const next = new Set(current);
+        if (next.has(label)) next.delete(label);
+        else next.add(label);
+        return next;
+    });
 
     return (
         <nav
@@ -72,19 +127,53 @@ const DashboardNavbar: React.FC = () => {
             }`}>
                 {/* Desktop: compact pill */}
                 <div className="hidden sm:flex justify-center items-center min-h-[44px] py-1 px-2 gap-0.5">
-                    {filteredLinks.map((link) => (
+                    {filteredItems.map((item) => 'children' in item ? (
+                        <div key={item.label} className="relative" ref={element => { dropdownRefs.current[item.label] = element; }}>
+                            <button
+                                type="button"
+                                onClick={() => setOpenDesktopDropdown(current => current === item.label ? null : item.label)}
+                                title={item.label}
+                                aria-expanded={openDesktopDropdown === item.label}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
+                                    isGroupActive(item.children)
+                                        ? 'bg-primary text-white shadow-md'
+                                        : 'text-gray-500 hover:bg-white/70 hover:text-primary'
+                                }`}
+                            >
+                                <item.icon size={14} />
+                                <span>{item.label}</span>
+                            </button>
+                            {openDesktopDropdown === item.label && (
+                                <div className="absolute left-1/2 top-full z-50 mt-2 min-w-[180px] -translate-x-1/2 rounded-2xl border border-white/50 bg-white/80 p-2 shadow-lg backdrop-blur-md">
+                                    {item.children.map(child => (
+                                        <button
+                                            key={child.path}
+                                            type="button"
+                                            onClick={() => { navigate(child.path); setOpenDesktopDropdown(null); }}
+                                            className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
+                                                isActive(child.path) ? 'bg-primary text-white' : 'text-gray-600 hover:bg-white/70 hover:text-primary'
+                                            }`}
+                                        >
+                                            <child.icon size={14} />
+                                            <span>{child.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
                         <button
-                            key={link.path}
-                            onClick={() => navigate(link.path)}
-                            title={link.label}
+                            key={item.path}
+                            onClick={() => { navigate(item.path); setOpenDesktopDropdown(null); }}
+                            title={item.label}
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
-                                isActive(link.path)
+                                isActive(item.path)
                                     ? 'bg-primary text-white shadow-md'
                                     : 'text-gray-500 hover:bg-white/70 hover:text-primary'
                             }`}
                         >
-                            <link.icon size={14} />
-                            <span>{link.label}</span>
+                            <item.icon size={14} />
+                            <span>{item.label}</span>
                         </button>
                     ))}
 
@@ -131,18 +220,49 @@ const DashboardNavbar: React.FC = () => {
 
                     {mobileOpen && (
                         <div className="pb-3 px-3 space-y-0.5">
-                            {filteredLinks.map((link) => (
+                            {filteredItems.map((item) => 'children' in item ? (
+                                <div key={item.label}>
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleMobileGroup(item.label)}
+                                        aria-expanded={openMobileGroups.has(item.label)}
+                                        className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                                            isGroupActive(item.children) ? 'bg-primary text-white' : 'text-gray-700 hover:bg-white/60'
+                                        }`}
+                                    >
+                                        <item.icon size={16} />
+                                        <span className="flex-1 text-left">{item.label}</span>
+                                        <span aria-hidden="true">{openMobileGroups.has(item.label) ? '−' : '+'}</span>
+                                    </button>
+                                    {openMobileGroups.has(item.label) && (
+                                        <div className="ml-5 mt-1 space-y-0.5 border-l border-gray-200/70 pl-2">
+                                            {item.children.map(child => (
+                                                <button
+                                                    key={child.path}
+                                                    onClick={() => { navigate(child.path); setMobileOpen(false); }}
+                                                    className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                                                        isActive(child.path) ? 'bg-primary text-white' : 'text-gray-700 hover:bg-white/60'
+                                                    }`}
+                                                >
+                                                    <child.icon size={16} />
+                                                    <span>{child.label}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
                                 <button
-                                    key={link.path}
-                                    onClick={() => { navigate(link.path); setMobileOpen(false); }}
+                                    key={item.path}
+                                    onClick={() => { navigate(item.path); setMobileOpen(false); }}
                                     className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all ${
-                                        isActive(link.path)
+                                        isActive(item.path)
                                             ? 'bg-primary text-white'
                                             : 'text-gray-700 hover:bg-white/60'
                                     }`}
                                 >
-                                    <link.icon size={16} />
-                                    <span>{link.label}</span>
+                                    <item.icon size={16} />
+                                    <span>{item.label}</span>
                                 </button>
                             ))}
                             <div className="pt-2 mt-1 border-t border-gray-200/50">
