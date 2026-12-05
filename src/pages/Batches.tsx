@@ -174,6 +174,7 @@ const Batches: React.FC = () => {
     const handledBatchParam = useRef<string | null>(null);
     const [batches, setBatches] = useState<Batch[]>([]);
     const [loading, setLoading] = useState(true);
+    const [batchesLoaded, setBatchesLoaded] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterGrade, setFilterGrade] = useState('All');
     const [filterType, setFilterType] = useState('All');
@@ -199,7 +200,9 @@ const Batches: React.FC = () => {
                     getSupplierData('getAllRevenues'),
                     getSupplierData('getAllMasterTraceability'),
                 ]);
-                setBatches(batchesData.batches || []);
+                const loadedBatches = Array.isArray(batchesData?.batches) ? batchesData.batches : null;
+                setBatches(loadedBatches || []);
+                setBatchesLoaded(loadedBatches !== null);
                 setTraceabilityData(traceabilityRes.traceability || []);
                 setRevenues(revenueRes.revenues || []);
                 setMasterTraceability(masterTraceRes.masterTraceability || []);
@@ -277,6 +280,7 @@ const Batches: React.FC = () => {
     const showingTo = Math.min(tablePage * TABLE_PAGE_SIZE, filteredBatches.length);
 
     const standardBatches = batches.filter(b => b.qualityGrade === 'STANDARD').length;
+    const rejectBatches = batches.filter(b => b.qualityGrade === 'REJECT').length;
 
     if (loading) {
         return (
@@ -303,23 +307,61 @@ const Batches: React.FC = () => {
             <DashboardNavbar />
 
             {/* Hero */}
-            <Section className="flex items-center justify-center text-center min-h-[40vh] relative">
-                <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
-                            <FaBox className="inline mr-3 text-accent" />
-                            Quality Control Center
-                        </Typography>
+            <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                    <motion.div
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
+                        initial="hidden"
+                        animate="visible"
+                        variants={staggerContainer}
+                    >
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                            <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
+                                <FaBox className="inline mr-2 text-accent" aria-hidden="true" />
+                                Quality Control Center
+                            </Typography>
+                            <motion.h1
+                                className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
+                                variants={fadeIn}
+                                style={{ letterSpacing: '-0.03em' }}
+                            >
+                                Batch Management
+                            </motion.h1>
+                            <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
+                                Track every delivery, monitor quality metrics, and link batches to suppliers and financial records.
+                            </Typography>
+                            <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                                    <FaBox className="text-[10px]" aria-hidden="true" /> RCN &amp; Kernel
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium">
+                                    <FaCheckCircle className="text-[10px]" aria-hidden="true" /> Live data
+                                </span>
+                            </div>
+                        </motion.div>
+                        <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                            <GlassCard>
+                                <div className="mb-5 flex items-center justify-between gap-4">
+                                    <h2 className="text-2xl font-semibold text-text-dark">Batches at a glance</h2>
+                                    <FaChartBar className="text-xl text-accent/70" aria-hidden="true" />
+                                </div>
+                                <div className="space-y-3">
+                                    {[
+                                        { label: 'Total batches', value: totalBatches },
+                                        { label: 'Premium', value: premiumBatches },
+                                        { label: 'Standard', value: standardBatches },
+                                        { label: 'REJECT', value: rejectBatches },
+                                    ].map(item => (
+                                        <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0">
+                                            <span className="text-sm text-gray-600">{item.label}</span>
+                                            <span className="text-lg font-semibold text-text-dark">{batchesLoaded ? item.value : '—'}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </GlassCard>
+                        </motion.div>
                     </motion.div>
-                    <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
-                        Batch Management
-                    </motion.h1>
-                    <motion.div variants={fadeIn}>
-                        <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
-                            Track every delivery, monitor quality metrics, and link batches to suppliers and financial records.
-                        </Typography>
-                    </motion.div>
-                </motion.div>
+                </div>
             </Section>
 
             {/* Phase 2 Supply Intelligence Banner */}
