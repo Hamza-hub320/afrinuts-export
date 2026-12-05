@@ -571,8 +571,7 @@ const Workforce: React.FC = () => {
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
             <main className={`mx-auto max-w-7xl px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
-                {activeSection === 'Overview' ? (
-                    <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
                             <div className="text-center lg:text-left">
                                 <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-3">
@@ -614,14 +613,6 @@ const Workforce: React.FC = () => {
                             </GlassCard>
                             </div>
                         </div>
-                ) : <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
-                    <div>
-                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
-                        <h1 className="mt-1 font-display text-3xl md:text-4xl lg:text-5xl text-text-dark">Workforce</h1>
-                        <p className="mt-2 text-sm text-gray-600">Employee records for Odienné Farm</p>
-                    </div>
-                    <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur">HR workspace · Internal only</span>
-                </div>}
 
                 <div className={`mb-6 flex gap-2 overflow-x-auto pb-1 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`} role="tablist" aria-label="Workforce sections">
                     {sections.map(section => (
