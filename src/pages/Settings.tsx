@@ -14,6 +14,13 @@ import { auth } from '../services/firebase';
 import { updatePassword, reauthenticateWithCredential, EmailAuthProvider, signOut } from 'firebase/auth';
 import { useNavigate } from 'react-router-dom';
 
+const GlassCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <motion.div className="group relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 shadow-xl">
+        <div className="absolute inset-0 bg-gradient-to-b from-white/15 to-transparent opacity-40" />
+        <div className="relative z-10 p-6">{children}</div>
+    </motion.div>
+);
+
 const Settings: React.FC = () => {
     const { user } = useAuth();
     const [currentPassword, setCurrentPassword] = useState('');
@@ -59,18 +66,37 @@ const Settings: React.FC = () => {
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
 
-            <Section className="flex items-center justify-center text-center min-h-[30vh] relative">
-                <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div variants={fadeIn}>
+            <Section className="flex items-center min-h-[40vh] relative">
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                <motion.div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center" initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
                         <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                             <FaUser className="inline mr-3 text-accent" />
                             Account Settings
                         </Typography>
                     </motion.div>
-                    <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
+                    <motion.h1 className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
                         Profile & Security
                     </motion.h1>
+                    <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">Manage your profile, security and preferences.</Typography>
+                    <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium"><FaUser aria-hidden="true" />Your account</span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium"><FaCheckCircle aria-hidden="true" />Live data</span>
+                    </div>
+                    </motion.div>
+                    <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                        <GlassCard>
+                            <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-dark">Your account</h2><FaUser className="text-xl text-accent/70" aria-hidden="true" /></div>
+                            <div className="space-y-3">{[
+                                { label: 'Role', value: user ? (user.role || 'User') : '—' },
+                                { label: 'Last login', value: user ? (user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString() : 'Today') : '—' },
+                                { label: 'Email status', value: user ? (user.emailVerified ? 'Verified' : 'Pending') : '—' },
+                            ].map(item => <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0"><span className="text-sm text-gray-600">{item.label}</span><span className="text-lg font-semibold text-text-dark">{item.value}</span></div>)}</div>
+                        </GlassCard>
+                    </motion.div>
                 </motion.div>
+                </div>
             </Section>
 
             <Section className="py-6">

@@ -24,6 +24,12 @@ import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 
 const isDevelopment = import.meta.env.DEV;
 const COLORS = ['#5A7411', '#E04E00', '#A0C800', '#253746'];
+const GlassCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <motion.div className="group relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 shadow-xl">
+        <div className="absolute inset-0 bg-gradient-to-b from-white/15 to-transparent opacity-40" />
+        <div className="relative z-10 p-6">{children}</div>
+    </motion.div>
+);
 
 const InvestorPortal: React.FC = () => {
     const [farmStats, setFarmStats] = useState<any>(null);
@@ -46,6 +52,7 @@ const InvestorPortal: React.FC = () => {
     const [totalHarvestsRecorded, setTotalHarvestsRecorded] = useState<number>(0);
     const [cycleCompletionPercent, setCycleCompletionPercent] = useState<number>(0);
     const [blocksList, setBlocksList] = useState<any[]>([]);
+    const [investorDataLoaded, setInvestorDataLoaded] = useState(false);
 
     useEffect(() => {
         const fetchInvestorData = async () => {
@@ -86,6 +93,7 @@ const InvestorPortal: React.FC = () => {
                     netProfit: netProfitVal,
                     profitMargin: margin,
                 });
+                setInvestorDataLoaded(true);
 
                 // Expense breakdown for pie chart
                 const byCategory: Record<string, number> = {};
@@ -261,36 +269,55 @@ const InvestorPortal: React.FC = () => {
                 {/* Hero Section */}
                 <Section
                     fullHeight={false}
-                    className="flex items-center justify-center text-center min-h-[40vh] relative"
+                    className="flex items-center min-h-[40vh] relative"
                 >
+                    <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
                     <motion.div
-                        className="max-w-4xl px-6 sm:px-8 py-12"
+                        className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center"
                         initial="hidden"
                         animate="visible"
                         variants={staggerContainer}
                     >
-                        <motion.div variants={fadeIn}>
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                        <motion.div className="text-center lg:text-left" variants={fadeIn}>
                             <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                                 <FaChartBar className="inline mr-3 text-accent" />
                                 Investor Dashboard
                             </Typography>
                         </motion.div>
                         <motion.h1
-                            className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight"
+                            className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
                             variants={fadeIn}
                             style={{ letterSpacing: '-0.03em' }}
                         >
                             Real-Time Farm Performance
                         </motion.h1>
                         <motion.div variants={fadeIn}>
-                            <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
+                            <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
                                 Data-driven insights from our 35-hectare cashew farm in Odienné, Ivory Coast.
                             </Typography>
                         </motion.div>
-                        <motion.div variants={fadeIn} className="mt-4 text-sm text-text-dark/60">
+                        <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium"><FaChartBar aria-hidden="true" />Investor view</span>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium"><FaCheckCircle aria-hidden="true" />Live data</span>
+                        </div>
+                        <motion.div variants={fadeIn} className="mt-4 text-sm text-text-dark/60 text-center lg:text-left">
                             Last updated: {lastUpdated.toLocaleString()}
                         </motion.div>
+                        </motion.div>
+                        <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                            <GlassCard>
+                                <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-dark">Investor at a glance</h2><FaChartBar className="text-xl text-accent/70" aria-hidden="true" /></div>
+                                <div className="space-y-3">{[
+                                    { label: 'Total revenue', value: `${new Intl.NumberFormat('fr-FR').format(financials.totalRevenue)} FCFA` },
+                                    { label: 'Net profit', value: `${new Intl.NumberFormat('fr-FR').format(financials.netProfit)} FCFA` },
+                                    { label: 'Profit margin', value: `${financials.profitMargin.toFixed(1)}%` },
+                                    { label: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0 ? 'Blocks in Nursery' : 'Blocks Harvested', value: blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length === 0 ? `${blocksList.filter((b: any) => b.status === 'SEEDLING').length}/${blocksList.length}` : `${blocksList.filter((b: any) => b.status === 'HARVESTED').length}/${blocksList.filter((b: any) => b.status === 'PLANTED' || b.status === 'HARVESTED').length}` },
+                                ].map(item => <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0"><span className="text-sm text-gray-600">{item.label}</span><span className="text-lg font-semibold text-text-dark">{investorDataLoaded ? item.value : '—'}</span></div>)}</div>
+                            </GlassCard>
+                        </motion.div>
                     </motion.div>
+                    </div>
                 </Section>
 
                 {/* Executive Summary */}

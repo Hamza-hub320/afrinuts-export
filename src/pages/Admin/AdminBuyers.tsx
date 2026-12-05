@@ -98,6 +98,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
 
 const AdminBuyers: React.FC = () => {
     const [buyers, setBuyers] = useState<Buyer[]>([]);
+    const [buyersLoaded, setBuyersLoaded] = useState(false);
     const [allBatches, setAllBatches] = useState<BatchSummary[]>([]);
     const [allMasters, setAllMasters] = useState<MasterBatchSummary[]>([]);
     const [loading, setLoading] = useState(true);
@@ -149,6 +150,7 @@ const AdminBuyers: React.FC = () => {
             ]);
             const freshBuyers = buyersRes.buyers || [];
             setBuyers(freshBuyers);
+            setBuyersLoaded(Array.isArray(buyersRes.buyers));
             setAllBatches(batchesRes.batches || []);
             setAllMasters(mastersRes.masters || []);
             setBatchOwners(assignmentsRes.batchOwners || {});
@@ -409,27 +411,46 @@ const AdminBuyers: React.FC = () => {
             <DashboardNavbar />
 
             {/* ── Hero ──────────────────────────────────────── */}
-            <Section fullHeight={false} className="flex items-center justify-center text-center min-h-[38vh] relative">
-                <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div variants={fadeIn}>
+            <Section fullHeight={false} className="flex items-center min-h-[40vh] relative">
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                <motion.div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center" initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
                         <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                             <FaUsers className="inline mr-3 text-accent" />
                             Buyer Relations
                         </Typography>
                     </motion.div>
                     <motion.h1
-                        className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight"
+                        className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight"
                         variants={fadeIn}
                         style={{ letterSpacing: '-0.03em' }}
                     >
                         Buyer Management
                     </motion.h1>
                     <motion.div variants={fadeIn}>
-                        <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
+                        <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
                             Provision buyer accounts, grant portal access, and assign the exact batches or bulk shipments each buyer can see.
                         </Typography>
                     </motion.div>
+                    <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium"><FaUsers aria-hidden="true" />Buyer accounts</span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium"><FaCheckCircle aria-hidden="true" />Live data</span>
+                    </div>
+                    </motion.div>
+                    <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                        <GlassCard>
+                            <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-dark">Buyers at a glance</h2><FaUsers className="text-xl text-accent/70" aria-hidden="true" /></div>
+                            <div className="space-y-3">{[
+                                { label: 'Total buyers', value: intel.total },
+                                { label: 'Active', value: intel.active },
+                                { label: 'Never logged in', value: intel.neverLoggedIn },
+                                { label: 'Unassigned', value: intel.unassigned },
+                            ].map(item => <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0"><span className="text-sm text-gray-600">{item.label}</span><span className="text-lg font-semibold text-text-dark">{buyersLoaded ? item.value : '—'}</span></div>)}</div>
+                        </GlassCard>
+                    </motion.div>
                 </motion.div>
+                </div>
             </Section>
 
             <div className="dashboard-content container mx-auto px-4 py-6 relative z-10 max-w-6xl">

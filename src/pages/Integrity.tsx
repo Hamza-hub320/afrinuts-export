@@ -111,6 +111,7 @@ const Integrity: React.FC = () => {
     const [searchParams] = useSearchParams();
     const findingParam = searchParams.get('finding');
     const [findings, setFindings] = useState<Finding[]>([]);
+    const [findingsLoaded, setFindingsLoaded] = useState(false);
     const [users, setUsers] = useState<PortalUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -136,6 +137,7 @@ const Integrity: React.FC = () => {
             ]);
             if (!data || !Array.isArray(data.findings)) throw new Error('Could not load integrity findings.');
             setFindings(data.findings);
+            setFindingsLoaded(true);
             if (findingParam && data.findings.some((finding: Finding) => finding.firestoreId === findingParam)) {
                 setSelectedId(findingParam);
             }
@@ -234,23 +236,37 @@ const Integrity: React.FC = () => {
         <>
           <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
-            <Section fullHeight={false} className="flex items-center justify-center text-center min-h-[40vh] relative">
-                <motion.div className="max-w-4xl px-6 sm:px-8 py-12" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div variants={fadeIn}>
+            <Section fullHeight={false} className="flex items-center min-h-[40vh] relative">
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                <motion.div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center" initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
                         <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                             <FaShieldAlt className="inline mr-3 text-accent" />
                             Data Integrity
                         </Typography>
                     </motion.div>
-                    <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
+                    <motion.h1 className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
                         Integrity
                     </motion.h1>
                     <motion.div variants={fadeIn}>
-                        <Typography variant="lead" className="text-text-dark max-w-3xl mx-auto">
+                        <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">
                             Every integrity finding from Farm OS — open and resolved — with its full resolution history: who resolved it, when, and what was done. Counts, not a score: there is no headline health percentage on this page.
                         </Typography>
                     </motion.div>
+                    <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium"><FaShieldAlt aria-hidden="true" />Findings &amp; counts</span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium"><FaCheckCircle aria-hidden="true" />Live data</span>
+                    </div>
+                    </motion.div>
+                    <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                        <GlassCard>
+                            <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-dark">Integrity at a glance</h2><FaShieldAlt className="text-xl text-accent/70" aria-hidden="true" /></div>
+                            <div className="space-y-3">{statusCounts.map(item => <div key={item.status} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0"><span className="text-sm text-gray-600">{STATUS_LABEL[item.status]}</span><span className="text-lg font-semibold text-text-dark">{findingsLoaded ? item.count : '—'}</span></div>)}</div>
+                        </GlassCard>
+                    </motion.div>
                 </motion.div>
+                </div>
             </Section>
             <Section className="py-8">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6">

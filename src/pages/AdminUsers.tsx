@@ -18,6 +18,13 @@ import { fadeIn, staggerContainer } from '@/utils/animations';
 import { auth } from '../services/firebase';
 import {GiFarmer} from "react-icons/gi";
 
+const GlassCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <motion.div className="group relative overflow-hidden rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 shadow-xl">
+        <div className="absolute inset-0 bg-gradient-to-b from-white/15 to-transparent opacity-40" />
+        <div className="relative z-10 p-6">{children}</div>
+    </motion.div>
+);
+
 interface UserRecord {
     uid: string;
     email: string;
@@ -40,6 +47,7 @@ const normalizeBusinessRoles = (value: string) => [...new Set(value.split(',').m
 
 const AdminUsers: React.FC = () => {
     const [users, setUsers] = useState<UserRecord[]>([]);
+    const [usersLoaded, setUsersLoaded] = useState(false);
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState('');
     const [businessRoleDrafts, setBusinessRoleDrafts] = useState<Record<string, string>>({});
@@ -55,6 +63,7 @@ const AdminUsers: React.FC = () => {
             const data = await response.json();
             if (data.users) {
                 setUsers(data.users);
+                setUsersLoaded(Array.isArray(data.users));
                 setBusinessRoleDrafts(Object.fromEntries(data.users.map((user: UserRecord) => [user.uid, (user.businessRoles || []).join(', ')])));
             }
         } catch (error) {
@@ -164,18 +173,38 @@ const AdminUsers: React.FC = () => {
             <DashboardNavbar />
 
             {/* Hero */}
-            <Section className="flex items-center justify-center text-center min-h-[30vh] relative">
-                <motion.div className="max-w-4xl px-6 sm:px-8 py-8" initial="hidden" animate="visible" variants={staggerContainer}>
-                    <motion.div variants={fadeIn}>
+            <Section className="flex items-center min-h-[40vh] relative">
+                <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+                <motion.div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center" initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
+                    <motion.div className="text-center lg:text-left" variants={fadeIn}>
                         <Typography variant="subhead" className="uppercase tracking-widest text-primary mb-4">
                             <FaUserShield className="inline mr-3 text-accent" />
                             Admin Panel
                         </Typography>
                     </motion.div>
-                    <motion.h1 className="font-display text-4xl md:text-5xl lg:text-6xl text-text-dark mb-6 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
+                    <motion.h1 className="font-display text-3xl md:text-4xl lg:text-5xl text-text-dark mb-4 leading-tight" variants={fadeIn} style={{ letterSpacing: '-0.03em' }}>
                         User Management
                     </motion.h1>
+                    <Typography variant="lead" className="text-text-dark mb-6 text-base lg:text-lg max-w-lg mx-auto lg:mx-0">Manage user accounts, roles and access.</Typography>
+                    <div className="flex flex-wrap justify-center lg:justify-start gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full font-medium"><FaUserShield aria-hidden="true" />Roles &amp; access</span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs rounded-full font-medium"><FaCheckCircle aria-hidden="true" />Live data</span>
+                    </div>
+                    </motion.div>
+                    <motion.div className="mx-auto w-full max-w-md lg:ml-auto" variants={fadeIn}>
+                        <GlassCard>
+                            <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-dark">Users at a glance</h2><FaUsers className="text-xl text-accent/70" aria-hidden="true" /></div>
+                            <div className="space-y-3">{[
+                                { label: 'Total users', value: users.length },
+                                { label: 'Owners', value: users.filter(u => u.role === 'OWNER').length },
+                                { label: 'Active', value: users.length - users.filter(u => u.disabled).length },
+                                { label: 'Disabled', value: users.filter(u => u.disabled).length },
+                            ].map(item => <div key={item.label} className="flex items-center justify-between gap-4 border-b border-gray-200/60 pb-3 last:border-b-0 last:pb-0"><span className="text-sm text-gray-600">{item.label}</span><span className="text-lg font-semibold text-text-dark">{usersLoaded ? item.value : '—'}</span></div>)}</div>
+                        </GlassCard>
+                    </motion.div>
                 </motion.div>
+                </div>
             </Section>
 
             <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">

@@ -617,7 +617,7 @@ const Workforce: React.FC = () => {
                 ) : <div className={`mb-7 flex flex-wrap items-end justify-between gap-4 ${activeSection === 'Monthly payroll' ? 'print:hidden' : ''}`}>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary/65">People &amp; Operations</p>
-                        <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Workforce</h1>
+                        <h1 className="mt-1 font-display text-3xl md:text-4xl lg:text-5xl text-text-dark">Workforce</h1>
                         <p className="mt-2 text-sm text-gray-600">Employee records for Odienné Farm</p>
                     </div>
                     <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm backdrop-blur">HR workspace · Internal only</span>
