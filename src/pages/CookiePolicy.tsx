@@ -18,6 +18,7 @@ import {
     faGavel
 } from '@fortawesome/free-solid-svg-icons';
 import { motion } from 'framer-motion';
+import { Helmet } from 'react-helmet-async';
 import {fadeIn, staggerContainer} from "@/utils/animations";
 
 const CookiePolicy: React.FC = () => {
@@ -45,6 +46,11 @@ const CookiePolicy: React.FC = () => {
 
     return (
         <main>
+            <Helmet>
+                <title>Cookie Policy | AfriNuts Export</title>
+                <meta name="description" content="Read AfriNuts Export's cookie policy — how we use cookies on our website and how you can manage your preferences." />
+                <link rel="canonical" href="https://www.afrinutsexport.com/cookie-policy" />
+            </Helmet>
             {/* Cookies Policy Hero Section - Kept exactly the same */}
             <Section
                 fullHeight={false}

@@ -627,6 +627,7 @@ const TracePage: React.FC = () => {
             <Helmet>
                 <title>{displayTitle} | AfriNuts Traceability</title>
                 <meta name="description" content={`Traceability record for ${displayTitle}. View harvest data, quality metrics, GPS coordinates, and certification verification. Powered by AfriNuts Farm OS.`} />
+                <link rel="canonical" href="https://www.afrinutsexport.com/trace" />
             </Helmet>
 
             {/* HERO */}

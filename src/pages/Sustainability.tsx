@@ -16,7 +16,7 @@ import {
     FaUsers,
     FaVenus,
     FaChartLine,
-    FaGlobe, FaArrowDown, FaMobile, FaCheckCircle
+    FaGlobe, FaArrowDown, FaCheckCircle
 } from "react-icons/fa";
 
 import Section from '@/components/Section/Section';
@@ -163,9 +163,6 @@ const Sustainability: React.FC = () => {
                             >
                                 <FaArrowDown className="text-xs" />{t('hero.ctaExplore', 'Explore Our Practices')}
                             </button>
-                            <Link to="/farm-os" className="relative border border-primary/40 text-primary hover:bg-primary/5 px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center gap-1.5 bg-white/50 backdrop-blur-sm">
-                                <FaMobile className="text-xs" />{t('hero.ctaFarmOS', 'See Farm OS')}
-                            </Link>
                         </motion.div>
                     </motion.div>
 

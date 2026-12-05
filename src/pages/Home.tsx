@@ -457,9 +457,6 @@ const Home: React.FC = () => {
                     {t('internalLinks.wholesale')}
                     <FaArrowRight className="text-xs" />
                 </Link>
-                <Link to="/farm-os" className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent rounded-full text-sm font-medium transition-colors">
-                    {t('internalLinks.farmosLink', 'Powered by Farm OS')} <FaArrowRight className="text-[10px]" />
-                </Link>
             </div>
 
             {/* TRACEABILITY TEASER */}
