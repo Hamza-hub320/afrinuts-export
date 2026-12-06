@@ -288,6 +288,33 @@ function generateBuyerId(): string {
     return `buyer_${ts}_${rand}`;
 }
 
+async function getSaleOfferBatchDetails(fid: string, batchIds: string[]): Promise<any[]> {
+    return Promise.all(batchIds.map(async batchId => {
+        const [rcn, kernel] = await Promise.all([
+            db.collection('farms').doc(fid).collection('rcn_quality_batches')
+                .where('batchNumber', '==', batchId).limit(1).get(),
+            db.collection('farms').doc(fid).collection('kernel_quality_batches')
+                .where('batchNumber', '==', batchId).limit(1).get(),
+        ]);
+        const doc = rcn.docs[0] || kernel.docs[0];
+        if (!doc) return null;
+        const data = doc.data();
+        return {
+            batchId: data.batchNumber || batchId,
+            qualityGrade: data.qualityGrade ?? null,
+            korGPerKg: data.korGPerKg ?? null,
+            moistureContent: data.moistureContent ?? null,
+            nutCount: data.nutCountPerKg ?? null,
+            weightKg: Number(data.weightKg) || 0,
+            productType: data.productType ?? null,
+        };
+    })).then(rows => rows.filter(Boolean));
+}
+
+const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char] || char));
+
 function extractCountry(destination: string | undefined | null): string | null {
     if (!destination) return null;
     const parts = destination.split(',').map(p => p.trim()).filter(Boolean);
@@ -667,6 +694,126 @@ async function sendBuyerNotification(params: {
     }
 }
 
+async function sendSaleOfferEmail(params: {
+    to: string;
+    emailBounced: boolean;
+    buyerName: string;
+    offerId: string;
+    batches: any[];
+    pricePerKgFcfa: number;
+    totalWeightKg: number;
+    totalFcfa: number;
+    paymentTerms: string;
+}): Promise<{ ok: boolean; error?: string }> {
+    if (params.emailBounced) return { ok: false, error: 'email_bounced' };
+    if (!RESEND_API_KEY) return { ok: false, error: 'no_api_key' };
+
+    let magicLink = 'https://www.afrinutsexport.com/portal/login';
+    try {
+        const { getAuth } = await import('firebase-admin/auth');
+        const continueUrl = new URL('https://www.afrinutsexport.com/portal/auth/callback');
+        continueUrl.searchParams.set('redirect', `/portal/offer/${params.offerId}`);
+        continueUrl.searchParams.set('email', params.to);
+        magicLink = await getAuth().generateSignInWithEmailLink(params.to, {
+            url: continueUrl.toString(),
+            handleCodeInApp: true,
+        });
+    } catch (err) {
+        console.warn('Sale offer magic-link generation failed, falling back to /portal/login', err);
+    }
+
+    const batchRows = params.batches.map(batch => `
+        <tr>
+          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;font-family:ui-monospace,SFMono-Regular,monospace;color:#5A7411;">${escapeHtml(batch.batchId)}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.qualityGrade || '—')}</td>
+          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${batch.korGPerKg == null ? '—' : escapeHtml(batch.korGPerKg)} g/kg</td>
+          <td align="right" style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.weightKg)} kg</td>
+        </tr>`).join('');
+    const money = (value: number) => new Intl.NumberFormat('fr-FR').format(value);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+      <body style="margin:0;padding:0;background:#F5F5F5;font-family:'Inter',system-ui,-apple-system,sans-serif;color:#292524;">
+        <div style="padding:40px 20px;background:linear-gradient(145deg,#F5F5F5 0%,#DEDAD4 100%);">
+        <div style="max-width:540px;margin:0 auto;background:linear-gradient(135deg,rgba(90,116,17,0.05) 0%,rgba(224,78,0,0.05) 100%);border-radius:24px;border:2px solid rgba(90,116,17,0.2);overflow:hidden;box-shadow:0 20px 40px rgba(90,77,71,0.15);">
+          <div style="background:rgba(255,255,255,0.4);padding:32px 24px 24px;text-align:center;border-bottom:1px solid rgba(90,116,17,0.1);">
+            <img src="https://www.afrinutsexport.com/logo-email.webp" alt="AfriNuts Export" width="64" style="display:inline-block;width:64px;height:auto;margin-bottom:12px;border-radius:8px;" />
+            <h1 style="color:#5A7411;font-size:24px;font-weight:700;margin:0;letter-spacing:-0.5px;font-family:'Playfair Display',serif;">AfriNuts Export</h1>
+            <p style="color:#E04E00;font-size:11px;font-weight:700;margin:6px 0 0;text-transform:uppercase;letter-spacing:2px;">Buyer Portal</p>
+          </div>
+          <div style="padding:32px 24px;">
+            <h1 style="font-size:24px;margin:0 0 12px;color:#292524;">Sale offer from AfriNuts Export</h1>
+            <p style="line-height:1.6;color:#5A4D47;">Hello ${escapeHtml(params.buyerName)}, please review the agreed batches and terms below.</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px;">
+              <thead><tr style="color:#5A4D47;text-align:left;"><th style="padding:10px 8px;">Batch</th><th style="padding:10px 8px;">Grade</th><th style="padding:10px 8px;">KOR</th><th style="padding:10px 8px;text-align:right;">Weight</th></tr></thead>
+              <tbody>${batchRows}</tbody>
+            </table>
+            <div style="margin-top:18px;padding:18px;background:#fff;border:1px solid #DEDAD4;border-radius:12px;line-height:1.8;">
+              <div>Agreed price: <strong>${money(params.pricePerKgFcfa)} FCFA/kg</strong></div>
+              <div>Total weight: <strong>${money(params.totalWeightKg)} kg</strong></div>
+              <div>Derived total: <strong>${money(params.totalFcfa)} FCFA</strong></div>
+              <div style="margin-top:8px;">Payment terms: ${escapeHtml(params.paymentTerms)}</div>
+            </div>
+            <div style="margin-top:28px;text-align:center;"><a href="${escapeHtml(magicLink)}" style="display:inline-block;background:linear-gradient(90deg,#5A7411,#E04E00);color:#fff;text-decoration:none;padding:14px 32px;border-radius:100px;font-weight:700;">Review your offer →</a></div>
+            <p style="color:#8A7C74;font-size:12px;text-align:center;margin-top:24px;line-height:1.6;">This secure link is one-time use and expires in <strong>1 hour</strong>.</p>
+          </div>
+          <div style="background:rgba(255,255,255,0.4);padding:24px;text-align:center;border-top:1px solid rgba(90,116,17,0.1);color:#5A4D47;font-size:12px;">AfriNuts Export · Odienné, Côte d'Ivoire<br/><a href="https://www.afrinutsexport.com" style="color:#5A7411;text-decoration:none;font-weight:700;">www.afrinutsexport.com</a></div>
+        </div></div>
+      </body></html>`;
+
+    try {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, subject: 'Sale offer from AfriNuts Export', html }),
+        });
+        if (!res.ok) {
+            console.warn('Resend sale offer email error:', res.status, await res.text());
+            return { ok: false, error: `resend_${res.status}` };
+        }
+        return { ok: true };
+    } catch (err: any) {
+        console.warn('sendSaleOfferEmail failed:', err?.message);
+        return { ok: false, error: err?.message || 'unknown' };
+    }
+}
+
+async function sendOfferDecisionEmail(params: {
+    to: string;
+    status: 'ACCEPTED' | 'REJECTED';
+    buyerName: string;
+    offerId: string;
+    batchIds: string[];
+    pricePerKgFcfa: number;
+}): Promise<{ ok: boolean; error?: string }> {
+    if (!params.to || !RESEND_API_KEY) return { ok: false, error: params.to ? 'no_api_key' : 'missing_recipient' };
+    const accepted = params.status === 'ACCEPTED';
+    const subject = accepted ? 'Buyer accepted your sale offer' : 'Buyer rejected your sale offer';
+    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F5F5F5;font-family:Arial,sans-serif;color:#292524;">
+      <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #d8dfc8;border-radius:20px;overflow:hidden;">
+        <div style="padding:22px 28px;background:#5A7411;color:#fff;font-size:20px;font-weight:700;">AfriNuts Export</div>
+        <div style="padding:28px;"><h1 style="font-size:22px;margin:0 0 14px;">${escapeHtml(subject)}</h1>
+          <p><strong>${escapeHtml(params.buyerName)}</strong> ${accepted ? 'accepted' : 'rejected'} offer ${escapeHtml(params.offerId)}.</p>
+          <p>Batch IDs: ${params.batchIds.map(escapeHtml).join(', ')}</p>
+          <p>Agreed price: ${new Intl.NumberFormat('fr-FR').format(params.pricePerKgFcfa)} FCFA/kg</p>
+          <p style="color:#8A7C74;font-size:12px;">This is an automated sale-offer status email.</p>
+        </div>
+      </div></body></html>`;
+    try {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, subject, html }),
+        });
+        if (!res.ok) {
+            console.warn('Resend decision email error:', res.status, await res.text());
+            return { ok: false, error: `resend_${res.status}` };
+        }
+        return { ok: true };
+    } catch (err: any) {
+        console.warn('sendOfferDecisionEmail failed:', err?.message);
+        return { ok: false, error: err?.message || 'unknown' };
+    }
+}
+
 // ── Shared batch enrichment (used by single-batch and bulk paths) ──
 async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]> {
     if (batchNumbers.length === 0) return [];
@@ -874,6 +1021,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
             'admin_approveAssignment',
             'admin_rejectAssignment',
             'admin_withdrawAssignment',
+            'admin_createSaleOffer',
+            'admin_listSaleOffers',
             'admin_listPendingApprovals',
         ];
 
@@ -1070,6 +1219,115 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 });
 
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, rejected: true }) };
+            }
+
+            if (action === 'admin_createSaleOffer') {
+                if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+
+                const body = JSON.parse(event.body || '{}');
+                const buyerName = typeof body.buyerName === 'string' ? body.buyerName.trim() : '';
+                const buyerEmail = typeof body.buyerEmail === 'string' ? body.buyerEmail.trim().toLowerCase() : '';
+                const batchIds = Array.isArray(body.batchIds)
+                    ? [...new Set(body.batchIds.filter((id: unknown): id is string => typeof id === 'string').map(id => id.trim()).filter(Boolean))]
+                    : [];
+                const pricePerKgFcfa = body.pricePerKgFcfa;
+                const paymentTerms = typeof body.paymentTerms === 'string' ? body.paymentTerms.trim() : '';
+                if (!buyerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)
+                    || batchIds.length === 0 || typeof pricePerKgFcfa !== 'number' || !Number.isFinite(pricePerKgFcfa) || pricePerKgFcfa <= 0 || !paymentTerms) {
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_sale_offer' }) };
+                }
+
+                const batchDetails = await getSaleOfferBatchDetails(fid, batchIds);
+                if (batchDetails.length !== batchIds.length || batchDetails.some(batch => batch.qualityGrade === 'REJECT' || batch.productType !== 'RCN')) {
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_batch' }) };
+                }
+
+                const normalizedEmail = buyerEmail;
+                const buyersRef = db.collection('farms').doc(fid).collection('buyers');
+                const existingBuyerSnapshot = await buyersRef.where('email', '==', normalizedEmail).limit(1).get();
+                let buyerId: string;
+                let emailBounced = false;
+                if (!existingBuyerSnapshot.empty) {
+                    const buyerDoc = existingBuyerSnapshot.docs[0];
+                    buyerId = buyerDoc.id;
+                    emailBounced = buyerDoc.data().emailBounced === true;
+                } else {
+                    buyerId = generateBuyerId();
+                    await buyersRef.doc(buyerId).set({
+                        uid: '',
+                        email: normalizedEmail,
+                        companyName: buyerName,
+                        contactPerson: '',
+                        allowedBatchIds: [],
+                        allowedMasterBatchIds: [],
+                        isActive: true,
+                        createdAt: new Date().toISOString(),
+                        lastLoginAt: null,
+                        createdBy: viewerUid,
+                    });
+                }
+
+                const creator = await getUserProfile(viewerUid);
+                let createdByEmail = creator?.email || '';
+                if (!createdByEmail) {
+                    try {
+                        const { getAuth } = await import('firebase-admin/auth');
+                        createdByEmail = (await getAuth().getUser(viewerUid)).email || '';
+                    } catch (err) {
+                        console.warn('Could not resolve sale offer creator email:', err);
+                    }
+                }
+                const createdAt = new Date().toISOString();
+                const offerId = `OFFER-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+                const offer = {
+                    offerId,
+                    buyerId,
+                    buyerName,
+                    buyerEmail: normalizedEmail,
+                    batchIds,
+                    pricePerKgFcfa,
+                    paymentTerms,
+                    status: 'PENDING',
+                    createdBy: viewerUid,
+                    createdByName: creator?.name || 'Admin',
+                    createdByEmail,
+                    createdAt,
+                    decidedAt: null,
+                    decidedBy: null,
+                };
+                await db.collection('farms').doc(fid).collection('sale_offers').doc(offerId).set(offer);
+
+                const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.weightKg, 0);
+                const emailResult = await sendSaleOfferEmail({
+                    to: normalizedEmail,
+                    emailBounced,
+                    buyerName,
+                    offerId,
+                    batches: batchDetails,
+                    pricePerKgFcfa,
+                    totalWeightKg,
+                    totalFcfa: pricePerKgFcfa * totalWeightKg,
+                    paymentTerms,
+                });
+                return { statusCode: 200, headers, body: JSON.stringify({ success: true, offerId, emailSent: emailResult.ok }) };
+            }
+
+            if (action === 'admin_listSaleOffers') {
+                const snapshot = await db.collection('farms').doc(fid).collection('sale_offers')
+                    .orderBy('createdAt', 'desc').get();
+                const offers = await Promise.all(snapshot.docs.map(async doc => {
+                    const offer = doc.data();
+                    const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
+                    const totalWeightKg = batches.reduce((sum, batch) => sum + batch.weightKg, 0);
+                    return {
+                        ...offer,
+                        offerId: offer.offerId || doc.id,
+                        batches,
+                        totalWeightKg,
+                        totalFcfa: Number(offer.pricePerKgFcfa || 0) * totalWeightKg,
+                    };
+                }));
+                return { statusCode: 200, headers, body: JSON.stringify({ offers }) };
             }
 
             if (action === 'admin_withdrawAssignment') {
@@ -1712,6 +1970,86 @@ export const handler: Handler = async (event: HandlerEvent) => {
         // ── BUYER ACTIONS: require a buyer record ──────────────────
         const buyer = await getBuyerRecord(fid, viewerUid);
         if (!buyer) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_a_buyer' }) };
+
+        if (['getSaleOffer', 'acceptSaleOffer', 'rejectSaleOffer'].includes(action || '')) {
+            const roleDoc = await db.collection('users').doc(viewerUid).get();
+            const viewerRole = roleDoc.exists ? roleDoc.data()?.role : null;
+            if (['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER', 'WORKER'].includes(viewerRole)) {
+                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_a_buyer' }) };
+            }
+            if (event.httpMethod !== 'GET') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+
+            const offerId = typeof query.offerId === 'string' ? query.offerId.trim() : '';
+            if (!offerId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'offerId_required' }) };
+            const offerRef = db.collection('farms').doc(fid).collection('sale_offers').doc(offerId);
+            const offerDoc = await offerRef.get();
+            if (!offerDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'offer_not_found' }) };
+            const offer = offerDoc.data() || {};
+            if (String(offer.buyerEmail || '').toLowerCase() !== String(buyer.email || '').toLowerCase()) {
+                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            }
+
+            if (action === 'getSaleOffer') {
+                const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
+                const totalWeightKg = batches.reduce((sum, batch) => sum + batch.weightKg, 0);
+                return {
+                    statusCode: 200,
+                    headers,
+                    body: JSON.stringify({
+                        offer: {
+                            offerId: offer.offerId || offerDoc.id,
+                            buyerName: offer.buyerName,
+                            buyerEmail: offer.buyerEmail,
+                            batchIds: offer.batchIds || [],
+                            pricePerKgFcfa: offer.pricePerKgFcfa,
+                            paymentTerms: offer.paymentTerms,
+                            status: offer.status,
+                            createdAt: offer.createdAt,
+                            decidedAt: offer.decidedAt ?? null,
+                            batches,
+                            totalWeightKg,
+                            totalFcfa: Number(offer.pricePerKgFcfa || 0) * totalWeightKg,
+                        },
+                    }),
+                };
+            }
+
+            const nextStatus = action === 'acceptSaleOffer' ? 'ACCEPTED' : 'REJECTED';
+            const decidedAt = new Date().toISOString();
+            const result = await db.runTransaction(async transaction => {
+                const currentDoc = await transaction.get(offerRef);
+                if (!currentDoc.exists) return { error: 'offer_not_found' as const };
+                const current = currentDoc.data() || {};
+                if (String(current.buyerEmail || '').toLowerCase() !== String(buyer.email || '').toLowerCase()) {
+                    return { error: 'not_authorized' as const };
+                }
+                if (current.status !== 'PENDING') return { error: 'offer_already_decided' as const };
+                transaction.update(offerRef, { status: nextStatus, decidedAt, decidedBy: viewerUid });
+                return { offer: current };
+            });
+            if ('error' in result) {
+                const statusCode = result.error === 'offer_not_found' ? 404 : result.error === 'not_authorized' ? 403 : 409;
+                return { statusCode, headers, body: JSON.stringify({ error: result.error }) };
+            }
+
+            try {
+                await sendOfferDecisionEmail({
+                    to: result.offer.createdByEmail || '',
+                    status: nextStatus,
+                    buyerName: result.offer.buyerName || buyer.companyName,
+                    offerId,
+                    batchIds: result.offer.batchIds || [],
+                    pricePerKgFcfa: Number(result.offer.pricePerKgFcfa || 0),
+                });
+            } catch (err) {
+                console.warn('Offer decision notification failed (non-fatal):', err);
+            }
+            return {
+                statusCode: 200,
+                headers,
+                body: JSON.stringify({ success: true, accepted: nextStatus === 'ACCEPTED', rejected: nextStatus === 'REJECTED' }),
+            };
+        }
 
         if (action === 'confirmReceipt') {
             const roleDoc = await db.collection('users').doc(viewerUid).get();

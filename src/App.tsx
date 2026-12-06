@@ -9,6 +9,7 @@ import AccessibilityToolbar from './components/AccessibilityToolbar/Accessibilit
 import FeedbackButton from './components/FeedbackButton/FeedbackButton';
 import BuyerLogin from '@/pages/BuyerPortal/BuyerLogin';
 import BuyerDashboard from '@/pages/BuyerPortal/BuyerDashboard';
+import SaleOfferPage from '@/pages/BuyerPortal/SaleOfferPage';
 import { BuyerProtectedRoute } from '@/components/BuyerProtectedRoute';
 
 import i18n from './i18n';
@@ -217,6 +218,14 @@ function App(): ReactElement {
                                     element={
                                         <BuyerProtectedRoute>
                                             <BuyerDashboard />
+                                        </BuyerProtectedRoute>
+                                    }
+                                />
+                                <Route
+                                    path="/portal/offer/:offerId"
+                                    element={
+                                        <BuyerProtectedRoute>
+                                            <SaleOfferPage />
                                         </BuyerProtectedRoute>
                                     }
                                 />

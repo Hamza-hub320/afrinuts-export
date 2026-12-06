@@ -49,6 +49,18 @@ interface BatchSummary {
     korGPerKg: number | null;
     moistureContent: number | null;
     nutCount: number | null;
+    productType?: string;
+}
+
+interface SaleOfferSummary {
+    offerId: string;
+    buyerName: string;
+    batchIds: string[];
+    pricePerKgFcfa: number;
+    status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+    createdAt: string;
+    totalWeightKg: number;
+    totalFcfa: number;
 }
 
 interface MasterBatchSummary {
@@ -105,6 +117,7 @@ const AdminBuyers: React.FC = () => {
     const [buyersLoaded, setBuyersLoaded] = useState(false);
     const [allBatches, setAllBatches] = useState<BatchSummary[]>([]);
     const [allMasters, setAllMasters] = useState<MasterBatchSummary[]>([]);
+    const [saleOffers, setSaleOffers] = useState<SaleOfferSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -126,6 +139,15 @@ const AdminBuyers: React.FC = () => {
     const [childToMaster, setChildToMaster] = useState<Record<string, string>>({});
     const [lastNotified, setLastNotified] = useState<{ email: string; ok: boolean } | null>(null);
     const [withdrawTarget, setWithdrawTarget] = useState<{ buyerId: string; pendingId: string } | null>(null);
+    const [saleOfferOpen, setSaleOfferOpen] = useState(false);
+    const [saleOfferBuyerId, setSaleOfferBuyerId] = useState('');
+    const [saleOfferBuyerName, setSaleOfferBuyerName] = useState('');
+    const [saleOfferBuyerEmail, setSaleOfferBuyerEmail] = useState('');
+    const [saleOfferBatchIds, setSaleOfferBatchIds] = useState<string[]>([]);
+    const [saleOfferPrice, setSaleOfferPrice] = useState('');
+    const [saleOfferTerms, setSaleOfferTerms] = useState('');
+    const [saleOfferError, setSaleOfferError] = useState<string | null>(null);
+    const [saleOfferSaving, setSaleOfferSaving] = useState(false);
 
 
     const canActOn = (pending: any): { allowed: boolean; reason?: string } => {
@@ -155,11 +177,12 @@ const AdminBuyers: React.FC = () => {
 
     const loadData = async () => {
         try {
-            const [buyersRes, batchesRes, mastersRes, assignmentsRes] = await Promise.all([
+            const [buyersRes, batchesRes, mastersRes, assignmentsRes, offersRes] = await Promise.all([
                 getAdminData('admin_listBuyers'),
                 getAdminData('admin_listBatches'),
                 getAdminData('admin_listMasterBatches'),
                 getAdminData('admin_listAssignments'),
+                getAdminData('admin_listSaleOffers'),
             ]);
             const freshBuyers = buyersRes.buyers || [];
             setBuyers(freshBuyers);
@@ -169,6 +192,7 @@ const AdminBuyers: React.FC = () => {
             setBatchOwners(assignmentsRes.batchOwners || {});
             setMasterOwners(assignmentsRes.masterOwners || {});
             setChildToMaster(assignmentsRes.childToMaster || {});
+            setSaleOffers(offersRes.offers || []);
 
             // Sync the open Assign modal (if any) with fresh data
             if (assignBuyer) {
@@ -244,6 +268,65 @@ const AdminBuyers: React.FC = () => {
             setFormError(err.message || 'Failed to create buyer');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const resetSaleOfferForm = () => {
+        setSaleOfferBuyerId('');
+        setSaleOfferBuyerName('');
+        setSaleOfferBuyerEmail('');
+        setSaleOfferBatchIds([]);
+        setSaleOfferPrice('');
+        setSaleOfferTerms('');
+        setSaleOfferError(null);
+    };
+
+    const handleSaleOfferBuyerChange = (buyerId: string) => {
+        setSaleOfferBuyerId(buyerId);
+        const selectedBuyer = buyers.find(buyer => buyer.id === buyerId);
+        setSaleOfferBuyerName(selectedBuyer?.companyName || '');
+        setSaleOfferBuyerEmail(selectedBuyer?.email || '');
+    };
+
+    const saleOfferBatches = allBatches.filter(batch =>
+        batch.productType === 'RCN' && saleOfferBatchIds.includes(batch.batchId)
+    );
+    const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + (Number(batch.weightKg) || 0), 0);
+    const saleOfferTotalFcfa = (Number(saleOfferPrice) || 0) * saleOfferTotalWeightKg;
+    const saleOfferMoney = (amount: number) => new Intl.NumberFormat('fr-FR').format(amount);
+
+    const handleSendSaleOffer = async (event: React.FormEvent) => {
+        event.preventDefault();
+        setSaleOfferError(null);
+        if (!saleOfferBuyerName.trim() || !saleOfferBuyerEmail.trim() || saleOfferBatchIds.length === 0
+            || !Number.isFinite(Number(saleOfferPrice)) || Number(saleOfferPrice) <= 0 || !saleOfferTerms.trim()) {
+            setSaleOfferError('Complete all fields and select at least one batch.');
+            return;
+        }
+
+        setSaleOfferSaving(true);
+        try {
+            const result = await getAdminData('admin_createSaleOffer', {
+                buyerName: saleOfferBuyerName,
+                buyerEmail: saleOfferBuyerEmail,
+                batchIds: saleOfferBatchIds,
+                pricePerKgFcfa: Number(saleOfferPrice),
+                paymentTerms: saleOfferTerms,
+            });
+            setSaleOfferOpen(false);
+            resetSaleOfferForm();
+            await loadData();
+            setLastNotified({
+                email: result.emailSent
+                    ? `Sale offer sent to ${saleOfferBuyerEmail}`
+                    : 'Sale offer created, but the buyer email was not sent.',
+                ok: true,
+            });
+            setTimeout(() => setLastNotified(null), 6000);
+        } catch (err: any) {
+            setSaleOfferError(err?.message || 'Failed to send sale offer');
+        } finally {
+            setSaleOfferSaving(false);
         }
     };
 
@@ -639,6 +722,30 @@ const AdminBuyers: React.FC = () => {
                         </div>
                     </motion.div>
                 )}
+                {saleOffers.length > 0 && (
+                    <GlassCard className="mb-6">
+                        <div className="flex items-center justify-between gap-3 mb-4">
+                            <Typography variant="h4" className="font-semibold text-primary">Sale offers</Typography>
+                            <span className="text-xs text-gray-500">{saleOffers.length} sent</span>
+                        </div>
+                        <div className="space-y-2">
+                            {saleOffers.map(offer => (
+                                <div key={offer.offerId} className="rounded-xl border border-gray-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-semibold text-primary truncate">{offer.buyerName}</div>
+                                        <div className="text-xs text-gray-600 break-words">{(offer.batchIds || []).join(', ')}</div>
+                                        <div className="text-xs text-gray-500 mt-1">{saleOfferMoney(Number(offer.pricePerKgFcfa) || 0)} FCFA/kg · {relativeTime(offer.createdAt)}</div>
+                                    </div>
+                                    <span className={`w-fit px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide ${
+                                        offer.status === 'ACCEPTED' ? 'bg-green-100 text-green-700' : offer.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                                    }`}>
+                                        {offer.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </GlassCard>
+                )}
                 {(intel.unassigned > 0 || intel.neverLoggedIn > 0 || (intel.topBuyer && (intel.topBuyer.allowedBatchCount + intel.topBuyer.allowedMasterCount) > 0)) && (
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
@@ -693,6 +800,12 @@ const AdminBuyers: React.FC = () => {
                     </motion.div>
                 )}
 
+                {lastNotified && (
+                    <div className={`mb-4 rounded-xl border p-3 text-sm ${lastNotified.ok ? 'border-purple-200 bg-purple-50 text-purple-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
+                        {lastNotified.ok ? lastNotified.email : 'Error — check logs'}
+                    </div>
+                )}
+
                 {/* ── Actions row (Create + Search) ─────────── */}
                 <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mb-6">
                     <div className="relative flex-1 max-w-md">
@@ -705,12 +818,22 @@ const AdminBuyers: React.FC = () => {
                             className="w-full pl-11 pr-4 py-3 rounded-full border border-gray-300 bg-white/70 backdrop-blur-sm text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                     </div>
-                    <button
-                        onClick={() => { setCreateOpen(true); setFormError(null); setFormEmail(''); setFormCompany(''); setFormContact(''); }}
-                        className="flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-accent text-white px-5 py-3 rounded-full font-medium shadow-md hover:shadow-lg transition text-sm"
-                    >
-                        <FaUserPlus /> Create Buyer
-                    </button>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                        {['OWNER', 'CEO', 'MANAGER'].includes(user?.role || '') && (
+                            <button
+                                onClick={() => { resetSaleOfferForm(); setSaleOfferOpen(true); }}
+                                className="flex items-center justify-center gap-2 border border-primary bg-white text-primary px-5 py-3 rounded-full font-medium hover:bg-primary/5 transition text-sm"
+                            >
+                                New Sale Offer
+                            </button>
+                        )}
+                        <button
+                            onClick={() => { setCreateOpen(true); setFormError(null); setFormEmail(''); setFormCompany(''); setFormContact(''); }}
+                            className="flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-accent text-white px-5 py-3 rounded-full font-medium shadow-md hover:shadow-lg transition text-sm"
+                        >
+                            <FaUserPlus /> Create Buyer
+                        </button>
+                    </div>
                 </div>
 
                 {/* ── Buyers list ───────────────────────────── */}
@@ -959,6 +1082,136 @@ const AdminBuyers: React.FC = () => {
                                         </button>
                                         <button type="submit" disabled={saving} className="flex-1 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
                                             {saving ? 'Creating...' : 'Create Buyer'}
+                                        </button>
+                                    </div>
+                                </form>
+                            </Dialog.Panel>
+                        </div>
+                    </div>
+                </Dialog>
+            </Transition.Root>
+
+            {/* ── New Sale Offer Modal ─────────────────────── */}
+            <Transition.Root show={saleOfferOpen} as={Fragment}>
+                <Dialog as="div" className="relative z-50" onClose={() => setSaleOfferOpen(false)}>
+                    <Transition.Child as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
+                        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+                    </Transition.Child>
+                    <div className="fixed inset-0 z-50 overflow-y-auto">
+                        <div className="flex min-h-full items-center justify-center p-4">
+                            <Dialog.Panel className="w-full max-w-2xl bg-white rounded-2xl shadow-xl p-6">
+                                <div className="flex justify-between items-center mb-5">
+                                    <div>
+                                        <Dialog.Title className="text-xl font-semibold text-primary">New Sale Offer</Dialog.Title>
+                                        <p className="text-sm text-gray-500 mt-1">Agree the batches, price and payment terms with the buyer.</p>
+                                    </div>
+                                    <button type="button" onClick={() => setSaleOfferOpen(false)} className="text-gray-400 hover:text-gray-600" aria-label="Close sale offer">
+                                        <FaTimes />
+                                    </button>
+                                </div>
+                                <form onSubmit={handleSendSaleOffer} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Buyer</label>
+                                        <select
+                                            value={saleOfferBuyerId}
+                                            onChange={event => handleSaleOfferBuyerChange(event.target.value)}
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                        >
+                                            <option value="">New buyer</option>
+                                            {buyers.map(buyer => <option key={buyer.id} value={buyer.id}>{buyer.companyName} · {buyer.email}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Buyer name *</label>
+                                            <input
+                                                type="text"
+                                                value={saleOfferBuyerName}
+                                                onChange={event => setSaleOfferBuyerName(event.target.value)}
+                                                required
+                                                placeholder="Buyer company or trading name"
+                                                className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Buyer email *</label>
+                                            <input
+                                                type="email"
+                                                value={saleOfferBuyerEmail}
+                                                onChange={event => setSaleOfferBuyerEmail(event.target.value)}
+                                                required
+                                                placeholder="procurement@buyer.com"
+                                                className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <label className="block text-sm font-medium text-gray-700">Batches *</label>
+                                            <span className="text-xs text-gray-500">RCN batches · select at least one</span>
+                                        </div>
+                                        <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
+                                            {allBatches.filter(batch => batch.productType === 'RCN').length === 0 ? (
+                                                <p className="p-4 text-sm text-gray-500">No RCN batches available.</p>
+                                            ) : allBatches.filter(batch => batch.productType === 'RCN').map(batch => {
+                                                const selected = saleOfferBatchIds.includes(batch.batchId);
+                                                return (
+                                                    <label key={batch.id} className={`flex items-center gap-3 p-3 cursor-pointer ${selected ? 'bg-primary/5' : 'hover:bg-gray-50'}`}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selected}
+                                                            onChange={() => setSaleOfferBatchIds(current => selected
+                                                                ? current.filter(id => id !== batch.batchId)
+                                                                : [...current, batch.batchId])}
+                                                            className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                                        />
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block font-mono text-sm font-medium text-gray-900 truncate">{batch.batchId}</span>
+                                                            <span className="block text-xs text-gray-500">
+                                                                {batch.processingDate ? new Date(batch.processingDate).toLocaleDateString() : '—'} · {batch.qualityGrade} · KOR {batch.korGPerKg ?? '—'} g/kg · {(Number(batch.weightKg || 0) / 1000).toFixed(1)}T
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Agreed price (FCFA/kg) *</label>
+                                        <input
+                                            type="number"
+                                            min="0.01"
+                                            step="any"
+                                            value={saleOfferPrice}
+                                            onChange={event => setSaleOfferPrice(event.target.value)}
+                                            required
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            placeholder="Price per kilogram"
+                                        />
+                                        <p className="mt-2 text-sm text-gray-600">
+                                            Total: {saleOfferPrice || '0'} × {saleOfferMoney(saleOfferTotalWeightKg)} kg = {saleOfferMoney(saleOfferTotalFcfa)} FCFA
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Payment terms *</label>
+                                        <textarea
+                                            value={saleOfferTerms}
+                                            onChange={event => setSaleOfferTerms(event.target.value)}
+                                            required
+                                            rows={3}
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            placeholder="Describe the agreed payment terms"
+                                        />
+                                    </div>
+                                    {saleOfferError && (
+                                        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                                            <Typography variant="small" className="text-red-700 text-xs">{saleOfferError}</Typography>
+                                        </div>
+                                    )}
+                                    <div className="flex gap-2 pt-2">
+                                        <button type="button" onClick={() => setSaleOfferOpen(false)} className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium">Cancel</button>
+                                        <button type="submit" disabled={saleOfferSaving} className="flex-1 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                                            {saleOfferSaving ? 'Sending...' : 'Send offer'}
                                         </button>
                                     </div>
                                 </form>

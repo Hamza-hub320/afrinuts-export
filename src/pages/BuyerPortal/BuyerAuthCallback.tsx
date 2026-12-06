@@ -18,7 +18,9 @@ const BuyerAuthCallback: React.FC = () => {
     const [errorMessage, setErrorMessage] = useState('');
 
     const rawRedirect = searchParams.get('redirect') || '/portal';
-    const redirectPath = ALLOWED_REDIRECTS.includes(rawRedirect) ? rawRedirect : '/portal';
+    const redirectPath = ALLOWED_REDIRECTS.includes(rawRedirect) || rawRedirect.startsWith('/portal/offer/')
+        ? rawRedirect
+        : '/portal';
     const isStaffRedirect = redirectPath === '/dashboard/buyers';
 
     const handleSignIn = async () => {

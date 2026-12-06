@@ -219,6 +219,7 @@ export const getAdminData = async (action: string, params?: any) => {
         'admin_approveAssignment',
         'admin_rejectAssignment',
         'admin_withdrawAssignment',
+        'admin_createSaleOffer',
     ];
 
     // 👇 use the array — this is the fix
