@@ -9,6 +9,7 @@ import {
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import ConfirmDialog, { type ConfirmDialogProps } from '@/components/ConfirmDialog';
 import Section from '@/components/Section/Section';
 import { Typography } from '@/components/Typography/Typography';
 import { useAuth } from '@/contexts/AuthContext';
@@ -59,6 +60,7 @@ type QueueItem = {
     date: number;
     validatedAt: number | null;
 };
+type PendingConfirmation = Pick<ConfirmDialogProps, 'title' | 'message' | 'confirmLabel' | 'onConfirm'>;
 
 type ProgrammeDetail = {
     programme: Programme;
@@ -306,6 +308,7 @@ const Compliance: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [validatingId, setValidatingId] = useState<string | null>(null);
+    const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
     const [publishing, setPublishing] = useState(false);
     const [publishingPublic, setPublishingPublic] = useState(false);
     const [view, setView] = useState<'compliance' | 'sustainability'>('compliance');
@@ -468,6 +471,15 @@ const Compliance: React.FC = () => {
         }
     };
 
+    const requestValidation = (item: QueueItem) => {
+        setConfirmation({
+            title: 'Confirm validation',
+            message: 'Are you sure you want to validate this record? This cannot be undone.',
+            confirmLabel: 'Validate',
+            onConfirm: () => { void handleValidate(item); },
+        });
+    };
+
     const handlePublish = async () => {
         if (!certificationId) return;
         setPublishing(true);
@@ -515,6 +527,18 @@ const Compliance: React.FC = () => {
     return (
         <div className="min-h-screen relative overflow-hidden pt-[40px]">
             <DashboardNavbar />
+            <ConfirmDialog
+                isOpen={!!confirmation}
+                title={confirmation?.title ?? ''}
+                message={confirmation?.message ?? ''}
+                confirmLabel={confirmation?.confirmLabel ?? 'Confirm'}
+                onCancel={() => setConfirmation(null)}
+                onConfirm={() => {
+                    const action = confirmation?.onConfirm;
+                    setConfirmation(null);
+                    action?.();
+                }}
+            />
             <Section className="relative py-8 sm:py-10">
                 <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
                     <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
@@ -776,7 +800,7 @@ const Compliance: React.FC = () => {
                                                         <td className="py-3 pr-4">{item.recordType}</td>
                                                         <td className="py-3 pr-4">{item.result ? <StatusPill status={item.result} /> : '—'}</td>
                                                         <td className="py-3 pr-4">{formatDate(item.date)}</td>
-                                                        <td className="py-3">{canValidate && <button disabled={validatingId === item.docId} onClick={() => void handleValidate(item)} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-accent disabled:cursor-wait disabled:opacity-60">{validatingId === item.docId ? 'Validating…' : 'Validate'}</button>}</td>
+                                                        <td className="py-3">{canValidate && <button disabled={validatingId === item.docId} onClick={() => requestValidation(item)} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-accent disabled:cursor-wait disabled:opacity-60">{validatingId === item.docId ? 'Validating…' : 'Validate'}</button>}</td>
                                                     </tr>
                                                 ))}</tbody>
                                             </table>

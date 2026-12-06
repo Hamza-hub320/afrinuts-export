@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FaArrowRight, FaShip } from 'react-icons/fa';
 import { GlassCard } from '@/components/buyer/GlassCard';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { JourneyRoute } from '@/components/buyer/JourneyRoute';
 import { buildBulkRouteSteps } from '@/components/buyer/buildBulkRouteSteps';
 import { getBuyerPortalData } from '@/services/api';
@@ -29,6 +30,7 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
     const [receivedAt, setReceivedAt] = useState<number | null>(master.receivedAt || null);
     const [savingReceipt, setSavingReceipt] = useState(false);
     const [receiptMessage, setReceiptMessage] = useState('');
+    const [receiptConfirmationOpen, setReceiptConfirmationOpen] = useState(false);
 
     useEffect(() => setReceivedAt(master.receivedAt || null), [master.masterBatchNumber, master.receivedAt]);
 
@@ -62,6 +64,17 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
 
     return (
         <div className="space-y-4">
+            <ConfirmDialog
+                isOpen={receiptConfirmationOpen}
+                title="Confirm receipt"
+                message="Are you sure you want to confirm receipt of this shipment? This cannot be undone."
+                confirmLabel="Confirm receipt"
+                onCancel={() => setReceiptConfirmationOpen(false)}
+                onConfirm={() => {
+                    setReceiptConfirmationOpen(false);
+                    void confirmReceipt();
+                }}
+            />
             <GlassCard icon={FaShip} title={master.shipmentName || master.masterBatchNumber} subtitle={`${master.masterBatchNumber} · ${batches.length} ${batches.length === 1 ? 'batch' : 'batches'}`}>
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
                     <span>Destination: {master.destination || '—'}</span>
@@ -75,7 +88,7 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
                 subtitle={bulkSubtitle}
                 arrivalAction={departed && !received && (
                     <div className="mt-2">
-                        <button type="button" onClick={confirmReceipt} disabled={savingReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
+                        <button type="button" onClick={() => setReceiptConfirmationOpen(true)} disabled={savingReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
                             {savingReceipt ? 'Confirming…' : 'Confirm receipt'} <FaArrowRight />
                         </button>
                         {receiptMessage && <p role="status" className="mt-1 text-[10px] text-gray-600">{receiptMessage}</p>}

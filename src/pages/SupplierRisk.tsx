@@ -9,6 +9,7 @@ import {
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import ConfirmDialog, { type ConfirmDialogProps } from '@/components/ConfirmDialog';
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import { getSupplierData } from '../services/api';
@@ -29,6 +30,7 @@ interface Supplier {
 
 type SeverityFilter = 'all' | 'critical' | 'high' | 'medium' | 'low';
 type SortMode = 'severity' | 'trust_asc' | 'trust_desc' | 'name_asc' | 'flags_desc';
+type PendingConfirmation = Pick<ConfirmDialogProps, 'title' | 'message' | 'confirmLabel' | 'onConfirm'>;
 
 const PAGE_SIZE = 4;
 
@@ -66,6 +68,7 @@ const SupplierRisk: React.FC = () => {
 
     const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
+    const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
 
     const fetchAll = async () => {
         try {
@@ -237,6 +240,18 @@ const SupplierRisk: React.FC = () => {
         }
     };
 
+    const requestDisputeResolution = (disputeId: string, resolution: 'UPHELD' | 'REJECTED') => {
+        const upheld = resolution === 'UPHELD';
+        setConfirmation({
+            title: upheld ? 'Confirm upheld' : 'Confirm rejection',
+            message: upheld
+                ? 'Are you sure you want to uphold this dispute? This cannot be undone.'
+                : 'Are you sure you want to reject this dispute? This cannot be undone.',
+            confirmLabel: upheld ? 'Uphold' : 'Reject',
+            onConfirm: () => { void handleResolveDispute(disputeId, resolution); },
+        });
+    };
+
     const handleRecalculate = async () => {
         if (!selected || !selectedTrust) return;
         setActionLoading(true);
@@ -282,6 +297,18 @@ const SupplierRisk: React.FC = () => {
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
+            <ConfirmDialog
+                isOpen={!!confirmation}
+                title={confirmation?.title ?? ''}
+                message={confirmation?.message ?? ''}
+                confirmLabel={confirmation?.confirmLabel ?? 'Confirm'}
+                onCancel={() => setConfirmation(null)}
+                onConfirm={() => {
+                    const action = confirmation?.onConfirm;
+                    setConfirmation(null);
+                    action?.();
+                }}
+            />
 
             {/* HERO */}
             <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
@@ -886,14 +913,14 @@ const SupplierRisk: React.FC = () => {
                                                                     <div className="flex gap-1.5">
                                                                         <button
                                                                             disabled={actionLoading}
-                                                                            onClick={() => handleResolveDispute(key, 'UPHELD')}
+                                                                            onClick={() => requestDisputeResolution(key, 'UPHELD')}
                                                                             className="flex-1 px-2 py-1 bg-green-600 text-white text-[10px] rounded-full hover:bg-green-700 disabled:opacity-50 transition-colors"
                                                                         >
                                                                             Upheld
                                                                         </button>
                                                                         <button
                                                                             disabled={actionLoading}
-                                                                            onClick={() => handleResolveDispute(key, 'REJECTED')}
+                                                                            onClick={() => requestDisputeResolution(key, 'REJECTED')}
                                                                             className="flex-1 px-2 py-1 bg-gray-500 text-white text-[10px] rounded-full hover:bg-gray-600 disabled:opacity-50 transition-colors"
                                                                         >
                                                                             Rejected

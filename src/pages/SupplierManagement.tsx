@@ -12,6 +12,7 @@ import {
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import ConfirmDialog, { type ConfirmDialogProps } from '@/components/ConfirmDialog';
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import {
@@ -105,6 +106,8 @@ interface QualityBatch {
     verifiedAt?: number;
 }
 
+type PendingConfirmation = Pick<ConfirmDialogProps, 'title' | 'message' | 'confirmLabel' | 'onConfirm'>;
+
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
     <motion.div
         className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
@@ -162,6 +165,7 @@ const SupplierManagement: React.FC = () => {
     const [pendingInspections, setPendingInspections] = useState<any[]>([]);
     const [openDisputes, setOpenDisputes] = useState<any[]>([]);
     const [correctedValues, setCorrectedValues] = useState<Record<string, string>>({});
+    const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
 
     const [isRecalculating, setIsRecalculating] = useState(false);
     const [commitmentsShown, setCommitmentsShown] = useState(10);
@@ -302,6 +306,27 @@ const SupplierManagement: React.FC = () => {
         } catch (error) {
             console.error('Failed to resolve dispute:', error);
         }
+    };
+
+    const requestValidation = (collection: 'supplier_commitments' | 'supplier_inspections', docId: string) => {
+        setConfirmation({
+            title: 'Confirm validation',
+            message: 'Are you sure you want to validate this record? This cannot be undone.',
+            confirmLabel: 'Validate',
+            onConfirm: () => { void handleValidate(collection, docId); },
+        });
+    };
+
+    const requestDisputeResolution = (disputeId: string, resolution: 'UPHELD' | 'REJECTED') => {
+        const upheld = resolution === 'UPHELD';
+        setConfirmation({
+            title: upheld ? 'Confirm upheld' : 'Confirm rejection',
+            message: upheld
+                ? 'Are you sure you want to uphold this dispute? This cannot be undone.'
+                : 'Are you sure you want to reject this dispute? This cannot be undone.',
+            confirmLabel: upheld ? 'Uphold' : 'Reject',
+            onConfirm: () => { void handleResolveDispute(disputeId, resolution); },
+        });
     };
 
     // ---- Block 1: openSupplierDetail (verbatim) ----
@@ -454,6 +479,18 @@ const SupplierManagement: React.FC = () => {
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
+            <ConfirmDialog
+                isOpen={!!confirmation}
+                title={confirmation?.title ?? ''}
+                message={confirmation?.message ?? ''}
+                confirmLabel={confirmation?.confirmLabel ?? 'Confirm'}
+                onCancel={() => setConfirmation(null)}
+                onConfirm={() => {
+                    const action = confirmation?.onConfirm;
+                    setConfirmation(null);
+                    action?.();
+                }}
+            />
 
             {/* 1. Hero Header */}
             <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>
@@ -622,7 +659,7 @@ const SupplierManagement: React.FC = () => {
                                                         </p>
                                                     </div>
                                                     <button
-                                                        onClick={() => handleValidate('supplier_commitments', c.firestoreId)}
+                                                        onClick={() => requestValidation('supplier_commitments', c.firestoreId)}
                                                         className="px-3 py-1.5 bg-primary text-white text-xs font-medium rounded-full hover:bg-dark-orange transition-colors flex-shrink-0"
                                                     >Validate</button>
                                                 </div>
@@ -655,7 +692,7 @@ const SupplierManagement: React.FC = () => {
                                                         </p>
                                                     </div>
                                                     <button
-                                                        onClick={() => handleValidate('supplier_inspections', i.firestoreId)}
+                                                        onClick={() => requestValidation('supplier_inspections', i.firestoreId)}
                                                         className="px-3 py-1.5 bg-primary text-white text-xs font-medium rounded-full hover:bg-dark-orange transition-colors flex-shrink-0"
                                                     >Validate</button>
                                                 </div>
@@ -712,11 +749,11 @@ const SupplierManagement: React.FC = () => {
                                         </div>
                                         <div className="flex gap-2 flex-shrink-0">
                                             <button
-                                                onClick={() => handleResolveDispute(d.id, 'UPHELD')}
+                                                onClick={() => requestDisputeResolution(d.id, 'UPHELD')}
                                                 className="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded-full hover:bg-green-700"
                                             >Upheld</button>
                                             <button
-                                                onClick={() => handleResolveDispute(d.id, 'REJECTED')}
+                                                onClick={() => requestDisputeResolution(d.id, 'REJECTED')}
                                                 className="px-3 py-1.5 bg-gray-500 text-white text-xs font-medium rounded-full hover:bg-gray-600"
                                             >Rejected</button>
                                         </div>
