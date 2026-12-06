@@ -8,6 +8,7 @@ import {
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import { getSupplierData } from '../services/api';
@@ -69,6 +70,7 @@ const SupplierDevelopmentPage: React.FC = () => {
     const [inspectionTasks, setInspectionTasks] = useState<InspectionTask[]>([]);
     const [doneModalTarget, setDoneModalTarget] = useState<InspectionTask | null>(null);
     const [doneSelectedReInspectionId, setDoneSelectedReInspectionId] = useState('');
+    const [markDoneConfirmationActionId, setMarkDoneConfirmationActionId] = useState<string | null>(null);
 
     const [reassigningTaskId, setReassigningTaskId] = useState<string | null>(null);
     const [reassignValue, setReassignValue] = useState('');
@@ -285,6 +287,10 @@ const SupplierDevelopmentPage: React.FC = () => {
         }
     };
 
+    const requestMarkDone = (actionId: string) => {
+        setMarkDoneConfirmationActionId(actionId);
+    };
+
     const handleInspectionTaskDone = async () => {
         if (!doneModalTarget || !doneSelectedReInspectionId) return;
         try {
@@ -353,6 +359,18 @@ const SupplierDevelopmentPage: React.FC = () => {
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
+            <ConfirmDialog
+                isOpen={!!markDoneConfirmationActionId}
+                title="Confirm mark as done"
+                message="Are you sure you want to mark this action as done? This cannot be undone."
+                confirmLabel="Mark done"
+                onCancel={() => setMarkDoneConfirmationActionId(null)}
+                onConfirm={() => {
+                    const actionId = markDoneConfirmationActionId;
+                    setMarkDoneConfirmationActionId(null);
+                    if (actionId) void handleMarkDone(actionId);
+                }}
+            />
 
             {/* HERO */}
             <Section className="flex items-center justify-center min-h-[40vh]" animate={false}>
@@ -757,7 +775,7 @@ const SupplierDevelopmentPage: React.FC = () => {
                                                                         {' · Logged by '}{action.givenBy}</span>
 
                                                                     {!isDone ? (
-                                                                        <button onClick={() => handleMarkDone(action.id)} className="ml-2 px-2 py-0.5 bg-gray-200 text-gray-700 rounded-full text-[9px] hover:bg-gray-300">
+                                                                        <button onClick={() => requestMarkDone(action.id)} className="ml-2 px-2 py-0.5 bg-gray-200 text-gray-700 rounded-full text-[9px] hover:bg-gray-300">
                                                                             Mark DONE
                                                                         </button>
                                                                     ) : (

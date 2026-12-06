@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { motion } from 'framer-motion';
 import { FaCheckCircle, FaEdit, FaMoneyBillWave, FaPlus, FaPrint, FaSearch, FaUserCheck, FaUserPlus, FaUserTimes, FaUsers } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import ConfirmDialog, { type ConfirmDialogProps } from '@/components/ConfirmDialog';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { Typography } from '@/components/Typography/Typography';
 import { useAuth } from '../contexts/AuthContext';
@@ -44,6 +45,8 @@ type LeaveRequest = {
     approvedByName?: string;
     reason?: string;
 };
+
+type PendingConfirmation = Pick<ConfirmDialogProps, 'title' | 'message' | 'confirmLabel' | 'onConfirm'>;
 
 type PayrollRow = {
     employee: Employee;
@@ -205,6 +208,7 @@ const Workforce: React.FC = () => {
     const [leaveLoading, setLeaveLoading] = useState(false);
     const [leaveSaving, setLeaveSaving] = useState(false);
     const [leaveError, setLeaveError] = useState('');
+    const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
     const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
     const [leaveType, setLeaveType] = useState<'ANNUAL' | 'MEDICAL'>('ANNUAL');
     const [leaveStartDate, setLeaveStartDate] = useState('');
@@ -498,6 +502,18 @@ const Workforce: React.FC = () => {
         }
     };
 
+    const requestLeaveDecision = (request: LeaveRequest, decision: 'APPROVED' | 'REJECTED') => {
+        const approved = decision === 'APPROVED';
+        setConfirmation({
+            title: approved ? 'Confirm approval' : 'Confirm rejection',
+            message: approved
+                ? 'Are you sure you want to approve this leave request? This cannot be undone.'
+                : 'Are you sure you want to reject this leave request? This cannot be undone.',
+            confirmLabel: approved ? 'Approve' : 'Reject',
+            onConfirm: () => { void decideLeave(request, decision); },
+        });
+    };
+
     const readableLeaveError = (message: string) => ({
         annual_leave_requires_3_days_notice: 'Annual leave must be requested at least 3 days before it starts.',
         annual_balance_exceeded: 'This annual leave request exceeds the employee’s remaining annual balance.',
@@ -570,6 +586,18 @@ const Workforce: React.FC = () => {
     return (
         <div className="min-h-screen pb-12">
             <DashboardNavbar />
+            <ConfirmDialog
+                isOpen={!!confirmation}
+                title={confirmation?.title ?? ''}
+                message={confirmation?.message ?? ''}
+                confirmLabel={confirmation?.confirmLabel ?? 'Confirm'}
+                onCancel={() => setConfirmation(null)}
+                onConfirm={() => {
+                    const action = confirmation?.onConfirm;
+                    setConfirmation(null);
+                    action?.();
+                }}
+            />
             <main className={`mx-auto max-w-7xl px-4 pb-12 pt-24 sm:px-6 lg:px-8 ${activeSection === 'Monthly payroll' ? 'print:px-0 print:pt-0' : ''}`}>
                 <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
@@ -758,7 +786,7 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${leaveStatusStyle(request.status)}`}>{request.status === 'PENDING' ? 'Pending' : request.status === 'APPROVED' ? 'Approved' : 'Rejected'}</span></td>
                                                 <td className="px-3 py-3 text-gray-700">{request.requestedByName || request.requestedBy}</td>
                                                 <td className="px-3 py-3 text-gray-700">{request.status === 'PENDING' ? '—' : request.approvedByName || request.approvedBy || '—'}</td>
-                                                <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave(request) ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => void decideLeave(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
+                                                <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave(request) ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => requestLeaveDecision(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => requestLeaveDecision(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
                                             </tr>)}</tbody>
                                         </table>}
                             </div>

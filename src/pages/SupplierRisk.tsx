@@ -196,6 +196,15 @@ const SupplierRisk: React.FC = () => {
         }
     };
 
+    const requestValidation = (collection: 'supplier_commitments' | 'supplier_inspections', firestoreId: string) => {
+        setConfirmation({
+            title: 'Confirm validation',
+            message: 'Are you sure you want to validate this record? This cannot be undone.',
+            confirmLabel: 'Validate',
+            onConfirm: () => { void handleValidate(collection, firestoreId); },
+        });
+    };
+
     const findCriticalSource = (
         inspections: any[],
         batches: any[]
@@ -794,7 +803,7 @@ const SupplierRisk: React.FC = () => {
                                                                 </div>
                                                                 <button
                                                                     disabled={actionLoading}
-                                                                    onClick={() => handleValidate('supplier_commitments', c.firestoreId || c.id)}
+                                                                    onClick={() => requestValidation('supplier_commitments', c.firestoreId || c.id)}
                                                                     className="px-2 py-1 bg-primary text-white text-[10px] rounded-full hover:bg-dark-orange disabled:opacity-50 transition-colors"
                                                                 >
                                                                     Validate
@@ -811,7 +820,7 @@ const SupplierRisk: React.FC = () => {
                                                                 </div>
                                                                 <button
                                                                     disabled={actionLoading}
-                                                                    onClick={() => handleValidate('supplier_inspections', i.firestoreId || i.id)}
+                                                                    onClick={() => requestValidation('supplier_inspections', i.firestoreId || i.id)}
                                                                     className="px-2 py-1 bg-primary text-white text-[10px] rounded-full hover:bg-dark-orange disabled:opacity-50 transition-colors"
                                                                 >
                                                                     Validate
