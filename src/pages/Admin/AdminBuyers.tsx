@@ -45,6 +45,9 @@ interface BatchSummary {
     qualityGrade: string;
     sourceType: string;
     weightKg: number;
+    korGPerKg: number | null;
+    moistureContent: number | null;
+    nutCount: number | null;
 }
 
 interface MasterBatchSummary {
@@ -1133,7 +1136,7 @@ const AdminBuyers: React.FC = () => {
                                                             <div className="min-w-0">
                                                                 <div className="font-mono text-sm font-medium truncate">{b.batchId}</div>
                                                                 <div className="text-xs text-gray-500">
-                                                                    {new Date(b.processingDate).toLocaleDateString()} · {b.qualityGrade} · {(b.weightKg / 1000).toFixed(1)}T
+                                                                    {new Date(b.processingDate).toLocaleDateString()} · {b.qualityGrade} · KOR {b.korGPerKg ?? '—'} g/kg · {(b.weightKg / 1000).toFixed(1)}T
                                                                 </div>
                                                             </div>
                                                         </div>

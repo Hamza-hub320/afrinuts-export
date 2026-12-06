@@ -89,6 +89,12 @@ export const BatchListItem: React.FC<BatchListItemProps> = ({
                         </span>
                     )}
 
+                    {typeof batch.korGPerKg === 'number' && (
+                        <span className="text-[10px] text-gray-500 font-medium">
+                            KOR {batch.korGPerKg} g/kg
+                        </span>
+                    )}
+
                     {/* Weight */}
                     {weightKg > 0 && (
                         <span className="text-[10px] text-gray-500 font-medium">

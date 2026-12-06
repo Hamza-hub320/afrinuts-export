@@ -92,6 +92,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
         displayMoisture != null ? `Moisture ${displayMoisture}%` : '',
         displayDefective != null ? `Defects ${displayDefective}%` : '',
         displayNutCount != null ? `Nut count ${displayNutCount}/kg` : '',
+        batch.korGPerKg != null ? `KOR ${batch.korGPerKg} g/kg` : '',
     ].filter(Boolean).join(' · ');
     const journeySteps = [
         { icon: GiFruitTree, title: 'Harvest & Collection', detail: harvestedAt || '—', sub: harvestedAt ? displayLocation : '', status: harvestedAt ? 'complete' : 'active' },
@@ -695,6 +696,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                                 {[
                                     { label: 'Moisture', value: displayMoisture, unit: '%', max: 10, color: 'bg-primary' },
                                     { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, color: 'bg-blue-500' },
+                                    { label: 'KOR', value: batch.korGPerKg, unit: 'g/kg', max: 300, color: 'bg-amber-500' },
                                     { label: 'Kernel Ratio', value: batch.kernelRatio, unit: '%', max: 55, color: 'bg-accent' },
                                     { label: 'Defects', value: displayDefective, unit: '%', max: 10, color: 'bg-red-500' },
                                 ]
