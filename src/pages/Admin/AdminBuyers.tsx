@@ -292,8 +292,7 @@ const AdminBuyers: React.FC = () => {
     };
 
     const availableSaleOfferBatches = allBatches.filter(batch =>
-        batch.productType === 'RCN'
-        && ['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
+        ['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
         && batch.isTraced === true
         && batch.isAssigned !== true
         && batch.isSold !== true
@@ -1156,11 +1155,11 @@ const AdminBuyers: React.FC = () => {
                                     <div>
                                         <div className="flex justify-between items-center mb-1">
                                             <label className="block text-sm font-medium text-gray-700">Batches *</label>
-                                            <span className="text-xs text-gray-500">RCN batches · select at least one</span>
+                                            <span className="text-xs text-gray-500">Available batches · select at least one</span>
                                         </div>
                                         <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
                                             {availableSaleOfferBatches.length === 0 ? (
-                                                <p className="p-4 text-sm text-gray-500">No available traced RCN batches.</p>
+                                                <p className="p-4 text-sm text-gray-500">No available traced batches.</p>
                                             ) : availableSaleOfferBatches.map(batch => {
                                                 const selected = saleOfferBatchIds.includes(batch.batchId);
                                                 return (

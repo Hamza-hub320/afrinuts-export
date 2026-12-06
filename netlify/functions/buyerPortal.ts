@@ -1299,7 +1299,6 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const batchAvailability = await getBatchAvailability(fid, batchIds);
                 if (batchDetails.length !== batchIds.length || batchDetails.some(batch =>
                     !['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
-                    || batch.productType !== 'RCN'
                     || !batchAvailability[batch.batchId]?.isTraced
                     || batchAvailability[batch.batchId]?.isAssigned
                     || batchAvailability[batch.batchId]?.isSold
