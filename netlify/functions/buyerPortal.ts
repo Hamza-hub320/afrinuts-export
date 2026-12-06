@@ -257,6 +257,18 @@ async function canApprove(
     };
 }
 
+async function canWithdraw(
+    viewerUid: string,
+    pending: { requestedBy?: string }
+): Promise<{ ok: boolean; reason?: string }> {
+    const viewer = await getUserProfile(viewerUid);
+    if (!viewer) return { ok: false, reason: 'withdrawer_not_an_admin' };
+    if (viewerUid === pending.requestedBy || viewer.role === 'OWNER' || viewer.role === 'CEO') {
+        return { ok: true };
+    }
+    return { ok: false, reason: 'not_requester_or_senior' };
+}
+
 // ── Helper: get child batch numbers for a given master batch number ──
 async function getMasterChildBatches(fid: string, masterBatchNumber: string): Promise<string[]> {
     const snap = await db
@@ -1057,6 +1069,44 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 });
 
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, rejected: true }) };
+            }
+
+            if (action === 'admin_withdrawAssignment') {
+                if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+
+                const { buyerId, pendingId } = JSON.parse(event.body || '{}');
+                if (!buyerId || !pendingId) {
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'buyerId and pendingId required' }) };
+                }
+
+                const buyerRef = db.collection('farms').doc(fid).collection('buyers').doc(buyerId);
+                const buyerDoc = await buyerRef.get();
+                if (!buyerDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'buyer_not_found' }) };
+
+                const buyer = buyerDoc.data() || {};
+                const pendingList: any[] = buyer.pendingAssignments || [];
+                const pending = pendingList.find((p: any) => p.id === pendingId && p.status === 'pending');
+                if (!pending) return { statusCode: 404, headers, body: JSON.stringify({ error: 'pending_not_found' }) };
+
+                const gate = await canWithdraw(viewerUid, pending);
+                if (!gate.ok) {
+                    return { statusCode: 403, headers, body: JSON.stringify({ error: gate.reason }) };
+                }
+
+                const withdrawer = await getUserProfile(viewerUid);
+                await buyerRef.update({
+                    pendingAssignments: pendingList.filter((p: any) => p.id !== pendingId),
+                    auditTrail: FieldValue.arrayUnion({
+                        ts: new Date().toISOString(),
+                        action: 'pending_assign_withdrawn',
+                        actor: viewerUid,
+                        actorName: withdrawer?.name || 'Admin',
+                        actorRole: withdrawer?.role || 'OWNER',
+                        payload: { pendingId, kind: pending.kind, items: pending.items },
+                    }),
+                });
+
+                return { statusCode: 200, headers, body: JSON.stringify({ success: true, withdrawn: true }) };
             }
 
             if (action === 'admin_listPendingApprovals') {

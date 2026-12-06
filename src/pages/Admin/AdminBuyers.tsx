@@ -16,6 +16,7 @@ import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import { getAdminData } from '@/services/api';
 import { GiFarmer } from 'react-icons/gi';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 interface Buyer {
     id: string;
@@ -124,6 +125,7 @@ const AdminBuyers: React.FC = () => {
     const [masterOwners, setMasterOwners] = useState<Record<string, string>>({});
     const [childToMaster, setChildToMaster] = useState<Record<string, string>>({});
     const [lastNotified, setLastNotified] = useState<{ email: string; ok: boolean } | null>(null);
+    const [withdrawTarget, setWithdrawTarget] = useState<{ buyerId: string; pendingId: string } | null>(null);
 
 
     const canActOn = (pending: any): { allowed: boolean; reason?: string } => {
@@ -141,6 +143,14 @@ const AdminBuyers: React.FC = () => {
             return { allowed: true }; // MANAGER can approve peer requests, but not Owner requests
         }
         return { allowed: false, reason: 'Requires OWNER or CEO role, or a peer MANAGER request' };
+    };
+
+    const canWithdraw = (pending: any): { allowed: boolean; reason?: string } => {
+        if (!user) return { allowed: false, reason: 'Not signed in' };
+        if (pending.requestedBy === user.uid || user.role === 'OWNER' || user.role === 'CEO') {
+            return { allowed: true };
+        }
+        return { allowed: false, reason: 'Not the requester or a senior admin' };
     };
 
     const loadData = async () => {
@@ -334,6 +344,22 @@ const AdminBuyers: React.FC = () => {
             await loadData();
         } catch (err: any) {
             alert(err?.message || 'Rejection failed');
+        }
+    };
+
+    const handleWithdraw = (buyerId: string, pendingId: string) => {
+        setWithdrawTarget({ buyerId, pendingId });
+    };
+
+    const confirmWithdraw = async () => {
+        if (!withdrawTarget) return;
+        const { buyerId, pendingId } = withdrawTarget;
+        setWithdrawTarget(null);
+        try {
+            await getAdminData('admin_withdrawAssignment', { buyerId, pendingId });
+            await loadData();
+        } catch (err: any) {
+            alert(err?.message || 'Withdrawal failed');
         }
     };
 
@@ -560,6 +586,7 @@ const AdminBuyers: React.FC = () => {
                             {buyers.flatMap(b =>
                                 (b.pendingAssignments || []).map((p: any) => {
                                     const gate = canActOn(p);
+                                    const withdrawGate = canWithdraw(p);
                                     return (
                                         <div key={p.id} className="bg-white/80 rounded-xl p-3 flex items-center justify-between gap-3">
                                             <div className="flex-1 min-w-0">
@@ -591,10 +618,18 @@ const AdminBuyers: React.FC = () => {
                                                             Reject
                                                         </button>
                                                     </>
-                                                ) : (
+                                                ) : !withdrawGate.allowed ? (
                                                     <span className="text-xs text-gray-400 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200">
-                                        {gate.reason}
-                                    </span>
+                                                        {gate.reason}
+                                                    </span>
+                                                ) : null}
+                                                {withdrawGate.allowed && (
+                                                    <button
+                                                        onClick={() => handleWithdraw(b.id, p.id)}
+                                                        className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-medium hover:bg-red-100 transition"
+                                                    >
+                                                        Withdraw
+                                                    </button>
                                                 )}
                                             </div>
                                         </div>
@@ -1251,6 +1286,14 @@ const AdminBuyers: React.FC = () => {
                     </div>
                 </Dialog>
             </Transition.Root>
+            <ConfirmDialog
+                isOpen={withdrawTarget !== null}
+                title="Withdraw assignment request"
+                message="Are you sure you want to withdraw this assignment request? The buyer has not been notified."
+                confirmLabel="Withdraw"
+                onConfirm={confirmWithdraw}
+                onCancel={() => setWithdrawTarget(null)}
+            />
         </div>
     );
 };
