@@ -50,6 +50,9 @@ interface BatchSummary {
     moistureContent: number | null;
     nutCount: number | null;
     productType?: string;
+    isTraced?: boolean;
+    isAssigned?: boolean;
+    isSold?: boolean;
 }
 
 interface SaleOfferSummary {
@@ -288,9 +291,14 @@ const AdminBuyers: React.FC = () => {
         setSaleOfferBuyerEmail(selectedBuyer?.email || '');
     };
 
-    const saleOfferBatches = allBatches.filter(batch =>
-        batch.productType === 'RCN' && saleOfferBatchIds.includes(batch.batchId)
+    const availableSaleOfferBatches = allBatches.filter(batch =>
+        batch.productType === 'RCN'
+        && ['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
+        && batch.isTraced === true
+        && batch.isAssigned !== true
+        && batch.isSold !== true
     );
+    const saleOfferBatches = availableSaleOfferBatches.filter(batch => saleOfferBatchIds.includes(batch.batchId));
     const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + (Number(batch.weightKg) || 0), 0);
     const saleOfferTotalFcfa = (Number(saleOfferPrice) || 0) * saleOfferTotalWeightKg;
     const saleOfferMoney = (amount: number) => new Intl.NumberFormat('fr-FR').format(amount);
@@ -1151,9 +1159,9 @@ const AdminBuyers: React.FC = () => {
                                             <span className="text-xs text-gray-500">RCN batches · select at least one</span>
                                         </div>
                                         <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
-                                            {allBatches.filter(batch => batch.productType === 'RCN').length === 0 ? (
-                                                <p className="p-4 text-sm text-gray-500">No RCN batches available.</p>
-                                            ) : allBatches.filter(batch => batch.productType === 'RCN').map(batch => {
+                                            {availableSaleOfferBatches.length === 0 ? (
+                                                <p className="p-4 text-sm text-gray-500">No available traced RCN batches.</p>
+                                            ) : availableSaleOfferBatches.map(batch => {
                                                 const selected = saleOfferBatchIds.includes(batch.batchId);
                                                 return (
                                                     <label key={batch.id} className={`flex items-center gap-3 p-3 cursor-pointer ${selected ? 'bg-primary/5' : 'hover:bg-gray-50'}`}>

@@ -345,6 +345,64 @@ function parseMasterBatchNumbers(raw: any): string[] {
     try { return JSON.parse(String(raw)); } catch { return []; }
 }
 
+async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean }>> {
+    const ids = [...new Set(batchNumbers.filter(Boolean))];
+    if (ids.length === 0) return {};
+
+    const farmRef = db.collection('farms').doc(fid);
+    const [buyersSnapshot, mastersSnapshot] = await Promise.all([
+        farmRef.collection('buyers').get(),
+        farmRef.collection('master_traceability').get(),
+    ]);
+
+    const assignedBatchIds = new Set<string>();
+    const assignedMasterIds = new Set<string>();
+    const pendingBatchIds = new Set<string>();
+    const pendingMasterIds = new Set<string>();
+    buyersSnapshot.docs.forEach(doc => {
+        const buyer = doc.data();
+        (Array.isArray(buyer.allowedBatchIds) ? buyer.allowedBatchIds : []).forEach((id: string) => assignedBatchIds.add(id));
+        (Array.isArray(buyer.allowedMasterBatchIds) ? buyer.allowedMasterBatchIds : []).forEach((id: string) => assignedMasterIds.add(id));
+        (Array.isArray(buyer.pendingAssignments) ? buyer.pendingAssignments : []).forEach((pending: any) => {
+            if (pending.status !== 'pending' || !Array.isArray(pending.items)) return;
+            const target = pending.kind === 'master' ? pendingMasterIds : pendingBatchIds;
+            pending.items.forEach((id: string) => target.add(id));
+        });
+    });
+
+    const tracedBatchIds = new Set<string>();
+    const parentMastersByBatch = new Map<string, string[]>();
+    mastersSnapshot.docs.forEach(doc => {
+        const master = doc.data();
+        const masterId = String(master.masterBatchNumber || '');
+        parseMasterBatchNumbers(master.batchNumbers).forEach(batchId => {
+            tracedBatchIds.add(batchId);
+            const parents = parentMastersByBatch.get(batchId) || [];
+            if (masterId) parents.push(masterId);
+            parentMastersByBatch.set(batchId, parents);
+        });
+    });
+
+    const revenueSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
+        farmRef.collection('revenues').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
+    ));
+    const soldBatchIds = new Set<string>();
+    revenueSnapshots.forEach(snapshot => snapshot.docs.forEach(doc => {
+        const batchId = doc.data().batchNumber;
+        if (typeof batchId === 'string') soldBatchIds.add(batchId);
+    }));
+
+    return Object.fromEntries(ids.map(batchId => {
+        const parentMasters = parentMastersByBatch.get(batchId) || [];
+        const assignedThroughMaster = parentMasters.some(masterId => assignedMasterIds.has(masterId) || pendingMasterIds.has(masterId));
+        return [batchId, {
+            isTraced: tracedBatchIds.has(batchId),
+            isAssigned: assignedBatchIds.has(batchId) || pendingBatchIds.has(batchId) || assignedThroughMaster,
+            isSold: soldBatchIds.has(batchId),
+        }];
+    }));
+}
+
 function toIsoDateOrNull(value: unknown): string | null {
     if (value == null || value === '') return null;
     try {
@@ -1238,7 +1296,14 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
 
                 const batchDetails = await getSaleOfferBatchDetails(fid, batchIds);
-                if (batchDetails.length !== batchIds.length || batchDetails.some(batch => batch.qualityGrade === 'REJECT' || batch.productType !== 'RCN')) {
+                const batchAvailability = await getBatchAvailability(fid, batchIds);
+                if (batchDetails.length !== batchIds.length || batchDetails.some(batch =>
+                    !['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
+                    || batch.productType !== 'RCN'
+                    || !batchAvailability[batch.batchId]?.isTraced
+                    || batchAvailability[batch.batchId]?.isAssigned
+                    || batchAvailability[batch.batchId]?.isSold
+                )) {
                     return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_batch' }) };
                 }
 
@@ -1862,10 +1927,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
                     .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
                     .slice(0, 150);
+                const batchNumbers = batchDocs.map(doc => String(doc.get('batchNumber') || '')).filter(Boolean);
+                const batchAvailability = await getBatchAvailability(fid, batchNumbers);
 
                 const batches = batchDocs
                     .map(doc => {
                         const data = doc.data();
+                        const batchId = String(data.batchNumber || '');
                         return {
                             id: doc.id,
                             batchId: data.batchNumber,
@@ -1884,6 +1952,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             sourceType: data.sourceType,
                             weightKg: data.weightKg,
                             productType: data.productType,
+                            ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false }),
                             // Kept internal — not sent to the UI, but used to decide
                             // which phase the batch belongs to when Phase 2 lands.
                             _phase: data.productType === 'RCN' ? 1 : 2,
