@@ -873,6 +873,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             'admin_listAssignments',
             'admin_approveAssignment',
             'admin_rejectAssignment',
+            'admin_withdrawAssignment',
             'admin_listPendingApprovals',
         ];
 
