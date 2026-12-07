@@ -117,12 +117,15 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
     </motion.div>
 );
 
+const SALE_OFFERS_PER_PAGE = 5;
+
 const AdminBuyers: React.FC = () => {
     const [buyers, setBuyers] = useState<Buyer[]>([]);
     const [buyersLoaded, setBuyersLoaded] = useState(false);
     const [allBatches, setAllBatches] = useState<BatchSummary[]>([]);
     const [allMasters, setAllMasters] = useState<MasterBatchSummary[]>([]);
     const [saleOffers, setSaleOffers] = useState<SaleOfferSummary[]>([]);
+    const [saleOffersPage, setSaleOffersPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -200,6 +203,7 @@ const AdminBuyers: React.FC = () => {
             setMasterOwners(assignmentsRes.masterOwners || {});
             setChildToMaster(assignmentsRes.childToMaster || {});
             setSaleOffers(offersRes.offers || []);
+            setSaleOffersPage(1);
 
             // Sync the open Assign modal (if any) with fresh data
             if (assignBuyer) {
@@ -504,6 +508,13 @@ const AdminBuyers: React.FC = () => {
         return { total, active, totalAssignments, totalBulk, unassigned, neverLoggedIn, avgAssignments, topBuyer, bounced, totalPending };
     }, [buyers]);
 
+    const saleOffersTotalPages = Math.max(1, Math.ceil(saleOffers.length / SALE_OFFERS_PER_PAGE));
+    const saleOffersPageClamped = Math.min(saleOffersPage, saleOffersTotalPages);
+    const saleOffersPageItems = saleOffers.slice(
+        (saleOffersPageClamped - 1) * SALE_OFFERS_PER_PAGE,
+        saleOffersPageClamped * SALE_OFFERS_PER_PAGE,
+    );
+
     if (loading) {
         return (
             <div className="min-h-screen relative overflow-hidden pt-[72px]">
@@ -752,7 +763,7 @@ const AdminBuyers: React.FC = () => {
                             <span className="text-xs text-gray-500">{saleOffers.length} sent</span>
                         </div>
                         <div className="space-y-2">
-                            {saleOffers.map(offer => (
+                            {saleOffersPageItems.map(offer => (
                                 <div key={offer.offerId} className="rounded-xl border border-gray-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                     <div className="min-w-0">
                                         <div className="text-sm font-semibold text-primary truncate">{offer.buyerName}</div>
@@ -767,6 +778,23 @@ const AdminBuyers: React.FC = () => {
                                 </div>
                             ))}
                         </div>
+                        {saleOffersTotalPages > 1 && (
+                            <div className="mt-4 flex items-center justify-between gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setSaleOffersPage((page) => Math.max(1, page - 1))}
+                                    disabled={saleOffersPageClamped <= 1}
+                                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                >Previous</button>
+                                <span className="text-xs text-gray-500">Page {saleOffersPageClamped} of {saleOffersTotalPages}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setSaleOffersPage((page) => Math.min(saleOffersTotalPages, page + 1))}
+                                    disabled={saleOffersPageClamped >= saleOffersTotalPages}
+                                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                >Next</button>
+                            </div>
+                        )}
                     </GlassCard>
                 )}
                 {(intel.unassigned > 0 || intel.neverLoggedIn > 0 || (intel.topBuyer && (intel.topBuyer.allowedBatchCount + intel.topBuyer.allowedMasterCount) > 0)) && (
