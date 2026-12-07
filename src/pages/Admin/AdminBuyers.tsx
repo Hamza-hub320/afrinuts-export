@@ -50,6 +50,8 @@ interface BatchSummary {
     moistureContent: number | null;
     nutCount: number | null;
     productType?: string;
+    kernelOutputKg?: number | null;
+    saleWeightKg?: number | null;
     isTraced?: boolean;
     isAssigned?: boolean;
     isSold?: boolean;
@@ -306,8 +308,12 @@ const AdminBuyers: React.FC = () => {
         && batch.isSold !== true
         && batch.isReceived !== true
     );
+    const getSaleWeightKg = (batch: BatchSummary) =>
+        batch.productType === 'KERNEL' && Number(batch.kernelOutputKg) > 0
+            ? Number(batch.kernelOutputKg)
+            : Number(batch.weightKg) || 0;
     const saleOfferBatches = availableSaleOfferBatches.filter(batch => saleOfferBatchIds.includes(batch.batchId));
-    const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + (Number(batch.weightKg) || 0), 0);
+    const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + getSaleWeightKg(batch), 0);
     const saleOfferTotalFcfa = (Number(saleOfferPrice) || 0) * saleOfferTotalWeightKg;
     const saleOfferMoney = (amount: number) => new Intl.NumberFormat('fr-FR').format(amount);
 
@@ -1219,7 +1225,7 @@ const AdminBuyers: React.FC = () => {
                                                         <span className="min-w-0 flex-1">
                                                             <span className="block font-mono text-sm font-medium text-gray-900 truncate">{batch.batchId}</span>
                                                             <span className="block text-xs text-gray-500">
-                                                                {batch.processingDate ? new Date(batch.processingDate).toLocaleDateString() : '—'} · {batch.qualityGrade} · KOR {batch.korGPerKg ?? '—'} g/kg · {(Number(batch.weightKg || 0) / 1000).toFixed(1)}T
+                                                                {batch.processingDate ? new Date(batch.processingDate).toLocaleDateString() : '—'} · {batch.qualityGrade} · KOR {batch.korGPerKg ?? '—'} g/kg · {(getSaleWeightKg(batch) / 1000).toFixed(1)}T
                                                             </span>
                                                         </span>
                                                     </label>

@@ -311,14 +311,18 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[]): Promis
         const doc = rcn.docs[0] || kernel.docs[0];
         if (!doc) return null;
         const data = doc.data();
+        const weightKg = Number(data.weightKg) || 0;
+        const kernelOutputKg = Number(data.kernelOutputKg) || 0;
         return {
             batchId: data.batchNumber || batchId,
             qualityGrade: data.qualityGrade ?? null,
             korGPerKg: data.korGPerKg ?? null,
             moistureContent: data.moistureContent ?? null,
             nutCount: data.nutCountPerKg ?? null,
-            weightKg: Number(data.weightKg) || 0,
+            weightKg,
+            kernelOutputKg,
             productType: data.productType ?? null,
+            saleWeightKg: data.productType === 'KERNEL' && kernelOutputKg > 0 ? kernelOutputKg : weightKg,
         };
     })).then(rows => rows.filter(Boolean));
 }
@@ -811,7 +815,7 @@ async function sendSaleOfferEmail(params: {
           <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;font-family:ui-monospace,SFMono-Regular,monospace;color:#5A7411;word-break:break-all;overflow-wrap:break-word;">${escapeHtml(batch.batchId)}</td>
           <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.qualityGrade || '—')}</td>
           <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${batch.korGPerKg == null ? '—' : escapeHtml(batch.korGPerKg)} g/kg</td>
-          <td align="right" style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.weightKg)} kg</td>
+          <td align="right" style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.saleWeightKg)} kg</td>
         </tr>`).join('');
     const money = (value: number) => new Intl.NumberFormat('fr-FR').format(value);
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -1153,6 +1157,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             'admin_rejectAssignment',
             'admin_withdrawAssignment',
             'admin_createSaleOffer',
+            'admin_getAcceptedOfferForBatch',
             'admin_listSaleOffers',
             'admin_listPendingApprovals',
         ];
@@ -1482,7 +1487,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 };
                 await db.collection('farms').doc(fid).collection('sale_offers').doc(offerId).set(offer);
 
-                const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.weightKg, 0);
+                const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
                 const emailResult = await sendSaleOfferEmail({
                     to: normalizedEmail,
                     emailBounced,
@@ -1503,7 +1508,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const offers = await Promise.all(snapshot.docs.map(async doc => {
                     const offer = doc.data();
                     const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
-                    const totalWeightKg = batches.reduce((sum, batch) => sum + batch.weightKg, 0);
+                    const totalWeightKg = batches.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
                     return {
                         ...offer,
                         offerId: offer.offerId || doc.id,
@@ -1513,6 +1518,55 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     };
                 }));
                 return { statusCode: 200, headers, body: JSON.stringify({ offers }) };
+            }
+
+            if (action === 'admin_getAcceptedOfferForBatch') {
+                if (event.httpMethod !== 'POST') {
+                    return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+                }
+
+                const body = JSON.parse(event.body || '{}');
+                const batchNumber = typeof body.batchNumber === 'string' ? body.batchNumber.trim() : '';
+                if (!batchNumber) {
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'batchNumber_required' }) };
+                }
+
+                const accepted = await db.collection('farms').doc(fid).collection('sale_offers')
+                    .where('batchIds', 'array-contains', batchNumber)
+                    .where('status', '==', 'ACCEPTED')
+                    .limit(1)
+                    .get();
+                if (accepted.empty) {
+                    return { statusCode: 200, headers, body: JSON.stringify({ offer: null }) };
+                }
+
+                const offer = accepted.docs[0].data();
+                let buyer = { companyName: '', contactPerson: '' };
+                if (offer.buyerId) {
+                    const buyerDoc = await db.collection('farms').doc(fid).collection('buyers').doc(offer.buyerId).get();
+                    if (buyerDoc.exists) {
+                        const buyerData = buyerDoc.data() || {};
+                        buyer = {
+                            companyName: buyerData.companyName || '',
+                            contactPerson: buyerData.contactPerson || '',
+                        };
+                    }
+                }
+
+                return {
+                    statusCode: 200,
+                    headers,
+                    body: JSON.stringify({
+                        offer: {
+                            buyerName: offer.buyerName || '',
+                            buyerEmail: offer.buyerEmail || '',
+                            buyerId: offer.buyerId || '',
+                            pricePerKgFcfa: Number(offer.pricePerKgFcfa) || 0,
+                            paymentTerms: offer.paymentTerms || '',
+                        },
+                        buyer,
+                    }),
+                };
             }
 
             if (action === 'admin_withdrawAssignment') {
@@ -2156,6 +2210,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             nutCount: data.nutCountPerKg ?? null,
                             sourceType: data.sourceType,
                             weightKg: data.weightKg,
+                            kernelOutputKg: Number(data.kernelOutputKg) || null,
                             productType: data.productType,
                             ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false, isReceived: false }),
                             // Kept internal — not sent to the UI, but used to decide
@@ -2266,7 +2321,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
             if (action === 'getSaleOffer') {
                 const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
-                const totalWeightKg = batches.reduce((sum, batch) => sum + batch.weightKg, 0);
+                const totalWeightKg = batches.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
                 return {
                     statusCode: 200,
                     headers,
