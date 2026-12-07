@@ -8,6 +8,7 @@ import {
     FaUser, FaMobile, FaCertificate, FaArrowRight,
 } from 'react-icons/fa';
 import { GiFarmer, GiFruitTree } from 'react-icons/gi';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Typography } from '@/components/Typography/Typography';
 import { getBuyerPortalData } from '@/services/api';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
@@ -58,6 +59,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     const [copied, setCopied] = useState(false);
     const [batchReceivedAt, setBatchReceivedAt] = useState<string | null>(batch.receivedAt || null);
     const [savingReceipt, setSavingReceipt] = useState(false);
+    const [pendingReceipt, setPendingReceipt] = useState<'bulk' | 'batch' | null>(null);
     const [receiptMessage, setReceiptMessage] = useState('');
     const [bulkReceivedAt, setBulkReceivedAt] = useState<number | null>(master?.receivedAt || null);
     const [savingBulkReceipt, setSavingBulkReceipt] = useState(false);
@@ -184,6 +186,21 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
 
     return (
         <div className="space-y-4">
+            <ConfirmDialog
+                isOpen={pendingReceipt !== null}
+                title="Confirm receipt"
+                message={pendingReceipt === 'bulk'
+                    ? 'Are you sure you want to confirm receipt of this shipment? This cannot be undone.'
+                    : 'Are you sure you want to confirm receipt of this batch? This cannot be undone.'}
+                confirmLabel="Confirm receipt"
+                onCancel={() => setPendingReceipt(null)}
+                onConfirm={() => {
+                    const kind = pendingReceipt;
+                    setPendingReceipt(null);
+                    if (kind === 'bulk') void confirmBulkReceipt();
+                    else if (kind === 'batch') void confirmBatchReceipt();
+                }}
+            />
             {/* ── DOSSIER HEADER ── */}
             <GlassCard>
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
@@ -295,7 +312,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                     subtitle={bulkSubtitle}
                     receiptAction={bulkDeparted && (
                         <div className="mt-2">
-                            <button type="button" onClick={confirmBulkReceipt} disabled={savingBulkReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
+                            <button type="button" onClick={() => setPendingReceipt('bulk')} disabled={savingBulkReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
                                 {savingBulkReceipt ? 'Confirming…' : 'Confirm receipt'} <FaArrowRight />
                             </button>
                             {bulkReceiptMessage && <p role="status" className="mt-1 text-[10px] text-gray-600">{bulkReceiptMessage}</p>}
@@ -310,7 +327,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                 subtitle={batchSubtitle}
                 receiptAction={!master && batch.shippedAt && !received && (
                     <div className="mt-2">
-                        <button type="button" onClick={confirmBatchReceipt} disabled={savingReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
+                        <button type="button" onClick={() => setPendingReceipt('batch')} disabled={savingReceipt} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-60">
                             {savingReceipt ? 'Confirming…' : 'Confirm receipt'} <FaArrowRight />
                         </button>
                         {receiptMessage && <p role="status" className="mt-1 text-[10px] text-gray-600">{receiptMessage}</p>}
@@ -697,7 +714,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
                                     { label: 'Moisture', value: displayMoisture, unit: '%', max: 10, color: 'bg-primary' },
                                     { label: 'Nut Count', value: displayNutCount, unit: '/kg', max: 250, color: 'bg-blue-500' },
                                     { label: 'KOR', value: batch.korGPerKg, unit: 'g/kg', max: 300, color: 'bg-amber-500' },
-                                    { label: 'Kernel Ratio', value: batch.kernelRatio, unit: '%', max: 55, color: 'bg-accent' },
+                                    { label: 'Kernel Ratio', value: batch.kernelRatio != null ? Math.round(batch.kernelRatio * 10) / 10 : null, unit: '%', max: 55, color: 'bg-accent' },
                                     { label: 'Defects', value: displayDefective, unit: '%', max: 10, color: 'bg-red-500' },
                                 ]
                                     .filter((m) => m.value != null)
