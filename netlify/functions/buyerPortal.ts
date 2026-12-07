@@ -948,6 +948,51 @@ async function sendAssignmentDecisionEmail(params: {
     }
 }
 
+async function sendPendingAssignmentNoticeEmail(params: {
+    to: string;
+    requesterName: string;
+    requesterRole: string;
+    buyerName: string;
+    kind: 'batch' | 'master';
+    items: string[];
+    requestedAt: string;
+}): Promise<{ ok: boolean; error?: string }> {
+    if (!params.to) return { ok: false, error: 'missing_recipient' };
+    if (!RESEND_API_KEY) return { ok: false, error: 'no_api_key' };
+
+    const subject = 'New assignment request awaiting approval';
+    const itemLabel = params.kind === 'master' ? 'Master shipment' : 'Batch';
+    const itemList = params.items.map(escapeHtml).join(', ');
+    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F5F5F5;font-family:Arial,sans-serif;color:#292524;">
+      <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #d8dfc8;border-radius:20px;overflow:hidden;">
+        <div style="padding:22px 28px;background:#5A7411;color:#fff;font-size:20px;font-weight:700;">AfriNuts Export</div>
+        <div style="padding:28px;"><h1 style="font-size:22px;margin:0 0 14px;">${escapeHtml(subject)}</h1>
+          <p><strong>${escapeHtml(params.requesterName)}</strong> (${escapeHtml(params.requesterRole)}) requested an assignment to <strong>${escapeHtml(params.buyerName)}</strong>.</p>
+          <p>${escapeHtml(itemLabel)}${params.items.length === 1 ? '' : 's'}: ${itemList}</p>
+          <p>Requested at: ${escapeHtml(params.requestedAt)}</p>
+          <p>This request is awaiting approval by the CFO or the CEO.</p>
+          <p style="color:#8A7C74;font-size:12px;">This is an automated pending assignment notice.</p>
+        </div>
+      </div></body></html>`;
+    try {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, subject, html }),
+        });
+        if (!res.ok) {
+            const error = `resend_${res.status}`;
+            console.warn('Pending assignment notice failed (non-fatal)', params.to, error, await res.text());
+            return { ok: false, error };
+        }
+        return { ok: true };
+    } catch (err: any) {
+        const error = err?.message || 'unknown';
+        console.warn('Pending assignment notice failed (non-fatal)', params.to, error);
+        return { ok: false, error };
+    }
+}
+
 // ── Shared batch enrichment (used by single-batch and bulk paths) ──
 async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]> {
     if (batchNumbers.length === 0) return [];
@@ -2006,6 +2051,28 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             payload: { pendingId, kind, items: batchIds },
                         }),
                     });
+
+                    const pendingNoticeParams = {
+                        requesterName: requester.name,
+                        requesterRole: requester.role,
+                        buyerName: buyerDoc.data()?.companyName || 'Buyer',
+                        kind,
+                        items: batchIds as string[],
+                        requestedAt: now,
+                    };
+                    for (const recipient of ['Sekou@afrinutsexport.com', 'hamza@afrinutsexport.com']) {
+                        try {
+                            const notice = await sendPendingAssignmentNoticeEmail({
+                                ...pendingNoticeParams,
+                                to: recipient,
+                            });
+                            if (!notice.ok) {
+                                console.warn('Pending assignment notice failed (non-fatal)', recipient, notice.error || 'unknown');
+                            }
+                        } catch (err: any) {
+                            console.warn('Pending assignment notice failed (non-fatal)', recipient, err?.message || 'unknown');
+                        }
+                    }
 
                     return {
                         statusCode: 200,
