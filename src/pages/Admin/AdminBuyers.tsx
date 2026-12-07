@@ -157,6 +157,8 @@ const AdminBuyers: React.FC = () => {
     const [saleOfferBuyerId, setSaleOfferBuyerId] = useState('');
     const [saleOfferBuyerName, setSaleOfferBuyerName] = useState('');
     const [saleOfferBuyerEmail, setSaleOfferBuyerEmail] = useState('');
+    const [saleOfferContactPerson, setSaleOfferContactPerson] = useState('');
+    const [saleOfferDestination, setSaleOfferDestination] = useState('');
     const [saleOfferBatchIds, setSaleOfferBatchIds] = useState<string[]>([]);
     const [saleOfferPrice, setSaleOfferPrice] = useState('');
     const [saleOfferTerms, setSaleOfferTerms] = useState('');
@@ -290,6 +292,8 @@ const AdminBuyers: React.FC = () => {
         setSaleOfferBuyerId('');
         setSaleOfferBuyerName('');
         setSaleOfferBuyerEmail('');
+        setSaleOfferContactPerson('');
+        setSaleOfferDestination('');
         setSaleOfferBatchIds([]);
         setSaleOfferPrice('');
         setSaleOfferTerms('');
@@ -301,6 +305,7 @@ const AdminBuyers: React.FC = () => {
         const selectedBuyer = buyers.find(buyer => buyer.id === buyerId);
         setSaleOfferBuyerName(selectedBuyer?.companyName || '');
         setSaleOfferBuyerEmail(selectedBuyer?.email || '');
+        setSaleOfferContactPerson(selectedBuyer?.contactPerson || '');
     };
 
     const availableSaleOfferBatches = allBatches.filter(batch =>
@@ -333,6 +338,8 @@ const AdminBuyers: React.FC = () => {
             const result = await getAdminData('admin_createSaleOffer', {
                 buyerName: saleOfferBuyerName,
                 buyerEmail: saleOfferBuyerEmail,
+                contactPerson: saleOfferContactPerson,
+                destination: saleOfferDestination,
                 batchIds: saleOfferBatchIds,
                 pricePerKgFcfa: Number(saleOfferPrice),
                 paymentTerms: saleOfferTerms,
@@ -1200,6 +1207,28 @@ const AdminBuyers: React.FC = () => {
                                                 onChange={event => setSaleOfferBuyerEmail(event.target.value)}
                                                 required
                                                 placeholder="procurement@buyer.com"
+                                                className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Contact person</label>
+                                            <input
+                                                type="text"
+                                                value={saleOfferContactPerson}
+                                                onChange={event => setSaleOfferContactPerson(event.target.value)}
+                                                placeholder="Contact person"
+                                                className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Destination</label>
+                                            <input
+                                                type="text"
+                                                value={saleOfferDestination}
+                                                onChange={event => setSaleOfferDestination(event.target.value)}
+                                                placeholder="Abidjan, Côte d'Ivoire"
                                                 className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
                                             />
                                         </div>

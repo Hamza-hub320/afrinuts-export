@@ -1411,6 +1411,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const body = JSON.parse(event.body || '{}');
                 const buyerName = typeof body.buyerName === 'string' ? body.buyerName.trim() : '';
                 const buyerEmail = typeof body.buyerEmail === 'string' ? body.buyerEmail.trim().toLowerCase() : '';
+                const contactPerson = typeof body.contactPerson === 'string' ? body.contactPerson.trim() : '';
+                const destination = typeof body.destination === 'string' ? body.destination.trim() : '';
                 const batchIds = Array.isArray(body.batchIds)
                     ? [...new Set(body.batchIds.filter((id: unknown): id is string => typeof id === 'string').map(id => id.trim()).filter(Boolean))]
                     : [];
@@ -1447,7 +1449,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         uid: '',
                         email: normalizedEmail,
                         companyName: buyerName,
-                        contactPerson: '',
+                        contactPerson,
                         allowedBatchIds: [],
                         allowedMasterBatchIds: [],
                         isActive: true,
@@ -1474,6 +1476,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     buyerId,
                     buyerName,
                     buyerEmail: normalizedEmail,
+                    contactPerson,
+                    destination,
                     batchIds,
                     pricePerKgFcfa,
                     paymentTerms,
@@ -1563,6 +1567,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             buyerId: offer.buyerId || '',
                             pricePerKgFcfa: Number(offer.pricePerKgFcfa) || 0,
                             paymentTerms: offer.paymentTerms || '',
+                            destination: offer.destination || '',
+                            contactPerson: offer.contactPerson || buyer.contactPerson || '',
                         },
                         buyer,
                     }),
