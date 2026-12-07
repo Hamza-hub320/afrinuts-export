@@ -796,10 +796,10 @@ async function sendSaleOfferEmail(params: {
 
     const batchRows = params.batches.map(batch => `
         <tr>
-          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;font-family:ui-monospace,SFMono-Regular,monospace;color:#5A7411;">${escapeHtml(batch.batchId)}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.qualityGrade || '—')}</td>
-          <td style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${batch.korGPerKg == null ? '—' : escapeHtml(batch.korGPerKg)} g/kg</td>
-          <td align="right" style="padding:10px 8px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.weightKg)} kg</td>
+          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;font-family:ui-monospace,SFMono-Regular,monospace;color:#5A7411;word-break:break-all;overflow-wrap:break-word;">${escapeHtml(batch.batchId)}</td>
+          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.qualityGrade || '—')}</td>
+          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${batch.korGPerKg == null ? '—' : escapeHtml(batch.korGPerKg)} g/kg</td>
+          <td align="right" style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.weightKg)} kg</td>
         </tr>`).join('');
     const money = (value: number) => new Intl.NumberFormat('fr-FR').format(value);
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -814,7 +814,8 @@ async function sendSaleOfferEmail(params: {
           <div style="padding:32px 24px;">
             <h1 style="font-size:24px;margin:0 0 12px;color:#292524;">Sale offer from AfriNuts Export</h1>
             <p style="line-height:1.6;color:#5A4D47;">Hello ${escapeHtml(params.buyerName)}, please review the agreed batches and terms below.</p>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:13px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;background:#fff;border-radius:12px;overflow:hidden;font-size:13px;">
+              <colgroup><col style="width:38%"><col style="width:20%"><col style="width:20%"><col style="width:22%"></colgroup>
               <thead><tr style="color:#5A4D47;text-align:left;"><th style="padding:10px 8px;">Batch</th><th style="padding:10px 8px;">Grade</th><th style="padding:10px 8px;">KOR</th><th style="padding:10px 8px;text-align:right;">Weight</th></tr></thead>
               <tbody>${batchRows}</tbody>
             </table>
