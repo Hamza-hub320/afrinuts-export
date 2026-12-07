@@ -1142,6 +1142,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         const adminActions = [
             'admin_listBuyers',
             'admin_createBuyer',
+            'admin_resolveBuyer',
             'admin_updateBuyer',
             'admin_deleteBuyer',
             'admin_assignBatches',
@@ -1669,6 +1670,56 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 };
             }
 
+            // ── Action: find or create buyer for the Farm OS Set Export flow ──
+            if (action === 'admin_resolveBuyer') {
+                if (event.httpMethod !== 'POST') {
+                    return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+                }
+
+                const body = JSON.parse(event.body || '{}');
+                const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+                const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+                const contactPerson = typeof body.contactPerson === 'string' ? body.contactPerson.trim() : '';
+
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !companyName) {
+                    return {
+                        statusCode: 400,
+                        headers,
+                        body: JSON.stringify({ error: 'A valid email and companyName are required.' }),
+                    };
+                }
+
+                const buyersRef = db.collection('farms').doc(fid).collection('buyers');
+                const existing = await buyersRef.where('email', '==', email).limit(1).get();
+                if (!existing.empty) {
+                    return {
+                        statusCode: 200,
+                        headers,
+                        body: JSON.stringify({ buyerId: existing.docs[0].id, created: false }),
+                    };
+                }
+
+                const buyerId = generateBuyerId();
+                await buyersRef.doc(buyerId).set({
+                    uid: '',
+                    email,
+                    companyName,
+                    contactPerson,
+                    allowedBatchIds: [],
+                    allowedMasterBatchIds: [],
+                    isActive: true,
+                    createdAt: new Date().toISOString(),
+                    lastLoginAt: null,
+                    createdBy: viewerUid,
+                });
+
+                return {
+                    statusCode: 200,
+                    headers,
+                    body: JSON.stringify({ buyerId, created: true }),
+                };
+            }
+
             // ── Action: update buyer (admin only) ──────────────────
             if (action === 'admin_updateBuyer') {
                 if (event.httpMethod !== 'POST') {
@@ -1878,6 +1929,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         pendingAssignments: FieldValue.arrayUnion({
                             id: pendingId,
                             kind,
+                            mode,
                             items: batchIds,
                             requestedBy: viewerUid,
                             requestedByName: requester.name,
