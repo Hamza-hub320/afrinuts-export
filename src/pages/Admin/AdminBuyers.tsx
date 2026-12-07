@@ -53,6 +53,7 @@ interface BatchSummary {
     isTraced?: boolean;
     isAssigned?: boolean;
     isSold?: boolean;
+    isReceived?: boolean;
 }
 
 interface SaleOfferSummary {
@@ -78,6 +79,7 @@ interface MasterBatchSummary {
     grades: string | null;
     batchNumbers: string[];
     traceabilityUrl: string | null;
+    isReceived?: boolean;
 }
 
 // ── Helpers ─────────────────────────────────────────────
@@ -296,6 +298,7 @@ const AdminBuyers: React.FC = () => {
         && batch.isTraced === true
         && batch.isAssigned !== true
         && batch.isSold !== true
+        && batch.isReceived !== true
     );
     const saleOfferBatches = availableSaleOfferBatches.filter(batch => saleOfferBatchIds.includes(batch.batchId));
     const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + (Number(batch.weightKg) || 0), 0);
@@ -1386,7 +1389,7 @@ const AdminBuyers: React.FC = () => {
 
                                 <div className="space-y-2">
                                     {assignKind === 'batch' ? (
-                                        allBatches.map((b) => {
+                                        allBatches.filter(b => b.isReceived !== true).map((b) => {
                                             const isAssigned = assignBuyer?.allowedBatchIds.includes(b.batchId);
                                             const isPending = (assignBuyer?.pendingAssignments || []).some(
                                                 (p: any) => p.kind === 'batch' && p.items.includes(b.batchId)
@@ -1455,7 +1458,7 @@ const AdminBuyers: React.FC = () => {
                                             );
                                         })
                                     ) : (
-                                        allMasters.map((m) => {
+                                        allMasters.filter(m => m.isReceived !== true).map((m) => {
                                             const isAssigned = assignBuyer?.allowedMasterBatchIds.includes(m.masterBatchNumber);
                                             const isPending = (assignBuyer?.pendingAssignments || []).some(
                                                 (p: any) => p.kind === 'master' && p.items.includes(m.masterBatchNumber)

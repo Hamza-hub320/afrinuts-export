@@ -345,7 +345,7 @@ function parseMasterBatchNumbers(raw: any): string[] {
     try { return JSON.parse(String(raw)); } catch { return []; }
 }
 
-async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean }>> {
+async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean; isReceived: boolean }>> {
     const ids = [...new Set(batchNumbers.filter(Boolean))];
     if (ids.length === 0) return {};
 
@@ -374,20 +374,26 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
     });
 
     const tracedBatchIds = new Set<string>();
+    const receivedBatchIds = new Set<string>();
     const parentMastersByBatch = new Map<string, string[]>();
     mastersSnapshot.docs.forEach(doc => {
         const master = doc.data();
         const masterId = String(master.masterBatchNumber || '');
         parseMasterBatchNumbers(master.batchNumbers).forEach(batchId => {
             tracedBatchIds.add(batchId);
+            if (Number(master.receivedAt ?? 0) > 0) receivedBatchIds.add(batchId);
             const parents = parentMastersByBatch.get(batchId) || [];
             if (masterId) parents.push(masterId);
             parentMastersByBatch.set(batchId, parents);
         });
     });
     individualTraceSnapshots.forEach(snapshot => snapshot.docs.forEach(doc => {
-        const batchId = doc.data().batchNumber;
-        if (typeof batchId === 'string') tracedBatchIds.add(batchId);
+        const trace = doc.data();
+        const batchId = trace.batchNumber;
+        if (typeof batchId === 'string') {
+            tracedBatchIds.add(batchId);
+            if (Number(trace.receivedAt ?? 0) > 0) receivedBatchIds.add(batchId);
+        }
     }));
 
     const revenueSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
@@ -406,6 +412,7 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
             isTraced: tracedBatchIds.has(batchId),
             isAssigned: assignedBatchIds.has(batchId) || pendingBatchIds.has(batchId) || assignedThroughMaster,
             isSold: soldBatchIds.has(batchId),
+            isReceived: receivedBatchIds.has(batchId),
         }];
     }));
 }
@@ -1698,6 +1705,40 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         }
                     }
 
+                    if (kind === 'batch') {
+                        const availability = await getBatchAvailability(fid, batchIds as string[]);
+                        const receivedBatchId = (batchIds as string[]).find(id => availability[id]?.isReceived === true);
+                        if (receivedBatchId) {
+                            return {
+                                statusCode: 409,
+                                headers,
+                                body: JSON.stringify({
+                                    error: 'batch_already_received',
+                                    batchId: receivedBatchId,
+                                    hint: 'This batch was already received by the buyer. The sale is closed — it cannot be assigned again.',
+                                }),
+                            };
+                        }
+                    } else {
+                        const masterSnapshots = await Promise.all(Array.from({ length: Math.ceil((batchIds as string[]).length / 10) }, (_, index) =>
+                            db.collection('farms').doc(fid).collection('master_traceability')
+                                .where('masterBatchNumber', 'in', (batchIds as string[]).slice(index * 10, index * 10 + 10)).get()
+                        ));
+                        const receivedMaster = masterSnapshots.flatMap(snapshot => snapshot.docs)
+                            .find(doc => Number(doc.data().receivedAt ?? 0) > 0);
+                        if (receivedMaster) {
+                            return {
+                                statusCode: 409,
+                                headers,
+                                body: JSON.stringify({
+                                    error: 'master_already_received',
+                                    masterBatchNumber: receivedMaster.data().masterBatchNumber,
+                                    hint: 'This bulk shipment was already received by the buyer. The sale is closed — it cannot be assigned again.',
+                                }),
+                            };
+                        }
+                    }
+
                     // 3. Duplicate pending check  👈 NEW — goes here
                     const existingPending: any[] = buyerDoc.data()?.pendingAssignments || [];
                     const duplicate = existingPending.find((p: any) =>
@@ -1958,7 +1999,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             sourceType: data.sourceType,
                             weightKg: data.weightKg,
                             productType: data.productType,
-                            ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false }),
+                            ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false, isReceived: false }),
                             // Kept internal — not sent to the UI, but used to decide
                             // which phase the batch belongs to when Phase 2 lands.
                             _phase: data.productType === 'RCN' ? 1 : 2,
@@ -1997,6 +2038,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         grades: d.grades || null,
                         batchNumbers: childBatchNumbers,
                         traceabilityUrl: d.traceabilityUrl || null,
+                        isReceived: Number(d.receivedAt ?? 0) > 0,
                     };
                 });
 
