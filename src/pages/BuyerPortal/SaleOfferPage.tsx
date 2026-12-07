@@ -13,6 +13,7 @@ interface SaleOfferBatch {
     moistureContent: number | null;
     nutCount: number | null;
     weightKg: number;
+    saleWeightKg?: number;
 }
 
 interface SaleOffer {
@@ -164,7 +165,7 @@ const SaleOfferPage: React.FC = () => {
                                 { label: 'KOR', value: formatMetric(batch.korGPerKg, 'g/kg') },
                                 { label: 'Moisture', value: formatMetric(batch.moistureContent, '%') },
                                 { label: 'Nut count', value: formatMetric(batch.nutCount, '/kg') },
-                                { label: 'Weight', value: formatMetric(batch.weightKg, 'kg') },
+                                { label: 'Weight', value: formatMetric(batch.saleWeightKg ?? batch.weightKg, 'kg') },
                             ].map(metric => (
                                 <div key={metric.label} className="rounded-xl border border-white/70 bg-white/60 p-3">
                                     <div className="text-xs text-gray-500">{metric.label}</div>
