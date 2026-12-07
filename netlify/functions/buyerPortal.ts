@@ -227,6 +227,18 @@ async function getUserProfile(uid: string): Promise<{ role: string; name: string
     };
 }
 
+async function resolveUserEmail(uid: string): Promise<string> {
+    const profile = await getUserProfile(uid);
+    if (profile?.email) return profile.email;
+    try {
+        const { getAuth } = await import('firebase-admin/auth');
+        return (await getAuth().getUser(uid)).email || '';
+    } catch (err) {
+        console.warn('Could not resolve user email:', err);
+        return '';
+    }
+}
+
 async function canApprove(
     approverUid: string,
     requesterUid: string
@@ -887,6 +899,51 @@ async function sendOfferDecisionEmail(params: {
     }
 }
 
+async function sendAssignmentDecisionEmail(params: {
+    to: string;
+    status: 'APPROVED' | 'REJECTED';
+    requesterName: string;
+    buyerName: string;
+    kind: string;
+    items: string[];
+    reason?: string | null;
+    decidedByName: string;
+}): Promise<{ ok: boolean; error?: string }> {
+    if (!params.to) return { ok: false, error: 'missing_recipient' };
+    if (!RESEND_API_KEY) return { ok: false, error: 'no_api_key' };
+
+    const approved = params.status === 'APPROVED';
+    const subject = approved
+        ? 'Your assignment request was approved'
+        : 'Your assignment request was rejected';
+    const itemList = params.items.map(escapeHtml).join(', ');
+    const reasonLine = approved ? '' : `<p>Reason: ${escapeHtml(params.reason || '')}</p>`;
+    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#F5F5F5;font-family:Arial,sans-serif;color:#292524;">
+      <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #d8dfc8;border-radius:20px;overflow:hidden;">
+        <div style="padding:22px 28px;background:#5A7411;color:#fff;font-size:20px;font-weight:700;">AfriNuts Export</div>
+        <div style="padding:28px;"><h1 style="font-size:22px;margin:0 0 14px;">${escapeHtml(subject)}</h1>
+          <p><strong>${escapeHtml(params.requesterName)}</strong>, your request to assign ${itemList} to ${escapeHtml(params.buyerName)} was ${approved ? 'approved' : 'rejected'} by ${escapeHtml(params.decidedByName)}.</p>
+          ${reasonLine}
+          <p style="color:#8A7C74;font-size:12px;">This is an automated assignment status email.</p>
+        </div>
+      </div></body></html>`;
+    try {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, subject, html }),
+        });
+        if (!res.ok) {
+            console.warn('Resend assignment decision email error:', res.status, await res.text());
+            return { ok: false, error: `resend_${res.status}` };
+        }
+        return { ok: true };
+    } catch (err: any) {
+        console.warn('sendAssignmentDecisionEmail failed:', err?.message);
+        return { ok: false, error: err?.message || 'unknown' };
+    }
+}
+
 // ── Shared batch enrichment (used by single-batch and bulk paths) ──
 async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]> {
     if (batchNumbers.length === 0) return [];
@@ -1241,6 +1298,26 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     }
                 }
 
+                // ── R12: email the requester ──
+                try {
+                    const requesterEmail = await resolveUserEmail(pending.requestedBy);
+                    if (requesterEmail) {
+                        const requester = await getUserProfile(pending.requestedBy);
+                        const result = await sendAssignmentDecisionEmail({
+                            to: requesterEmail,
+                            status: 'APPROVED',
+                            requesterName: requester?.name || 'Admin',
+                            buyerName: buyer.companyName || 'Buyer',
+                            kind: pending.kind,
+                            items: pending.items as string[],
+                            decidedByName: approver?.name || 'Admin',
+                        });
+                        if (!result.ok) console.warn('Requester approval notification failed (non-fatal):', result.error);
+                    }
+                } catch (err) {
+                    console.warn('Requester approval notification failed (non-fatal):', err);
+                }
+
                 const fresh = (await buyerRef.get()).data() || {};
                 return {
                     statusCode: 200,
@@ -1260,8 +1337,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
 
                 const { buyerId, pendingId, reason } = JSON.parse(event.body || '{}');
+                const rejectionReason = typeof reason === 'string' ? reason.trim() : '';
                 if (!buyerId || !pendingId) {
                     return { statusCode: 400, headers, body: JSON.stringify({ error: 'buyerId and pendingId required' }) };
+                }
+                if (!rejectionReason) {
+                    return {
+                        statusCode: 400,
+                        headers,
+                        body: JSON.stringify({ error: 'reason_required', hint: 'A reason is required when rejecting an assignment request.' }),
+                    };
                 }
 
                 const buyerRef = db.collection('farms').doc(fid).collection('buyers').doc(buyerId);
@@ -1287,9 +1372,29 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         actor: viewerUid,
                         actorName: rejecter?.name || 'Admin',
                         actorRole: rejecter?.role || 'OWNER',
-                        payload: { pendingId, kind: pending.kind, items: pending.items, reason: reason || null },
+                        payload: { pendingId, kind: pending.kind, items: pending.items, reason: rejectionReason },
                     }),
                 });
+
+                try {
+                    const requesterEmail = await resolveUserEmail(pending.requestedBy);
+                    if (requesterEmail) {
+                        const requester = await getUserProfile(pending.requestedBy);
+                        const result = await sendAssignmentDecisionEmail({
+                            to: requesterEmail,
+                            status: 'REJECTED',
+                            requesterName: requester?.name || 'Admin',
+                            buyerName: buyer.companyName || 'Buyer',
+                            kind: pending.kind,
+                            items: pending.items as string[],
+                            reason: rejectionReason,
+                            decidedByName: rejecter?.name || 'Admin',
+                        });
+                        if (!result.ok) console.warn('Requester rejection notification failed (non-fatal):', result.error);
+                    }
+                } catch (err) {
+                    console.warn('Requester rejection notification failed (non-fatal):', err);
+                }
 
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, rejected: true }) };
             }

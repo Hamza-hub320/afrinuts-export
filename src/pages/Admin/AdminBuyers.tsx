@@ -144,6 +144,8 @@ const AdminBuyers: React.FC = () => {
     const [childToMaster, setChildToMaster] = useState<Record<string, string>>({});
     const [lastNotified, setLastNotified] = useState<{ email: string; ok: boolean } | null>(null);
     const [withdrawTarget, setWithdrawTarget] = useState<{ buyerId: string; pendingId: string } | null>(null);
+    const [rejectTarget, setRejectTarget] = useState<{ buyerId: string; pendingId: string } | null>(null);
+    const [rejectReason, setRejectReason] = useState('');
     const [saleOfferOpen, setSaleOfferOpen] = useState(false);
     const [saleOfferBuyerId, setSaleOfferBuyerId] = useState('');
     const [saleOfferBuyerName, setSaleOfferBuyerName] = useState('');
@@ -430,10 +432,21 @@ const AdminBuyers: React.FC = () => {
         }
     };
 
-    const handleReject = async (buyerId: string, pendingId: string) => {
-        if (!window.confirm('Reject this assignment request? The buyer will not be notified.')) return;
+    const handleReject = (buyerId: string, pendingId: string) => {
+        setRejectTarget({ buyerId, pendingId });
+        setRejectReason('');
+    };
+
+    const confirmReject = async () => {
+        if (!rejectTarget || !rejectReason.trim()) return;
         try {
-            await getAdminData('admin_rejectAssignment', { buyerId, pendingId });
+            await getAdminData('admin_rejectAssignment', {
+                buyerId: rejectTarget.buyerId,
+                pendingId: rejectTarget.pendingId,
+                reason: rejectReason.trim(),
+            });
+            setRejectTarget(null);
+            setRejectReason('');
             await loadData();
         } catch (err: any) {
             alert(err?.message || 'Rejection failed');
@@ -1557,6 +1570,55 @@ const AdminBuyers: React.FC = () => {
                 onConfirm={confirmWithdraw}
                 onCancel={() => setWithdrawTarget(null)}
             />
+            <Transition.Root show={rejectTarget !== null} as={Fragment}>
+                <Dialog
+                    as="div"
+                    className="relative z-50"
+                    onClose={() => {
+                        setRejectTarget(null);
+                        setRejectReason('');
+                    }}
+                >
+                    <Transition.Child as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
+                        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+                    </Transition.Child>
+                    <div className="fixed inset-0 z-50 overflow-y-auto">
+                        <div className="flex min-h-full items-center justify-center p-4">
+                            <Dialog.Panel className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                                <Dialog.Title className="text-lg font-semibold text-primary">Reject assignment request</Dialog.Title>
+                                <p className="mt-2 text-sm text-gray-600">The requester will be emailed with your reason. The buyer will not be notified.</p>
+                                <div className="mt-4">
+                                    <label htmlFor="assignment-rejection-reason" className="mb-1 block text-sm font-medium text-gray-700">Reason for rejection</label>
+                                    <textarea
+                                        id="assignment-rejection-reason"
+                                        value={rejectReason}
+                                        onChange={(event) => setRejectReason(event.target.value)}
+                                        required
+                                        rows={4}
+                                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                    />
+                                </div>
+                                <div className="mt-6 flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setRejectTarget(null);
+                                            setRejectReason('');
+                                        }}
+                                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                                    >Cancel</button>
+                                    <button
+                                        type="button"
+                                        onClick={confirmReject}
+                                        disabled={!rejectReason.trim()}
+                                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >Reject request</button>
+                                </div>
+                            </Dialog.Panel>
+                        </div>
+                    </div>
+                </Dialog>
+            </Transition.Root>
         </div>
     );
 };
