@@ -354,6 +354,9 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
         farmRef.collection('buyers').get(),
         farmRef.collection('master_traceability').get(),
     ]);
+    const individualTraceSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
+        farmRef.collection('batch_traceability').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
+    ));
 
     const assignedBatchIds = new Set<string>();
     const assignedMasterIds = new Set<string>();
@@ -382,6 +385,10 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
             parentMastersByBatch.set(batchId, parents);
         });
     });
+    individualTraceSnapshots.forEach(snapshot => snapshot.docs.forEach(doc => {
+        const batchId = doc.data().batchNumber;
+        if (typeof batchId === 'string') tracedBatchIds.add(batchId);
+    }));
 
     const revenueSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
         farmRef.collection('revenues').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
