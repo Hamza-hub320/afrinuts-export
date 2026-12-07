@@ -52,6 +52,8 @@ interface BatchSummary {
     productType?: string;
     kernelOutputKg?: number | null;
     saleWeightKg?: number | null;
+    intakeGrade?: string | null;
+    regradeGrade?: string | null;
     isTraced?: boolean;
     isAssigned?: boolean;
     isSold?: boolean;
@@ -1223,7 +1225,17 @@ const AdminBuyers: React.FC = () => {
                                                             className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                                                         />
                                                         <span className="min-w-0 flex-1">
-                                                            <span className="block font-mono text-sm font-medium text-gray-900 truncate">{batch.batchId}</span>
+                                                            <span className="flex flex-wrap items-center gap-1.5">
+                                                                <span className="font-mono text-sm font-medium text-gray-900 truncate">{batch.batchId}</span>
+                                                                <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${batch.productType === 'KERNEL' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                                                                    {batch.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
+                                                                </span>
+                                                                {batch.regradeGrade && batch.regradeGrade !== batch.intakeGrade && (
+                                                                    <span className="px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 bg-orange-100 text-orange-800">
+                                                                        Re-graded
+                                                                    </span>
+                                                                )}
+                                                            </span>
                                                             <span className="block text-xs text-gray-500">
                                                                 {batch.processingDate ? new Date(batch.processingDate).toLocaleDateString() : '—'} · {batch.qualityGrade} · KOR {batch.korGPerKg ?? '—'} g/kg · {(getSaleWeightKg(batch) / 1000).toFixed(1)}T
                                                             </span>
@@ -1479,7 +1491,17 @@ const AdminBuyers: React.FC = () => {
                                                                             : <FaPlus className="text-[10px]" />}
                                                             </div>
                                                             <div className="min-w-0">
-                                                                <div className="font-mono text-sm font-medium truncate">{b.batchId}</div>
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    <div className="font-mono text-sm font-medium truncate">{b.batchId}</div>
+                                                                    <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${b.productType === 'KERNEL' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                                                                        {b.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
+                                                                    </span>
+                                                                    {b.regradeGrade && b.regradeGrade !== b.intakeGrade && (
+                                                                        <span className="px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 bg-orange-100 text-orange-800">
+                                                                            Re-graded
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                                 <div className="text-xs text-gray-500">
                                                                     {new Date(b.processingDate).toLocaleDateString()} · {b.qualityGrade} · KOR {b.korGPerKg ?? '—'} g/kg · {(b.weightKg / 1000).toFixed(1)}T
                                                                 </div>
