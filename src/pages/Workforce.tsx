@@ -182,10 +182,26 @@ const farmTimeLabel = (milliseconds: number | null | undefined) => milliseconds
 
 const Workforce: React.FC = () => {
     const { user } = useAuth();
-    const canDecideLeave = (request: LeaveRequest) => user?.role === 'MANAGER' || user?.role === 'CEO' || user?.role === 'OWNER'
-        || (user?.role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL');
     const [activeSection, setActiveSection] = useState('Overview');
     const [employees, setEmployees] = useState<Employee[]>([]);
+    const canDecideLeave = (request: LeaveRequest) => {
+        const requester = employees.find(employee => employee.employeeId === request.employeeId);
+        if (!requester) return false;
+
+        const requesterRoleLower = String(requester.role || '').trim().toLocaleLowerCase();
+        const requesterIsSeniorTeam = requester.isSeniorTeam === true;
+        const businessRoles = Array.isArray(user?.businessRoles) ? user.businessRoles : [];
+
+        if (requesterRoleLower === 'chief executive officer') return user?.role === 'OWNER';
+        if (requesterIsSeniorTeam) return user?.role === 'CEO' || user?.role === 'OWNER';
+        if (user?.role === 'CEO' || user?.role === 'OWNER') return true;
+        if (user?.role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL') return true;
+        if (user?.role === 'MANAGER') {
+            const requiredBusinessRole = requester.workArea === 'NDC' ? 'NDC_MANAGER' : 'FARM_DIRECTOR';
+            return businessRoles.includes(requiredBusinessRole);
+        }
+        return false;
+    };
     const [selectedId, setSelectedId] = useState('');
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
@@ -528,6 +544,9 @@ const Workforce: React.FC = () => {
         annual_approval_requires_ceo_owner: 'Annual leave over 5 working days requires approval from a CEO or Owner.',
         director_annual_approval_requires_ceo_owner: 'A Farm Director’s annual leave requires approval from a CEO or Owner.',
         medical_approval_requires_ceo_owner: 'Medical leave over 3 working days requires approval from a CEO or Owner.',
+        senior_leave_requires_ceo_owner: 'Leave for a senior team member can only be decided by the CEO or Owner.',
+        ceo_leave_requires_owner: "The CEO's leave can only be decided by the Owner.",
+        area_manager_required: 'Only the area manager for this employee’s work area can decide this leave.',
         leave_request_not_pending: 'This request has already been decided. Refresh the list and try again.',
     } as Record<string, string>)[message] || message;
 

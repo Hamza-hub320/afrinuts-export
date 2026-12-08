@@ -358,15 +358,30 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const request = requestSnapshot.data() || {};
                 if (request.status !== 'PENDING') throw new Error('leave_request_not_pending');
                 if (role !== 'MANAGER' && role !== 'CEO' && role !== 'OWNER' && !(role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL')) throw new Error('manager_approval_required');
+                const requesterSnapshot = await transaction.get(employees.doc(String(request.employeeId || '')));
+                if (!requesterSnapshot.exists) throw new Error('employee_not_found');
+                const requester = requesterSnapshot.data() || {};
+                const requesterWorkArea = requester.workArea === 'NDC' ? 'NDC' : 'FIELD';
+                const requesterIsSeniorTeam = requester.isSeniorTeam === true;
+                const requesterRoleLower = String(requester.role || '').trim().toLocaleLowerCase();
+                const approverBusinessRoles = Array.isArray(actor.data()?.businessRoles) ? actor.data()?.businessRoles as string[] : [];
                 const workingDays = Math.max(0, Number(request.workingDays) || 0);
                 const seniorApprover = role === 'CEO' || role === 'OWNER';
+                if (requesterRoleLower === 'chief executive officer' && role !== 'OWNER') {
+                    throw new Error('ceo_leave_requires_owner');
+                }
+                if (requesterIsSeniorTeam && !seniorApprover) {
+                    throw new Error('senior_leave_requires_ceo_owner');
+                }
+                const complianceMedicalException = role === 'COMPLIANCE_OFFICER' && request.type === 'MEDICAL';
+                if (!requesterIsSeniorTeam && requesterRoleLower !== 'chief executive officer' && !seniorApprover && !complianceMedicalException) {
+                    const requiredBusinessRole = requesterWorkArea === 'NDC' ? 'NDC_MANAGER' : 'FARM_DIRECTOR';
+                    if (!approverBusinessRoles.includes(requiredBusinessRole)) throw new Error('area_manager_required');
+                }
                 if (request.type === 'MEDICAL' && workingDays > 3 && !seniorApprover) throw new Error('medical_approval_requires_ceo_owner');
 
-                let employee: FirebaseFirestore.DocumentData = {};
+                const employee = requester;
                 if (decision === 'APPROVED') {
-                    const employeeSnapshot = await transaction.get(employees.doc(String(request.employeeId || '')));
-                    if (!employeeSnapshot.exists) throw new Error('employee_not_found');
-                    employee = employeeSnapshot.data() || {};
                     if (request.type === 'ANNUAL') {
                         const isFarmDirector = String(employee.role || '').trim().toLocaleLowerCase() === 'farm director';
                         if ((workingDays > 5 || isFarmDirector) && !seniorApprover) {
@@ -447,7 +462,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         return response(400, { error: 'unknown_action' });
     } catch (error: any) {
         const message = String(error?.message || 'request_failed');
-        const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_leave_requires_3_days_notice|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required)$/.test(message);
+        const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_leave_requires_3_days_notice|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required|senior_leave_requires_ceo_owner|ceo_leave_requires_owner|area_manager_required)$/.test(message);
         const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|work_area_invalid|senior_team_invalid|employee_id_invalid|month_invalid)$/.test(message);
         // The current portal API wrapper discards non-2xx response bodies, so return leave validation errors in-band for clear UI feedback.
         if (isLeaveValidation) return response(200, { error: message });

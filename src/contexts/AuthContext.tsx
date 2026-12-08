@@ -14,6 +14,7 @@ interface User {
     email: string;
     name: string;
     role: 'OWNER' | 'CEO' | 'COMPLIANCE_OFFICER' | 'MANAGER' | 'FIELD_OFFICER' | 'WORKER' | 'INVESTOR';
+    businessRoles: string[];
     investorTier?: InvestorTier | null;
     displayName?: string | null;
     lastSignIn?: string | null;
@@ -82,6 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: result.user.name,
             displayName: result.user.name,
             role: result.user.role,
+            businessRoles: result.user.businessRoles || [],
             investorTier: result.user.investorTier ?? null,
             lastLoginAt: result.user.lastLoginAt || null,
             lastLoginDevice: result.user.lastLoginDevice || null,
