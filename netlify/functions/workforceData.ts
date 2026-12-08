@@ -157,6 +157,14 @@ function validateEditableFields(params: Record<string, any>, partial = false): R
         if (params.status !== 'ACTIVE' && params.status !== 'DEACTIVATED') throw new Error('status_invalid');
         fields.status = params.status;
     }
+    if (!partial || params.workArea !== undefined) {
+        if (params.workArea !== 'FIELD' && params.workArea !== 'NDC') throw new Error('work_area_invalid');
+        fields.workArea = params.workArea;
+    }
+    if (!partial || params.isSeniorTeam !== undefined) {
+        if (typeof params.isSeniorTeam !== 'boolean') throw new Error('senior_team_invalid');
+        fields.isSeniorTeam = params.isSeniorTeam;
+    }
     return fields;
 }
 
@@ -440,7 +448,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
     } catch (error: any) {
         const message = String(error?.message || 'request_failed');
         const isLeaveValidation = /^(employee_not_found|employee_not_active|leave_type_invalid|leave_date_invalid|leave_date_order_invalid|leave_reason_invalid|annual_leave_requires_3_days_notice|annual_balance_exceeded|leave_id_invalid|leave_decision_invalid|leave_request_not_found|leave_request_not_pending|director_annual_approval_requires_ceo_owner|annual_approval_requires_ceo_owner|medical_approval_requires_ceo_owner|manager_approval_required)$/.test(message);
-        const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|employee_id_invalid|month_invalid)$/.test(message);
+        const isValidation = /^(name_required|role_required|fixed_days_required|monthly_salary_invalid|start_date_invalid|leave_entitlement_invalid|status_invalid|work_area_invalid|senior_team_invalid|employee_id_invalid|month_invalid)$/.test(message);
         // The current portal API wrapper discards non-2xx response bodies, so return leave validation errors in-band for clear UI feedback.
         if (isLeaveValidation) return response(200, { error: message });
         return response(isValidation ? 400 : 500, { error: message });

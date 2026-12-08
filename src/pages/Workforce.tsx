@@ -14,6 +14,8 @@ type Employee = {
     name: string;
     role: string;
     site: string;
+    workArea: 'FIELD' | 'NDC';
+    isSeniorTeam: boolean;
     fixedDays: string;
     monthlySalary?: number | null;
     startDate: number | null;
@@ -196,6 +198,8 @@ const Workforce: React.FC = () => {
     const [formSalary, setFormSalary] = useState('');
     const [formStartDate, setFormStartDate] = useState('');
     const [formEntitlement, setFormEntitlement] = useState('26');
+    const [formWorkArea, setFormWorkArea] = useState<'FIELD' | 'NDC'>('FIELD');
+    const [formIsSeniorTeam, setFormIsSeniorTeam] = useState(false);
     const [attendanceMonth, setAttendanceMonth] = useState(currentFarmMonth);
     const [payrollMonth, setPayrollMonth] = useState(currentFarmMonth);
     const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
@@ -434,6 +438,8 @@ const Workforce: React.FC = () => {
         setFormSalary('');
         setFormStartDate('');
         setFormEntitlement('26');
+        setFormWorkArea('FIELD');
+        setFormIsSeniorTeam(false);
         setError('');
     };
 
@@ -445,6 +451,8 @@ const Workforce: React.FC = () => {
         setFormSalary(typeof employee.monthlySalary === 'number' ? String(employee.monthlySalary) : '');
         setFormStartDate(dateForInput(employee.startDate));
         setFormEntitlement(String(employee.leaveEntitlementDays ?? 26));
+        setFormWorkArea(employee.workArea ?? 'FIELD');
+        setFormIsSeniorTeam(employee.isSeniorTeam ?? false);
         setError('');
     };
 
@@ -540,6 +548,8 @@ const Workforce: React.FC = () => {
                     monthlySalary: Number(formSalary),
                     startDate: new Date(`${formStartDate}T12:00:00`).getTime(),
                     leaveEntitlementDays: Number(formEntitlement),
+                    workArea: formWorkArea,
+                    isSeniorTeam: formIsSeniorTeam,
                 });
                 setFormMode(null);
                 await refreshEmployees(result?.employee?.employeeId);
@@ -549,6 +559,8 @@ const Workforce: React.FC = () => {
                     role: formRole.trim(),
                     fixedDays: formDays.join(','),
                     leaveEntitlementDays: Number(formEntitlement),
+                    workArea: formWorkArea,
+                    isSeniorTeam: formIsSeniorTeam,
                 };
                 if (formSalary.trim()) updates.monthlySalary = Number(formSalary);
                 if (formStartDate) updates.startDate = new Date(`${formStartDate}T12:00:00`).getTime();
@@ -1102,6 +1114,8 @@ const Workforce: React.FC = () => {
                                                         <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Monthly salary</dt><dd className="text-right text-sm font-semibold text-gray-900">{formatSalary(selectedEmployee.monthlySalary)}</dd></div>
                                                         <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Started</dt><dd className="text-right text-sm font-semibold text-gray-900">{formatDate(selectedEmployee.startDate)}</dd></div>
                                                         <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Site</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployee.site || 'Odienné Farm'}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Work area</dt><dd className="text-right text-sm font-semibold text-gray-900">{selectedEmployee.workArea ?? 'FIELD'}</dd></div>
+                                                        <div className="flex justify-between gap-4 border-b border-primary/10 pb-3"><dt className="text-sm text-gray-500">Senior team</dt><dd className="text-right text-sm font-semibold text-gray-900">{(selectedEmployee.isSeniorTeam ?? false) ? 'Yes' : 'No'}</dd></div>
                                                     </dl>
                                                 </section>
                                                 <section>
@@ -1150,6 +1164,14 @@ const Workforce: React.FC = () => {
                             {formMode === 'add' && <label className="block text-sm font-semibold text-gray-700">Full name *<input className={`${inputClass} mt-1.5`} required value={formName} onChange={event => setFormName(event.target.value)} autoComplete="name" /></label>}
                             {formMode === 'edit' && <div className="rounded-xl bg-white/70 px-4 py-3 text-sm"><span className="text-gray-500">Employee</span><span className="ml-2 font-semibold text-gray-900">{formName}</span></div>}
                             <label className="block text-sm font-semibold text-gray-700">Role *<input className={`${inputClass} mt-1.5`} required value={formRole} onChange={event => setFormRole(event.target.value)} placeholder="e.g. Farm Director" /></label>
+                            <label className="block text-sm font-semibold text-gray-700">Work area *<select className={`${inputClass} mt-1.5`} required value={formWorkArea} onChange={event => setFormWorkArea(event.target.value as 'FIELD' | 'NDC')}><option value="FIELD">FIELD</option><option value="NDC">NDC</option></select></label>
+                            <div>
+                                <label className={`inline-flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${formIsSeniorTeam ? 'border-primary bg-primary text-white' : 'border-primary/15 bg-white/80 text-gray-700'}`}>
+                                    <input type="checkbox" checked={formIsSeniorTeam} onChange={event => setFormIsSeniorTeam(event.target.checked)} />
+                                    Senior team member
+                                </label>
+                                <p className="mt-1.5 text-xs text-gray-500">Senior managers: leave is approved by the CEO, and the CEO records their attendance.</p>
+                            </div>
                             <fieldset><legend className="mb-2 text-sm font-semibold text-gray-700">Fixed working days *</legend><div className="flex flex-wrap gap-2">{weekDays.map(day => <label key={day} className={`cursor-pointer rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${formDays.includes(day) ? 'border-primary bg-primary text-white' : 'border-primary/15 bg-white/80 text-gray-600'}`}><input type="checkbox" className="sr-only" checked={formDays.includes(day)} onChange={() => toggleDay(day)} />{day}</label>)}</div></fieldset>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <label className="block text-sm font-semibold text-gray-700">Monthly salary (FCFA) {formMode === 'add' ? '*' : ''}<input className={`${inputClass} mt-1.5`} type="number" min="0" step="1" required={formMode === 'add'} value={formSalary} onChange={event => setFormSalary(event.target.value)} placeholder={formMode === 'edit' ? 'Leave empty to keep current value' : '0'} /></label>
