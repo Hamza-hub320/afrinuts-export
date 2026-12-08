@@ -42,7 +42,7 @@ interface UserRecord {
 
 const ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'SUPERVISOR', 'QC_OFFICER', 'FIELD_OFFICER', 'INVESTOR'];
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'];
-const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'NDC_MANAGER', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO']);
+const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'NDC_MANAGER', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR']);
 const normalizeBusinessRoles = (value: string) => [...new Set(value.split(',').map(role => role.trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
 
 const AdminUsers: React.FC = () => {
