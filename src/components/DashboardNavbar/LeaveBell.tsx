@@ -134,6 +134,7 @@ const LeaveBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-label={`Leave notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                title="Leave notifications"
                 aria-expanded={open}
                 className="relative rounded-full p-2 text-gray-500 transition hover:bg-white/70 hover:text-primary"
             >

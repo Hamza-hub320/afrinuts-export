@@ -97,6 +97,7 @@ const IntegrityBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => {
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-label={`Integrity notifications${assignedOpen.length ? `, ${assignedOpen.length} assigned open` : ''}`}
+                title="Integrity notifications"
                 aria-expanded={open}
                 className="relative rounded-full p-2 text-gray-500 transition hover:bg-white/70 hover:text-primary"
             >
