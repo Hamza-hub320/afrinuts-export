@@ -52,6 +52,31 @@
         ]
       },
       {
+        "name": "Workforce & Attendance",
+        "items": [
+          {
+            "icon": "FaUsers",
+            "title": "Employee Records",
+            "desc": "A dedicated record for every salary worker — role, work area (field or NDC), fixed working days, and senior-team flag. Contractors stay on Tasks."
+          },
+          {
+            "icon": "FaCalendarAlt",
+            "title": "Attendance Recording",
+            "desc": "Supervisors record who was present in the app, offline-first — scoped to their own area, never themselves. Area managers record their supervisors; the CEO records senior managers."
+          },
+          {
+            "icon": "FaClipboardList",
+            "title": "Leave Management",
+            "desc": "Leave requests are entered by HR, the CEO, or the Owner — never by the requester. Approval routes by work area and seniority, with balances and payroll deductions computed from the record."
+          },
+          {
+            "icon": "FaBell",
+            "title": "Leave Notifications",
+            "desc": "When a leave request is created, the area manager is notified; when it is decided, the requester and their supervisor are notified — so no request waits because nobody saw it."
+          }
+        ]
+      },
+      {
         "name": "Financial Intelligence",
         "items": [
           { "icon": "FaFileInvoiceDollar", "title": "Expense Tracking", "desc": "Log expenses per block, supplier, and batch with digital receipt capture. Know exactly where every FCFA goes." },
@@ -142,11 +167,19 @@
       },
       {
         "label": "Workforce & Attendance",
-        "status": "Planned",
-        "statusClass": "bg-blue-50 border-blue-200 text-blue-700",
+        "status": "In Development",
+        "statusClass": "bg-amber-50 border-amber-200 text-amber-700",
         "items": [
-          { "icon": "FaUsers", "title": "Employee Records", "desc": "A dedicated employee record for salary workers — contractors will stay on Tasks. Farm Directors will set fixed working days, and supervisors will record who was present." },
-          { "icon": "FaCalendarAlt", "title": "Attendance & Salary", "desc": "Monthly salary will be paid in full, approved leave paid, and unauthorised absence will deduct salary divided by scheduled working days. No hourly wages, and no delete — a worker will be deactivated instead." }
+          {
+            "icon": "FaUsers",
+            "title": "Employee Records",
+            "desc": "A dedicated employee record for salary workers — contractors stay on Tasks. Each record carries a work area (field or NDC), fixed working days, and a senior-team flag. Live today."
+          },
+          {
+            "icon": "FaCalendarAlt",
+            "title": "Attendance & Salary",
+            "desc": "Monthly salary is paid in full, approved leave is paid, and unauthorised absence deducts salary divided by scheduled working days. No hourly wages, and no delete — a worker is deactivated instead. Attendance recording, leave approval, and leave notifications are live; app notifications are next."
+          }
         ]
       },
       {

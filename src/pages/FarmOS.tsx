@@ -42,6 +42,7 @@ const iconMap: Record<string, IconType> = {
     FaQrcode: Icons.FaQrcode,
     FaSatelliteDish: Icons.FaSatelliteDish,
     FaArrowRight: Icons.FaArrowRight,
+    FaBell: Icons.FaBell,
     FaLock: Icons.FaLock,
     FaSync: Icons.FaSync,
     FaBox: Icons.FaBox,
