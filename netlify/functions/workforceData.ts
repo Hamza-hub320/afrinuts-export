@@ -84,6 +84,49 @@ function normalizeLeaveRequest(id: string, data: FirebaseFirestore.DocumentData)
     };
 }
 
+const normalizeWorkArea = (value: unknown) => value === 'NDC' ? 'NDC' : 'FIELD';
+
+async function findUsersByBusinessRole(role: string): Promise<Array<Record<string, any>>> {
+    const snapshot = await db.collection('users').where('businessRoles', 'array-contains', role).get();
+    return snapshot.docs.filter(doc => doc.data().isActive !== false).map(doc => ({ ...doc.data(), uid: doc.id }));
+}
+
+async function findUsersByRole(role: string): Promise<Array<Record<string, any>>> {
+    const snapshot = await db.collection('users').where('role', '==', role).get();
+    return snapshot.docs.filter(doc => doc.data().isActive !== false).map(doc => ({ ...doc.data(), uid: doc.id }));
+}
+
+async function findUserByEmployeeId(employeeId: string): Promise<Record<string, any> | null> {
+    const snapshot = await db.collection('users').where('employeeId', '==', employeeId).get();
+    const doc = snapshot.docs.find(user => user.data().isActive !== false);
+    return doc ? { ...doc.data(), uid: doc.id } : null;
+}
+
+async function findSupervisorForArea(workArea: unknown): Promise<Record<string, any> | null> {
+    const supervisors = await findUsersByBusinessRole('SUPERVISOR');
+    const employees = db.collection('farms').doc(FARM_ID).collection('employees');
+    for (const supervisor of supervisors) {
+        if (typeof supervisor.employeeId !== 'string' || !supervisor.employeeId) continue;
+        const employee = await employees.doc(supervisor.employeeId).get();
+        if (employee.exists && normalizeWorkArea(employee.data()?.workArea) === normalizeWorkArea(workArea)) return supervisor;
+    }
+    return null;
+}
+
+async function writeLeaveNotifications(notifications: Array<Record<string, unknown>>) {
+    if (!notifications.length) return;
+    const createdAt = Timestamp.now();
+    const expiresAt = Timestamp.fromMillis(createdAt.toMillis() + 90 * 24 * 60 * 60 * 1000);
+    const collection = db.collection('farms').doc(FARM_ID).collection('notifications');
+    await Promise.all(notifications.map(notification => collection.doc().create({
+        ...notification,
+        read: false,
+        createdAt,
+        expiresAt,
+        farmId: Number(FARM_ID),
+    })));
+}
+
 function parseFarmDate(value: unknown): number | null {
     if (typeof value !== 'string') return null;
     const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -186,14 +229,42 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
         const actor = await db.collection('users').doc(uid).get();
         const role = actor.exists ? actor.data()?.role : null;
-        if (typeof role !== 'string' || !ALLOWED_ROLES.has(role)) {
+        const actorBusinessRoles = Array.isArray(actor.data()?.businessRoles) ? actor.data()?.businessRoles as string[] : [];
+        const params = JSON.parse(event.body || '{}') as Record<string, any>;
+        const action = params.action;
+        const notificationActions = new Set(['getMyNotifications', 'markNotificationRead']);
+        const mayAddLeaveRequest = role === 'CEO' || role === 'OWNER' || actorBusinessRoles.includes('HR');
+        if (!notificationActions.has(action)
+            && !(action === 'addLeaveRequest' && mayAddLeaveRequest)
+            && (typeof role !== 'string' || !ALLOWED_ROLES.has(role))) {
             return response(403, { error: 'not_authorized' });
         }
 
-        const params = JSON.parse(event.body || '{}') as Record<string, any>;
-        const action = params.action;
         const employees = db.collection('farms').doc(FARM_ID).collection('employees');
         const leaveRequests = db.collection('farms').doc(FARM_ID).collection('leave_requests');
+
+        if (action === 'getMyNotifications') {
+            const snapshot = await db.collection('farms').doc(FARM_ID).collection('notifications')
+                .where('recipientUid', '==', uid)
+                .orderBy('createdAt', 'desc')
+                .limit(50)
+                .get();
+            const notifications = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return { ...data, id: doc.id, createdAt: timestampMillis(data.createdAt), expiresAt: timestampMillis(data.expiresAt) };
+            });
+            return response(200, { notifications });
+        }
+
+        if (action === 'markNotificationRead') {
+            const notificationId = typeof params.notificationId === 'string' ? params.notificationId : '';
+            if (!notificationId) return response(200, { error: 'notification_not_found' });
+            const notificationRef = db.collection('farms').doc(FARM_ID).collection('notifications').doc(notificationId);
+            const notification = await notificationRef.get();
+            if (!notification.exists || notification.data()?.recipientUid !== uid) return response(200, { error: 'notification_not_found' });
+            await notificationRef.update({ read: true });
+            return response(200, { ok: true });
+        }
 
         if (action === 'getAllEmployees') {
             const snapshot = await employees.get();
@@ -284,6 +355,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'addLeaveRequest') {
+            if (role !== 'CEO' && role !== 'OWNER' && !actorBusinessRoles.includes('HR')) {
+                return response(200, { error: 'leave_add_requires_hr_ceo_owner' });
+            }
             const employeeId = String(params.employeeId || '');
             const type = params.type;
             const startMillis = parseFarmDate(params.startDate);
@@ -341,6 +415,50 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 transaction.create(leaveRequests.doc(leaveId), request);
                 return request;
             });
+            try {
+                const employeeName = String(employee.name || employeeId);
+                const requesterRole = String(employee.role || '').trim().toLowerCase();
+                const requesterUser = await findUserByEmployeeId(employeeId);
+                const requesterUid = requesterUser?.uid || null;
+                const requesterIsCeo = requesterRole === 'chief executive officer';
+                const workArea = normalizeWorkArea(employee.workArea);
+                const recipientByUid = new Map<string, Record<string, unknown>>();
+                const addRecipient = (recipient: Record<string, any> | null | undefined) => {
+                    if (!recipient?.uid || recipient.uid === requesterUid) return;
+                    recipientByUid.set(String(recipient.uid), {
+                        recipientUid: String(recipient.uid),
+                        isRequester: false,
+                        type: 'LEAVE_REQUEST_CREATED',
+                        leaveId: created.leaveId,
+                        employeeId,
+                        employeeName,
+                        leaveType: type,
+                        startDate: created.startDate,
+                        endDate: created.endDate,
+                        workingDays: created.workingDays,
+                        decision: null,
+                        reason: null,
+                    });
+                };
+                const areaRole = workArea === 'NDC' ? 'NDC_MANAGER' : 'FARM_DIRECTOR';
+                const areaManagers = await findUsersByBusinessRole(areaRole);
+                for (const manager of areaManagers) {
+                    if (manager.uid === requesterUid) {
+                        const redirectRole = requesterIsCeo ? 'OWNER' : 'CEO';
+                        (await findUsersByRole(redirectRole)).forEach(addRecipient);
+                    } else {
+                        addRecipient(manager);
+                    }
+                }
+                const requiresCeo = employee.isSeniorTeam === true
+                    || (type === 'ANNUAL' && workingDays > 5)
+                    || (type === 'MEDICAL' && workingDays > 3)
+                    || requesterIsCeo;
+                if (requiresCeo) (await findUsersByRole(requesterIsCeo ? 'OWNER' : 'CEO')).forEach(addRecipient);
+                await writeLeaveNotifications([...recipientByUid.values()]);
+            } catch (notificationError) {
+                console.error('Could not write leave-request creation notifications:', notificationError);
+            }
             return response(200, { leaveRequest: normalizeLeaveRequest(String(created.leaveId), created) });
         }
 
@@ -351,7 +469,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             if (decision !== 'APPROVED' && decision !== 'REJECTED') return response(200, { error: 'leave_decision_invalid' });
 
             const now = Timestamp.now();
-            const decided = await db.runTransaction(async transaction => {
+            const decided: Record<string, any> = await db.runTransaction(async transaction => {
                 const requestRef = leaveRequests.doc(leaveId);
                 const requestSnapshot = await transaction.get(requestRef);
                 if (!requestSnapshot.exists) throw new Error('leave_request_not_found');
@@ -407,6 +525,37 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 transaction.update(requestRef, updates);
                 return { ...request, ...updates, leaveId };
             });
+            try {
+                const employeeId = String(decided.employeeId || '');
+                const requesterSnapshot = await employees.doc(employeeId).get();
+                const requester = requesterSnapshot.data() || {};
+                const employeeName = String(requester.name || employeeId);
+                const requesterUser = await findUserByEmployeeId(employeeId);
+                const supervisor = await findSupervisorForArea(requester.workArea);
+                const recipientByUid = new Map<string, Record<string, unknown>>();
+                const addRecipient = (recipient: Record<string, any> | null | undefined) => {
+                    if (!recipient?.uid || recipient.uid === uid) return;
+                    recipientByUid.set(String(recipient.uid), {
+                        recipientUid: String(recipient.uid),
+                        isRequester: recipient.uid === requesterUser?.uid,
+                        type: 'LEAVE_REQUEST_DECIDED',
+                        leaveId,
+                        employeeId,
+                        employeeName,
+                        leaveType: decided.type,
+                        startDate: decided.startDate,
+                        endDate: decided.endDate,
+                        workingDays: decided.workingDays,
+                        decision,
+                        reason: decision === 'REJECTED' && typeof params.reason === 'string' ? params.reason : null,
+                    });
+                };
+                addRecipient(requesterUser);
+                if (supervisor && supervisor.uid !== requesterUser?.uid && supervisor.uid !== uid) addRecipient(supervisor);
+                await writeLeaveNotifications([...recipientByUid.values()]);
+            } catch (notificationError) {
+                console.error('Could not write leave-request decision notifications:', notificationError);
+            }
             return response(200, { leaveRequest: normalizeLeaveRequest(leaveId, decided) });
         }
 

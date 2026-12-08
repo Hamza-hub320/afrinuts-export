@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
 import IntegrityBell from './IntegrityBell';
+import LeaveBell from './LeaveBell';
 
 type DashboardNavLink = {
     path: string;
@@ -186,6 +187,7 @@ const DashboardNavbar: React.FC = () => {
                             {user?.role || 'User'}
                         </span>
                         <IntegrityBell icon={FaBell} />
+                        <LeaveBell icon={FaBell} />
                         <button
                             onClick={handleLogout}
                             className="flex items-center gap-1 px-2 py-1 rounded-full text-xs text-gray-400 hover:text-red-500 hover:bg-white/60 transition-all"
@@ -211,6 +213,7 @@ const DashboardNavbar: React.FC = () => {
                                 {user?.role || 'User'}
                             </span>
                             <IntegrityBell icon={FaBell} />
+                            <LeaveBell icon={FaBell} />
                             <button
                                 onClick={() => setMobileOpen(!mobileOpen)}
                                 className="p-1.5 rounded-lg text-gray-600 hover:text-primary hover:bg-white/60 transition-colors"
