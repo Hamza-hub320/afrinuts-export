@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { IconType } from 'react-icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { callApi, getWorkforceData } from '@/services/api';
@@ -72,7 +72,6 @@ const NotificationsBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => 
     const [integrityLoading, setIntegrityLoading] = useState(false);
     const [leaveLoading, setLeaveLoading] = useState(false);
     const [assignedOpen, setAssignedOpen] = useState<FindingAlert[]>([]);
-    const [resolvedByMe, setResolvedByMe] = useState<FindingAlert[]>([]);
     const [notifications, setNotifications] = useState<LeaveNotification[]>([]);
     const [integrityError, setIntegrityError] = useState('');
     const [leaveError, setLeaveError] = useState('');
@@ -83,7 +82,6 @@ const NotificationsBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => 
     const refreshIntegrity = useCallback(async () => {
         if (!canSeeIntegrity) {
             setAssignedOpen([]);
-            setResolvedByMe([]);
             setIntegrityError('');
             setIntegrityLoading(false);
             return;
@@ -92,11 +90,10 @@ const NotificationsBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => 
         setIntegrityError('');
         try {
             const result = await callApi('integrityData', { action: 'getMyAssigned' });
-            if (!result || !Array.isArray(result.assignedOpen) || !Array.isArray(result.resolvedByMe)) {
+            if (!result || !Array.isArray(result.assignedOpen)) {
                 throw new Error('Could not load your integrity notifications.');
             }
             setAssignedOpen(result.assignedOpen);
-            setResolvedByMe(result.resolvedByMe);
         } catch (err: any) {
             setIntegrityError(err?.message || 'Could not load your integrity notifications.');
         } finally {
@@ -229,27 +226,6 @@ const NotificationsBell: React.FC<{ icon: IconType }> = ({ icon: BellIcon }) => 
                             )}
                         </div>
 
-                        <div>
-                            <h3 className="mb-2 text-sm font-semibold text-gray-800">Resolved by you · latest 3</h3>
-                            {resolvedByMe.length === 0 ? <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-500">No findings resolved by you.</p> : (
-                                <ul className="space-y-3">{resolvedByMe.map(finding => {
-                                    let history = finding.history || [];
-                                    if (!history.length && finding.historyJson) {
-                                        try { const parsed = JSON.parse(finding.historyJson); if (Array.isArray(parsed)) history = parsed; } catch { history = []; }
-                                    }
-                                    return <li key={finding.firestoreId} className="rounded-xl border border-gray-100 p-3">
-                                        <button onClick={() => openFinding(finding)} className="text-left font-semibold text-primary hover:underline">{finding.ruleCode} · {finding.description}</button>
-                                        <ol className="mt-2 space-y-2">{history.map((entry, index) => <li key={`${entry.at}-${index}`} className="border-l-2 border-gray-200 pl-2 text-xs text-gray-600">
-                                            <div className="font-medium">{entry.status || 'Event'} · {entry.actor || 'Unknown'} · {formatDate(entry.at || null)}</div>
-                                            {entry.notes && <div className="mt-0.5">{entry.notes}</div>}
-                                        </li>)}</ol>
-                                    </li>;
-                                })}</ul>
-                            )}
-                            <Link to="/dashboard/integrity" onClick={() => setOpen(false)} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
-                                View all resolved on the Integrity page
-                            </Link>
-                        </div>
                     </section>}
 
                     <section>
