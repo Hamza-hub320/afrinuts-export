@@ -166,23 +166,6 @@
         ]
       },
       {
-        "label": "Workforce & Attendance",
-        "status": "In Development",
-        "statusClass": "bg-amber-50 border-amber-200 text-amber-700",
-        "items": [
-          {
-            "icon": "FaUsers",
-            "title": "Employee Records",
-            "desc": "A dedicated employee record for salary workers — contractors stay on Tasks. Each record carries a work area (field or NDC), fixed working days, and a senior-team flag. Live today."
-          },
-          {
-            "icon": "FaCalendarAlt",
-            "title": "Attendance & Salary",
-            "desc": "Monthly salary is paid in full, approved leave is paid, and unauthorised absence deducts salary divided by scheduled working days. No hourly wages, and no delete — a worker is deactivated instead. Attendance recording, leave approval, and leave notifications are live; app notifications are next."
-          }
-        ]
-      },
-      {
         "label": "Processing Integration",
         "status": "Planned",
         "statusClass": "bg-blue-50 border-blue-200 text-blue-700",
