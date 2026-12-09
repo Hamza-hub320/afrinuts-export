@@ -74,6 +74,7 @@ const defaultDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const overviewWorkforcePageSize = 5;
 const employeeRegisterPageSize = 5;
 const attendanceTablePageSize = 10;
+const leaveRequestsPageSize = 10;
 const inputClass = 'w-full rounded-xl border border-primary/15 bg-white/80 px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15';
 
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
@@ -238,6 +239,7 @@ const Workforce: React.FC = () => {
     const [leaveEndDate, setLeaveEndDate] = useState('');
     const [leaveReason, setLeaveReason] = useState('');
     const [leaveBalancesPage, setLeaveBalancesPage] = useState(1);
+    const [leaveRequestsPage, setLeaveRequestsPage] = useState(1);
     const [overviewEmployeesPage, setOverviewEmployeesPage] = useState(1);
     const [payrollPage, setPayrollPage] = useState(1);
     const [employeeRegisterPage, setEmployeeRegisterPage] = useState(1);
@@ -287,9 +289,15 @@ const Workforce: React.FC = () => {
 
     useEffect(() => {
         if (!requestedLeaveId || activeSection !== 'Leave management' || leaveLoading) return;
-        if (!leaveRequests.some(request => request.leaveId === requestedLeaveId)) return;
+        const index = leaveRequests.findIndex(request => request.leaveId === requestedLeaveId);
+        if (index === -1) return;
+        const targetPage = Math.floor(index / leaveRequestsPageSize) + 1;
+        if (targetPage !== leaveRequestsPage) {
+            setLeaveRequestsPage(targetPage);
+            return;
+        }
         document.getElementById(`leave-request-${requestedLeaveId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, [requestedLeaveId, activeSection, leaveLoading, leaveRequests]);
+    }, [requestedLeaveId, activeSection, leaveLoading, leaveRequests, leaveRequestsPage]);
 
     const attendanceFetchMonth = activeSection === 'Employees' || activeSection === 'Overview' ? currentFarmMonth() : activeSection === 'Monthly payroll' ? payrollMonth : attendanceMonth;
 
@@ -372,9 +380,15 @@ const Workforce: React.FC = () => {
     useEffect(() => {
         setLeaveBalancesPage(page => Math.min(page, Math.max(1, Math.ceil(activeEmployees.length / 10))));
     }, [activeEmployees.length]);
+    useEffect(() => {
+        setLeaveRequestsPage(page => Math.min(page, Math.max(1, Math.ceil(leaveRequests.length / leaveRequestsPageSize))));
+    }, [leaveRequests.length]);
     const leaveBalancesPageCount = Math.max(1, Math.ceil(activeEmployees.length / 10));
     const visibleLeaveBalancesPage = Math.min(leaveBalancesPage, leaveBalancesPageCount);
     const visibleLeaveEmployees = activeEmployees.slice((visibleLeaveBalancesPage - 1) * 10, visibleLeaveBalancesPage * 10);
+    const leaveRequestsPageCount = Math.max(1, Math.ceil(leaveRequests.length / leaveRequestsPageSize));
+    const visibleLeaveRequestsPage = Math.min(leaveRequestsPage, leaveRequestsPageCount);
+    const visibleLeaveRequests = leaveRequests.slice((visibleLeaveRequestsPage - 1) * leaveRequestsPageSize, visibleLeaveRequestsPage * leaveRequestsPageSize);
     const employeeById = new Map(employees.map(employee => [employee.employeeId, employee]));
     const attendanceCounts = useMemo(() => {
         const counts = new Map<string, { worked: number; leave: number; unauthorized: number }>();
@@ -825,7 +839,7 @@ const Workforce: React.FC = () => {
                                     : leaveRequests.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">No leave requests yet.</p>
                                         : <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
                                             <thead><tr className="border-b border-primary/10 text-xs font-bold uppercase tracking-wide text-gray-500"><th className="px-3 py-3">Dates</th><th className="px-3 py-3">Employee</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Days</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Requested by</th><th className="px-3 py-3">Decided by</th><th className="px-3 py-3">Action</th></tr></thead>
-                                            <tbody>{leaveRequests.map(request => <tr id={`leave-request-${request.leaveId}`} key={request.leaveId} className={`border-b border-primary/10 last:border-b-0 ${request.leaveId === requestedLeaveId ? 'bg-amber-50 ring-2 ring-inset ring-amber-300' : ''}`}>
+                                            <tbody>{visibleLeaveRequests.map(request => <tr id={`leave-request-${request.leaveId}`} key={request.leaveId} className={`border-b border-primary/10 last:border-b-0 ${request.leaveId === requestedLeaveId ? 'bg-amber-50 ring-2 ring-inset ring-amber-300' : ''}`}>
                                                 <td className="whitespace-nowrap px-3 py-3 text-gray-700">{farmDateLabel(request.startDate)} – {farmDateLabel(request.endDate)}</td>
                                                 <td className="px-3 py-3 font-semibold text-gray-900">{employeeById.get(request.employeeId)?.name || request.employeeId}</td>
                                                 <td className="px-3 py-3 text-gray-700">{request.type === 'ANNUAL' ? 'Annual' : 'Medical'}</td>
@@ -836,6 +850,11 @@ const Workforce: React.FC = () => {
                                                 <td className="px-3 py-3">{request.status === 'PENDING' && canDecideLeave(request) ? <div className="flex gap-2"><button type="button" disabled={leaveSaving} onClick={() => requestLeaveDecision(request, 'APPROVED')} className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800 transition hover:bg-green-200 disabled:opacity-50">Approve</button><button type="button" disabled={leaveSaving} onClick={() => requestLeaveDecision(request, 'REJECTED')} className="rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800 transition hover:bg-red-200 disabled:opacity-50">Reject</button></div> : <span className="text-gray-400">—</span>}</td>
                                             </tr>)}</tbody>
                                         </table>}
+                            </div>
+                            <div className="mt-4 flex items-center justify-center gap-3" aria-label="Leave requests pagination">
+                                <button type="button" onClick={() => setLeaveRequestsPage(page => Math.max(1, page - 1))} aria-label="Previous page" disabled={!leaveRequests.length || visibleLeaveRequestsPage <= 1} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+                                <span aria-live="polite" className="min-w-24 text-center text-sm font-semibold text-gray-800">Page {visibleLeaveRequestsPage} of {leaveRequestsPageCount}</span>
+                                <button type="button" onClick={() => setLeaveRequestsPage(page => Math.min(leaveRequestsPageCount, page + 1))} aria-label="Next page" disabled={!leaveRequests.length || visibleLeaveRequestsPage >= leaveRequestsPageCount} className="rounded-xl border border-primary/20 bg-white/80 px-3 py-2 text-lg font-semibold leading-none text-primary transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">›</button>
                             </div>
                         </GlassCard>
                     </>
