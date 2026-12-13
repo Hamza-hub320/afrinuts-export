@@ -22,6 +22,10 @@ import { JourneyRoute, type JourneyRouteState, type JourneyRouteStep } from '@/c
 type BuyerJourneyBatch = MyBatch & {
     shippedAt?: string | null;
     receivedAt?: string | null;
+    packedAt?: string | number | null;
+    packedWeightKg?: number | null;
+    currentStage?: string | null;
+    stageStatus?: string | null;
 };
 
 interface BatchDossierProps {
@@ -86,6 +90,16 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
             : '';
     };
     const harvestedAt = formatJourneyDate(batch.harvestDate);
+    const packedAt = formatJourneyDate(batch.packedAt);
+    const packingDetail = packedAt
+        ? `Packed ${packedAt}${batch.packedWeightKg ? ` · ${batch.packedWeightKg.toLocaleString()} kg` : ''}`
+        : batch.currentStage || batch.stageStatus
+            ? `In processing · ${batch.currentStage || batch.stageStatus}`
+            : status.toUpperCase().includes('PACK')
+                ? 'Packed'
+                : status.toUpperCase().includes('PROCESS') || status.toUpperCase().includes('STAGE')
+                    ? `In processing · ${status.replace(/_/g, ' ').toLowerCase()}`
+                    : 'Packing status unavailable';
     const departedAt = formatJourneyDate(master?.exportDate || batch.shippedAt);
     const receivedAt = formatJourneyDate(master?.receivedAt || bulkReceivedAt || batchReceivedAt);
     const departed = Boolean(departedAt);
@@ -99,7 +113,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     const journeySteps = [
         { icon: GiFruitTree, title: 'Harvest & Collection', detail: harvestedAt || '—', sub: harvestedAt ? displayLocation : '', status: harvestedAt ? 'complete' : 'active' },
         { icon: FaFlask, title: 'Processing & Quality', detail: batch.qualityGrade || '—', sub: qualityMeasures, status: batch.qualityGrade ? 'complete' : 'active' },
-        { icon: FaBox, title: 'Packing', detail: 'Packaging is recorded when the processing build lands.', sub: '', status: 'upcoming' },
+        { icon: FaBox, title: 'Packing', detail: packingDetail, sub: '', status: packedAt || status.toUpperCase().includes('PACK') ? 'complete' : 'active' },
         { icon: FaShip, title: 'Port Departure', detail: departed ? 'Shipped ' + departedAt : 'Not departed', sub: departed ? (master?.destination || batch.destination || '') : '', status: departed ? 'complete' : 'upcoming' },
         { icon: FaBuilding, title: 'Arrival', detail: received ? `Received ${receivedAt}` : departed ? 'In transit' : 'Awaiting departure', sub: '', status: received ? 'complete' : departed ? 'active' : 'upcoming' },
     ];

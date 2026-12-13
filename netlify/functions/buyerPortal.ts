@@ -1080,6 +1080,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
     const rawBatches: any[] = [];
     const rawTraces: any[] = [];
     const rawRevenues: any[] = [];
+    const rawStageRecords: any[] = [];
 
     for (const chunk of chunks) {
         const [rcnBatchSnap, kernelBatchSnap, tSnap, rSnap] = await Promise.all([
@@ -1093,6 +1094,20 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
         tSnap.docs.forEach(doc => rawTraces.push({ id: doc.id, ...doc.data() }));
         rSnap.docs.forEach(doc => rawRevenues.push({ id: doc.id, ...doc.data() }));
     }
+
+    const numericBatchIds = [...new Set(rawBatches.map(batch => String(batch.id)).filter(Boolean))];
+    for (let i = 0; i < numericBatchIds.length; i += 10) {
+        const stageSnap = await db.collection('farms').doc(fid).collection('processing_stage_records')
+            .where('batchId', 'in', numericBatchIds.slice(i, i + 10)).get();
+        stageSnap.docs.forEach(doc => rawStageRecords.push(doc.data()));
+    }
+    const stageRecordsByBatch = new Map<string, any[]>();
+    rawStageRecords.forEach(stage => {
+        const key = String(stage.batchId);
+        const records = stageRecordsByBatch.get(key) || [];
+        records.push(stage);
+        stageRecordsByBatch.set(key, records);
+    });
 
     const ownFarmBlockIds = [...new Set(
         rawBatches
@@ -1134,6 +1149,10 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
         const testResults = parseTestResults(b);
         const docs = parseDocuments(trace);
         const inspected = isBatchInspected(b);
+        const stageRecords = (stageRecordsByBatch.get(String(b.id)) || []).sort((a, b) => Number(a.stage) - Number(b.stage));
+        const packedStage = stageRecords.find(stage => Number(stage.stage) === 9);
+        const latestStage = stageRecords.length ? stageRecords[stageRecords.length - 1] : null;
+        const stageNames = ['', 'Intake / storage', 'Calibration', 'Steaming / roasting', 'Shelling / cutting', 'Borma drying', 'Humidification', 'Peeling', 'Grading / colour sorting', 'Packing / metal detection'];
 
         const consentGiven = supplier?.dataConsentGiven === true && !supplier?.dataConsentWithdrawnDate;
         const hasLocation = consentGiven
@@ -1170,6 +1189,10 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             sourceType: b.sourceType,
             isInspected: inspected,
             status: trace ? 'SHIPPED' : (inspected ? 'QUALITY_VERIFIED' : 'RECEIVED'),
+            packedAt: packedStage ? toIsoDateOrNull(packedStage.date) : null,
+            packedWeightKg: packedStage ? Number(packedStage.outputWeightKg) || null : null,
+            currentStage: packedStage ? null : latestStage ? `Stage ${latestStage.stage} of 9 — ${stageNames[Number(latestStage.stage)] || 'Processing'}` : null,
+            stageStatus: packedStage ? 'Packed' : null,
             verificationCode,
 
             farmLocation: supplier?.location || "Odienné, Côte d'Ivoire",

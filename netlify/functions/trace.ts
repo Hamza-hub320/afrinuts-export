@@ -122,6 +122,12 @@ async function fetchBatchDetails(fid: string, batchNumber: string) {
         traceability = { id: traceDoc.id, ...traceDoc.data() };
     }
 
+    const stageSnapshot = await db.collection('farms').doc(fid)
+        .collection('processing_stage_records')
+        .where('batchId', '==', String(batchData.id))
+        .get();
+    batchData.processingStageRecords = stageSnapshot.docs.map(doc => doc.data());
+
     const revSnapshot = await db
         .collection('farms').doc(fid)
         .collection('revenues')
@@ -179,6 +185,25 @@ function isBatchInspected(batchData: any): boolean {
 function mapToPublicBatch(batchData: any, supplier: any, traceability: any) {
     const inspected = isBatchInspected(batchData);
 
+    const disposed = Array.isArray(batchData.processingStageRecords) && batchData.processingStageRecords
+        .filter((stage: any) => Number(stage.stage) === 9)
+        .some((stage: any) => {
+            try {
+                const events = typeof stage.correctionsJson === 'string'
+                    ? JSON.parse(stage.correctionsJson)
+                    : stage.correctionsJson;
+                return Array.isArray(events) && events.some((event: any) => event?.event === 'DISPOSED');
+            } catch { return false; }
+        });
+    const held = batchData.kernelQcVerdict === 'FAIL';
+    if (held) {
+        return {
+            id: batchData.id,
+            batchId: batchData.batchNumber,
+            status: disposed ? 'Withdrawn — quality' : 'Held for quality investigation — not for sale',
+        };
+    }
+
     let status: string;
     if (!inspected) {
         status = 'RECEIVED';
@@ -221,6 +246,7 @@ function mapToPrivateBatch(
     revenues: any[]
 ) {
     const publicData = mapToPublicBatch(batchData, supplier, traceability);
+    if (batchData.kernelQcVerdict === 'FAIL') return publicData;
     const testResults = parseTestResults(batchData);
     const docs = parseDocuments(traceability);
     const inspected = isBatchInspected(batchData);
