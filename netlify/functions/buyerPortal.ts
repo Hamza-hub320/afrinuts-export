@@ -300,7 +300,7 @@ function generateBuyerId(): string {
     return `buyer_${ts}_${rand}`;
 }
 
-async function getSaleOfferBatchDetails(fid: string, batchIds: string[]): Promise<any[]> {
+async function getSaleOfferBatchDetails(fid: string, batchIds: string[], includeEligibilityDetails = false): Promise<any[]> {
     return Promise.all(batchIds.map(async batchId => {
         const [rcn, kernel] = await Promise.all([
             db.collection('farms').doc(fid).collection('rcn_quality_batches')
@@ -308,11 +308,38 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[]): Promis
             db.collection('farms').doc(fid).collection('kernel_quality_batches')
                 .where('batchNumber', '==', batchId).limit(1).get(),
         ]);
-        const doc = rcn.docs[0] || kernel.docs[0];
+        const docs = [...rcn.docs, ...kernel.docs];
+        docs.sort((a, b) => {
+            const aHasQc = Number(a.get('kernelQcDate') || 0) > 0;
+            const bHasQc = Number(b.get('kernelQcDate') || 0) > 0;
+            if (aHasQc !== bHasQc) return aHasQc ? -1 : 1;
+            if (a.ref.parent.id === 'rcn_quality_batches' && b.ref.parent.id !== 'rcn_quality_batches') return -1;
+            if (b.ref.parent.id === 'rcn_quality_batches' && a.ref.parent.id !== 'rcn_quality_batches') return 1;
+            return 0;
+        });
+        const doc = docs[0];
         if (!doc) return null;
         const data = doc.data();
         const weightKg = Number(data.weightKg) || 0;
         const kernelOutputKg = Number(data.kernelOutputKg) || 0;
+        const numericBatchId = String(data.id ?? doc.id);
+        const stageSnapshot = await db.collection('farms').doc(fid).collection('processing_stage_records')
+            .where('batchId', '==', numericBatchId).get();
+        const stageRecords = stageSnapshot.docs.map(stageDoc => stageDoc.data());
+        const packedStage = stageRecords.find(stage => Number(stage.stage) === 9);
+        const packed = Boolean(packedStage);
+        const packedWeightKg = packed ? Number(packedStage.outputWeightKg) || 0 : null;
+        const inProcess = stageRecords.length > 0 && !packed;
+        const kernelQcVerdict = data.kernelQcVerdict ?? null;
+        const kernelQcDate = Number(data.kernelQcDate) || 0;
+        const kernelMoistureContent = Number(data.kernelMoistureContent) || 0;
+        const saleWeightKg = getSaleWeightKg({
+            packed,
+            packedWeightKg,
+            productType: data.productType,
+            kernelOutputKg,
+            weightKg,
+        });
         return {
             batchId: data.batchNumber || batchId,
             qualityGrade: data.qualityGrade ?? null,
@@ -322,7 +349,15 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[]): Promis
             weightKg,
             kernelOutputKg,
             productType: data.productType ?? null,
-            saleWeightKg: data.productType === 'KERNEL' && kernelOutputKg > 0 ? kernelOutputKg : weightKg,
+            saleWeightKg,
+            ...(includeEligibilityDetails ? {
+                packed,
+                packedWeightKg,
+                inProcess,
+                kernelQcVerdict,
+                kernelQcDate,
+                kernelMoistureContent,
+            } : {}),
         };
     })).then(rows => rows.filter(Boolean));
 }
@@ -361,14 +396,45 @@ function parseMasterBatchNumbers(raw: any): string[] {
     try { return JSON.parse(String(raw)); } catch { return []; }
 }
 
-async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean; isReceived: boolean }>> {
+function hasMeasuredKernelQcPass(batch: any): boolean {
+    return batch.kernelQcVerdict === 'PASS'
+        && Number(batch.kernelQcDate) > 0
+        && Number(batch.kernelMoistureContent) > 0;
+}
+
+function isSaleBatchEligible(batch: any, availability: any): boolean {
+    if (!['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
+        || availability?.isTraced !== true
+        || availability?.isAssigned === true
+        || availability?.isSold === true
+        || availability?.isReceived === true
+        || availability?.isActiveOffer === true) return false;
+
+    if (batch.inProcess === true) return false;
+    if (batch.packed === true) return hasMeasuredKernelQcPass(batch);
+    if (batch.productType === 'KERNEL') {
+        return hasMeasuredKernelQcPass(batch) && Number(batch.kernelOutputKg) > 0;
+    }
+    return batch.productType === 'RCN';
+}
+
+function getSaleWeightKg(batch: any): number {
+    if (batch.packed === true) return Number(batch.packedWeightKg) || 0;
+    if (batch.productType === 'KERNEL') {
+        return Number(batch.kernelOutputKg) > 0 ? Number(batch.kernelOutputKg) : 0;
+    }
+    return Number(batch.weightKg) || 0;
+}
+
+async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean; isReceived: boolean; isActiveOffer: boolean }>> {
     const ids = [...new Set(batchNumbers.filter(Boolean))];
     if (ids.length === 0) return {};
 
     const farmRef = db.collection('farms').doc(fid);
-    const [buyersSnapshot, mastersSnapshot] = await Promise.all([
+    const [buyersSnapshot, mastersSnapshot, offersSnapshot] = await Promise.all([
         farmRef.collection('buyers').get(),
         farmRef.collection('master_traceability').get(),
+        farmRef.collection('sale_offers').where('status', 'in', ['PENDING', 'ACCEPTED']).get(),
     ]);
     const individualTraceSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
         farmRef.collection('batch_traceability').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
@@ -421,6 +487,14 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
         if (typeof batchId === 'string') soldBatchIds.add(batchId);
     }));
 
+    const activeOfferBatchIds = new Set<string>();
+    offersSnapshot.docs.forEach(doc => {
+        const offer = doc.data();
+        (Array.isArray(offer.batchIds) ? offer.batchIds : []).forEach((batchId: unknown) => {
+            if (typeof batchId === 'string') activeOfferBatchIds.add(batchId);
+        });
+    });
+
     return Object.fromEntries(ids.map(batchId => {
         const parentMasters = parentMastersByBatch.get(batchId) || [];
         const assignedThroughMaster = parentMasters.some(masterId => assignedMasterIds.has(masterId) || pendingMasterIds.has(masterId));
@@ -429,6 +503,7 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
             isAssigned: assignedBatchIds.has(batchId) || pendingBatchIds.has(batchId) || assignedThroughMaster,
             isSold: soldBatchIds.has(batchId),
             isReceived: receivedBatchIds.has(batchId),
+            isActiveOffer: activeOfferBatchIds.has(batchId),
         }];
     }));
 }
@@ -1458,8 +1533,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const buyerEmail = typeof body.buyerEmail === 'string' ? body.buyerEmail.trim().toLowerCase() : '';
                 const contactPerson = typeof body.contactPerson === 'string' ? body.contactPerson.trim() : '';
                 const destination = typeof body.destination === 'string' ? body.destination.trim() : '';
-                const batchIds = Array.isArray(body.batchIds)
-                    ? [...new Set(body.batchIds.filter((id: unknown): id is string => typeof id === 'string').map(id => id.trim()).filter(Boolean))]
+                const batchIds: string[] = Array.isArray(body.batchIds)
+                    ? [...new Set<string>(body.batchIds.filter((id: unknown): id is string => typeof id === 'string').map(id => id.trim()).filter(Boolean))]
                     : [];
                 const pricePerKgFcfa = body.pricePerKgFcfa;
                 const paymentTerms = typeof body.paymentTerms === 'string' ? body.paymentTerms.trim() : '';
@@ -1468,13 +1543,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_sale_offer' }) };
                 }
 
-                const batchDetails = await getSaleOfferBatchDetails(fid, batchIds);
+                const batchDetails = await getSaleOfferBatchDetails(fid, batchIds, true);
                 const batchAvailability = await getBatchAvailability(fid, batchIds);
                 if (batchDetails.length !== batchIds.length || batchDetails.some(batch =>
-                    !['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
-                    || !batchAvailability[batch.batchId]?.isTraced
-                    || batchAvailability[batch.batchId]?.isAssigned
-                    || batchAvailability[batch.batchId]?.isSold
+                    !isSaleBatchEligible(batch, batchAvailability[batch.batchId])
                 )) {
                     return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_batch' }) };
                 }
@@ -2250,15 +2322,49 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
             // ── Action: list all available batches (admin only) ────
             if (action === 'admin_listBatches') {
-                const [rcnSnapshot, kernelSnapshot] = await Promise.all([
+                const [rcnSnapshot, kernelSnapshot, stageRecordsSnapshot] = await Promise.all([
                     db.collection('farms').doc(fid).collection('rcn_quality_batches')
                         .orderBy('processingDate', 'desc').limit(150).get(),
                     db.collection('farms').doc(fid).collection('kernel_quality_batches')
                         .orderBy('processingDate', 'desc').limit(150).get(),
+                    db.collection('farms').doc(fid).collection('processing_stage_records').get(),
                 ]);
-                const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                const sortedDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                    .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0));
+                const docsByBatchNumber = new Map<string, (typeof sortedDocs)[number]>();
+                const docsWithoutBatchNumber: typeof sortedDocs = [];
+                sortedDocs.forEach(doc => {
+                    const batchNumber = String(doc.get('batchNumber') || '');
+                    if (!batchNumber) {
+                        docsWithoutBatchNumber.push(doc);
+                        return;
+                    }
+                    const previous = docsByBatchNumber.get(batchNumber);
+                    if (!previous) {
+                        docsByBatchNumber.set(batchNumber, doc);
+                        return;
+                    }
+                    const docHasQc = Number(doc.get('kernelQcDate') || 0) > 0;
+                    const previousHasQc = Number(previous.get('kernelQcDate') || 0) > 0;
+                    if ((docHasQc && !previousHasQc)
+                        || (docHasQc === previousHasQc
+                            && doc.ref.parent.id === 'rcn_quality_batches'
+                            && previous.ref.parent.id !== 'rcn_quality_batches')) {
+                        docsByBatchNumber.set(batchNumber, doc);
+                    }
+                });
+                const batchDocs = [...docsByBatchNumber.values(), ...docsWithoutBatchNumber]
                     .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
                     .slice(0, 150);
+                const stageRecordsByBatchId = new Map<string, any[]>();
+                stageRecordsSnapshot.docs.forEach(stageDoc => {
+                    const stage = stageDoc.data();
+                    const batchId = String(stage.batchId || '');
+                    if (!batchId) return;
+                    const records = stageRecordsByBatchId.get(batchId) || [];
+                    records.push(stage);
+                    stageRecordsByBatchId.set(batchId, records);
+                });
                 const batchNumbers = batchDocs.map(doc => String(doc.get('batchNumber') || '')).filter(Boolean);
                 const batchAvailability = await getBatchAvailability(fid, batchNumbers);
 
@@ -2266,6 +2372,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .map(doc => {
                         const data = doc.data();
                         const batchId = String(data.batchNumber || '');
+                        const stageRecords = stageRecordsByBatchId.get(String(data.id ?? doc.id)) || [];
+                        const packedStage = stageRecords.find(stage => Number(stage.stage) === 9);
+                        const packed = Boolean(packedStage);
                         return {
                             id: doc.id,
                             batchId: data.batchNumber,
@@ -2285,7 +2394,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             weightKg: data.weightKg,
                             kernelOutputKg: Number(data.kernelOutputKg) || null,
                             productType: data.productType,
-                            ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false, isReceived: false }),
+                            packed,
+                            packedWeightKg: packed ? Number(packedStage.outputWeightKg) || 0 : null,
+                            inProcess: stageRecords.length > 0 && !packed,
+                            kernelQcVerdict: data.kernelQcVerdict ?? null,
+                            kernelQcDate: Number(data.kernelQcDate) || 0,
+                            kernelMoistureContent: Number(data.kernelMoistureContent) || 0,
+                            ...(batchAvailability[batchId] || { isTraced: false, isAssigned: false, isSold: false, isReceived: false, isActiveOffer: false }),
                             // Kept internal — not sent to the UI, but used to decide
                             // which phase the batch belongs to when Phase 2 lands.
                             _phase: data.productType === 'RCN' ? 1 : 2,

@@ -52,12 +52,19 @@ interface BatchSummary {
     productType?: string;
     kernelOutputKg?: number | null;
     saleWeightKg?: number | null;
+    packed?: boolean;
+    packedWeightKg?: number | null;
+    inProcess?: boolean;
+    kernelQcVerdict?: string | null;
+    kernelQcDate?: number | null;
+    kernelMoistureContent?: number | null;
     intakeGrade?: string | null;
     regradeGrade?: string | null;
     isTraced?: boolean;
     isAssigned?: boolean;
     isSold?: boolean;
     isReceived?: boolean;
+    isActiveOffer?: boolean;
 }
 
 interface SaleOfferSummary {
@@ -308,17 +315,32 @@ const AdminBuyers: React.FC = () => {
         setSaleOfferContactPerson(selectedBuyer?.contactPerson || '');
     };
 
-    const availableSaleOfferBatches = allBatches.filter(batch =>
-        ['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
-        && batch.isTraced === true
-        && batch.isAssigned !== true
-        && batch.isSold !== true
-        && batch.isReceived !== true
-    );
-    const getSaleWeightKg = (batch: BatchSummary) =>
-        batch.productType === 'KERNEL' && Number(batch.kernelOutputKg) > 0
-            ? Number(batch.kernelOutputKg)
-            : Number(batch.weightKg) || 0;
+    const hasMeasuredKernelQcPass = (batch: BatchSummary) =>
+        batch.kernelQcVerdict === 'PASS'
+        && Number(batch.kernelQcDate) > 0
+        && Number(batch.kernelMoistureContent) > 0;
+    const availableSaleOfferBatches = allBatches.filter(batch => {
+        const sharedEligibility = ['PREMIUM', 'STANDARD'].includes(batch.qualityGrade)
+            && batch.isTraced === true
+            && batch.isAssigned !== true
+            && batch.isSold !== true
+            && batch.isReceived !== true
+            && batch.isActiveOffer !== true
+            && batch.inProcess !== true;
+        if (!sharedEligibility) return false;
+        if (batch.packed === true) return hasMeasuredKernelQcPass(batch);
+        if (batch.productType === 'KERNEL') {
+            return hasMeasuredKernelQcPass(batch) && Number(batch.kernelOutputKg) > 0;
+        }
+        return batch.productType === 'RCN';
+    });
+    const getSaleWeightKg = (batch: BatchSummary) => {
+        if (batch.packed === true) return Number(batch.packedWeightKg) || 0;
+        if (batch.productType === 'KERNEL') {
+            return Number(batch.kernelOutputKg) > 0 ? Number(batch.kernelOutputKg) : 0;
+        }
+        return Number(batch.weightKg) || 0;
+    };
     const saleOfferBatches = availableSaleOfferBatches.filter(batch => saleOfferBatchIds.includes(batch.batchId));
     const saleOfferTotalWeightKg = saleOfferBatches.reduce((sum, batch) => sum + getSaleWeightKg(batch), 0);
     const saleOfferTotalFcfa = (Number(saleOfferPrice) || 0) * saleOfferTotalWeightKg;
@@ -1256,8 +1278,8 @@ const AdminBuyers: React.FC = () => {
                                                         <span className="min-w-0 flex-1">
                                                             <span className="flex flex-wrap items-center gap-1.5">
                                                                 <span className="font-mono text-sm font-medium text-gray-900 truncate">{batch.batchId}</span>
-                                                                <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${batch.productType === 'KERNEL' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
-                                                                    {batch.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
+                                                                <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${batch.packed || batch.productType === 'KERNEL' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                                                                    {batch.packed || batch.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
                                                                 </span>
                                                                 {batch.regradeGrade && batch.regradeGrade !== batch.intakeGrade && (
                                                                     <span className="px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 bg-orange-100 text-orange-800">
