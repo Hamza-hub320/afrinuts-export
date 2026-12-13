@@ -42,6 +42,10 @@ export interface MyBatch {
     batchId: string;
     harvestDate: string | null;
     processingDate?: string | null;
+    packedAt?: string | null;
+    packedWeightKg?: number | null;
+    currentStage?: string | null;
+    stageStatus?: string | null;
     farmLocation: string;
     block?: string;
     processingFacility?: string;
