@@ -7,7 +7,7 @@ import { GlassCard } from '@/components/buyer/GlassCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { callApi } from '@/services/api';
 import { canViewPlant, canViewPlantManagement } from '@/lib/plantAccess';
-import { CAUSES, STAGES, number, string, jsonObject, plantModel, type PlantData, type PlantRange, type PlantRow, type PlantTab } from '@/lib/plantModel';
+import { CAUSES, STAGES, number, string, jsonObject, plantModel, batchProgramme, type PlantData, type PlantRange, type PlantRow, type PlantTab } from '@/lib/plantModel';
 
 const tabs: PlantTab[] = ['Overview', 'Line', 'Inventory', 'Machines', 'Warehouse', 'Compliance', 'Development'];
 const ranges: PlantRange[] = ['Day', 'Week', 'Month', 'Season'];
@@ -21,7 +21,7 @@ const shortLot = (v: unknown) => {
     const programme = /(?:^|-)ORG(?:-|$)/i.test(value) ? 'ORG' : /(?:^|-)CONV(?:-|$)/i.test(value) ? 'CONV' : '';
     return hash && programme ? 'LOT-' + programme + '-' + hash : value || 'No data yet';
 };
-const programme = (b: PlantRow) => string(b.sourceType) === 'OWN_FARM' ? 'ORG' : string(b.sourceType) ? 'CONV' : '—';
+const programme = batchProgramme;
 const period = (r: PlantRange) => r === 'Day' ? 'Today' : r + ' to date';
 const empty = <p className="py-5 text-sm text-gray-600">No data yet</p>;
 const heading = (title: string, subtitle?: string) => <div className="mb-4"><h2 className="text-lg font-semibold text-text-dark">{title}</h2>{subtitle && <p className="mt-1 text-sm text-gray-600">{subtitle}</p>}</div>;
@@ -218,7 +218,7 @@ function ComplianceEvidence({ model }: { model: Model }) {
         <GlassCard minimal>{heading('Organic segregation', 'Recorded programme and certification state.')}
             <p className="mb-3 text-sm">{organic.length ? organic.map(c => string(c.certificationId) + ' · ' + (string(c.certificationId) === 'CERT-ORG-2026-001' ? 'In conversion' : label(c.status))).join(' / ') : 'Certification · No data yet'}</p>
             <Table columns={['Bay · programme', 'Occupied', 'Empty']} rows={Object.entries(model.programmeZones).map(([k, z]) => [k, z.occupied, z.total - z.occupied])} />
-            <p className="mt-3 text-sm text-gray-600">ORG lots on the line · {model.inProcess.filter(s => string(model.rcnMap.get(string(s.batchId))?.sourceType) === 'OWN_FARM').length} recorded</p>
+            <p className="mt-3 text-sm text-gray-600">ORG lots on the line · {model.inProcess.filter(s => { const b = model.rcnMap.get(string(s.batchId)); return b && batchProgramme(b) === 'ORG'; }).length} recorded</p>
             <p className="mt-2 text-sm text-gray-600">Held / quarantine · {model.evidence.filter(e => e.verdict === 'FAIL').length} lots · segregated from saleable stock</p>
             <p className="mt-3 text-sm text-gray-600">Time-separated runs and wash-downs · No data yet</p>
         </GlassCard>

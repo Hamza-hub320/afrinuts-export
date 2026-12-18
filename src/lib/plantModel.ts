@@ -13,6 +13,10 @@ export const number = (v: unknown): number => {
     return Number.isFinite(n) ? n : 0;
 };
 export const string = (v: unknown): string => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+export function batchProgramme(batch: PlantRow): string {
+    const token = string(batch.batchNumber).toUpperCase().split('-').find(part => part === 'ORG' || part === 'CONV');
+    return token || (batch.sourceType === 'OWN_FARM' ? 'ORG' : batch.sourceType ? 'CONV' : '—');
+}
 export function jsonObject(v: unknown): Record<string, unknown> {
     try {
         const parsed = typeof v === 'string' ? JSON.parse(v) : v;

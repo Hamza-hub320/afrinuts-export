@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canViewPlant, canViewPlantManagement } from '../src/lib/plantAccess.ts';
-import { plantModel, rangeStart } from '../src/lib/plantModel.ts';
+import { plantModel, rangeStart, batchProgramme } from '../src/lib/plantModel.ts';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
 const empty = () => ({ rcn: [], kernel: [], stages: [], bins: [], parts: [], picks: [], moves: [], machines: [], downtime: [], costs: [], events: [], certifications: [] });
 const now = new Date('2026-12-18T12:00:00Z');
 const today = Date.parse('2026-12-18T09:00:00Z');
+test('programme follows the lot code before source type', () => {
+    assert.equal(batchProgramme({ id: 1, batchNumber: 'AFN-COOP-ORG-261218-65D030', sourceType: 'COOPERATIVE' }), 'ORG');
+    assert.equal(batchProgramme({ id: 2, batchNumber: 'LOT-CONV-123456', sourceType: 'OWN_FARM' }), 'CONV');
+    assert.equal(batchProgramme({ id: 3, sourceType: 'OWN_FARM' }), 'ORG');
+});
 test('Plant is restricted to Owner, CEO and COO/CFO management', () => {
     assert.equal(canViewPlant('OWNER'), true);
     assert.equal(canViewPlant('CEO'), true);
