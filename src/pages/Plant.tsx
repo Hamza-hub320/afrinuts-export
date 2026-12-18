@@ -408,8 +408,8 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
         {range === 'Season' && <p className="mb-3 text-xs text-gray-600">Season uses calendar year to date until a season boundary is recorded.</p>}
         {error ? <div role="alert" className="mb-5 rounded-xl border border-accent/30 p-4">Plant data unavailable. <button onClick={retry} className="font-semibold text-primary underline">Retry</button></div> :
             !data && <p role="status" className="mb-4 text-sm text-gray-600"><span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />Loading Plant data…</p>}
-        {management && <div className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{kpis.map(k => <InfoCard key={k.title} title={data ? k.value : '—'} subtitle={k.title} icon={k.icon}
-            className={'aspect-square min-h-[180px] ' + (k.value === 'No data yet' ? 'border-dashed' : '')}>
+        {management && <div className="mb-7 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">{kpis.map(k => <InfoCard key={k.title} title={data ? k.value : '—'} subtitle={k.title} icon={k.icon}
+            className={'w-full min-w-0 aspect-square min-h-[220px] ' + (k.value === 'No data yet' ? 'border-dashed' : '')}>
             <p className="text-sm text-text-dark">{period(range)}</p>
             {data && k.title === 'Packed wholes' && model?.packedWholes != null && model.saleableKg != null && <p className="mt-2 text-xs text-gray-600">{fmt(model.packedWholes, 'kg', 1)} wholes of {fmt(model.saleableKg, 'kg', 1)} saleable kernel</p>}
             {data && k.value === 'No data yet' && <p className="mt-2 text-xs text-gray-600">{k.title.includes('cost') ? 'Linked cost records required' : 'Recorded measurements required'}</p>}
