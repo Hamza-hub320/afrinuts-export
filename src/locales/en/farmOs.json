@@ -77,6 +77,17 @@
         ]
       },
       {
+        "name": "Plant & Warehouse",
+        "items": [
+          {"icon": "FaIndustry", "title": "Processing Line Monitoring", "desc": "Every lot is recorded through all nine processing stages — calibration, steaming, shelling, drying, humidification, peeling, grading, and packing — with input and output weighed at each stage. Losses are visible stage by stage, so the yield of every batch is proven by its own record, not estimated at the end."},
+          {"icon": "FaBox", "title": "Inventory Management", "desc": "Raw nuts, stock in processing, finished kernels, and held lots — tracked by batch, location, and age. The oldest stock moves first: FIFO is enforced by intake date, and any override needs a typed reason that stays on the audit record."},
+          {"icon": "FaWarehouse", "title": "Warehouse Management", "desc": "Directed putaway and picking, one batch per bin, with organic and conventional stock segregated by bay and grade kept separate bin by bin. When no eligible bin is free, the task is blocked and both the forklift driver and the Supervisor are alerted — stock is never forced into the wrong place to clear a screen."},
+          {"icon": "FaCogs", "title": "Machines & Downtime", "desc": "Every machine on the line carries its own record — status from the lot it is running, throughput from stage records, and downtime logged by machine, cause, date, and shift. Downtime can be corrected, but every edit and deletion is audit-trailed, and the totals recalculate from the record."},
+          {"icon": "FaUserShield", "title": "Role-Based Access", "desc": "Least-privilege access for every role — Owner, CEO, Supervisor, QC Officer, Plant Operator, Forklift Operator, and Field Officer each see only the screens their work needs. The forklift driver sees instruction banners and directed tasks, never the warehouse map; quality sees quality; profit stays with management."},
+          {"icon": "FaCheckCircle", "title": "Kernel Quality Control", "desc": "Kernel quality verdicts are derived from recorded measurements. PASS gates sale; FAIL keeps the lot held for corrective action or disposal."}
+        ]
+      },
+      {
         "name": "Financial Intelligence",
         "items": [
           { "icon": "FaFileInvoiceDollar", "title": "Expense Tracking", "desc": "Log expenses per block, supplier, and batch with digital receipt capture. Know exactly where every FCFA goes." },
@@ -154,7 +165,7 @@
   },
   "roadmap": {
     "title": "What's Coming: Farm OS Roadmap",
-    "subtitle": "Our roadmap is driven by buyer demand, investor requirements, and operational needs. Farm OS versions follow our business phases — the items In Development complete v1, the Planned items arrive with v2 alongside Phase Two processing, and the Future items follow after that.",
+    "subtitle": "Our roadmap is driven by buyer demand, investor requirements, and operational needs. Farm OS versions follow our business phases — the items In Development complete v1, and the Future items arrive with the phases after that. Everything under Current Capabilities above is live today.",
     "phases": [
       {
         "label": "Intelligence Layer",
@@ -191,36 +202,5 @@
     "sustainability": "Sustainability",
     "vision": "Vision",
     "farmOs": "Farm OS"
-  },
-  "plantCapabilities": {
-    "name": "Plant & Warehouse",
-    "note": "These capabilities have been proven in simulation. Trading is pre-operational and revenue is $0.",
-    "items": [
-      {
-        "icon": "FaIndustry",
-        "title": "Processing Line Monitoring",
-        "desc": "Roasting temperature, shelling yield, grading results — every machine, every batch. Processing Integration links stage records to each lot so the line can be reviewed stage by stage."
-      },
-      {
-        "icon": "FaBox",
-        "title": "Inventory Management",
-        "desc": "Raw nuts, stock in processing, finished goods — by batch, location, age, oldest first automatically. Recorded FIFO overrides retain the reason for review."
-      },
-      {
-        "icon": "FaTruck",
-        "title": "Warehouse Management",
-        "desc": "Directed putaway and picking, ORG/CONV segregation, blocked-task alerts to driver and Supervisor. The warehouse directs eligible bins and records confirmations."
-      },
-      {
-        "icon": "FaClock",
-        "title": "Machines & Downtime",
-        "desc": "Machine performance and downtime are tracked by stage and cause. Recorded durations feed the downtime and uptime summaries."
-      },
-      {
-        "icon": "FaLock",
-        "title": "Role-Based Access",
-        "desc": "Least-privilege screens per role; drivers see tasks only, QC sees quality, management sees profit. Owner, CEO, Supervisor, QC, Operator, Forklift and Field Officer have scoped access."
-      }
-    ]
   }
 }

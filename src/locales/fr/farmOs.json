@@ -52,6 +52,17 @@
         ]
       },
       {
+        "name": "Usine et Entrepôt",
+        "items": [
+          {"icon": "FaIndustry", "title": "Surveillance de la Ligne de Transformation", "desc": "Chaque lot est enregistré à travers les neuf étapes de transformation — calibrage, étuvage, décorticage, séchage, humidification, pelage, tri et emballage — avec les entrées et sorties pesées à chaque étape. Les pertes sont visibles étape par étape : le rendement de chaque lot est prouvé par son propre enregistrement, pas estimé à la fin."},
+          {"icon": "FaBox", "title": "Gestion des Stocks", "desc": "Noix brutes, stock en cours de transformation, amandes finies et lots retenus — suivis par lot, emplacement et ancienneté. Le stock le plus ancien sort en premier : le FIFO est appliqué par date d'entrée, et tout contournement exige une raison saisie qui reste dans la piste d'audit."},
+          {"icon": "FaWarehouse", "title": "Gestion d'Entrepôt", "desc": "Rangement et prélèvement dirigés, un seul lot par casier, avec le stock biologique et le stock conventionnel séparés par travée et les grades séparés casier par casier. Quand aucun casier éligible n'est libre, la tâche est bloquée et le cariste comme le superviseur sont alertés — le stock n'est jamais forcé au mauvais endroit pour vider un écran."},
+          {"icon": "FaCogs", "title": "Machines et Arrêts", "desc": "Chaque machine de la ligne a son propre enregistrement — statut selon le lot en cours, débit d'après les enregistrements d'étape, et arrêts consignés par machine, cause, date et équipe. Un arrêt peut être corrigé, mais chaque modification et suppression est auditée, et les totaux sont recalculés à partir de l'enregistrement."},
+          {"icon": "FaUserShield", "title": "Accès par Rôle", "desc": "Un accès au moindre privilège pour chaque rôle — Propriétaire, PDG, Superviseur, Responsable Qualité, Opérateur d'Usine, Cariste et Agent de Terrain ne voient que les écrans nécessaires à leur travail. Le cariste voit les bannières d'instruction et les tâches dirigées, jamais le plan de l'entrepôt ; la qualité voit la qualité ; le profit reste à la direction."},
+          {"icon": "FaCheckCircle", "title": "Contrôle Qualité des Amandes", "desc": "Les verdicts de qualité des amandes sont issus des mesures enregistrées. PASS autorise la vente ; FAIL maintient le lot en retenue pour correction ou élimination."}
+        ]
+      },
+      {
         "name": "Intelligence Financière",
         "items": [
           { "icon": "FaFileInvoiceDollar", "title": "Suivi des Dépenses", "desc": "Enregistrez les dépenses par bloc, fournisseur et lot avec capture numérique des reçus. Sachez exactement où va chaque FCFA." },
@@ -125,7 +136,7 @@
   },
   "roadmap": {
     "title": "À Venir : Farm OS v2",
-    "subtitle": "Notre feuille de route est guidée par la demande des acheteurs, les exigences des investisseurs et les besoins opérationnels. Chaque phase s'appuie sur la précédente.",
+    "subtitle": "Notre feuille de route est guidée par la demande des acheteurs, les exigences des investisseurs et les besoins opérationnels. Les versions de Farm OS suivent nos phases d'activité — les éléments En Développement complètent la v1, et les éléments Futurs arrivent avec les phases suivantes. Tout ce qui figure sous Capacités Actuelles ci-dessus est en service aujourd'hui.",
     "phases": [
       {
         "label": "Couche d'Intelligence",
@@ -134,6 +145,15 @@
         "items": [
           { "icon": "FaShieldAlt", "title": "Suivi de Conformité des Certifications", "desc": "Piste d'audit numérique pour Biologique, Halal, ISO 22000 — enregistre chaque intrant, chaque date d'inspection." },
           { "icon": "FaLeaf", "title": "Indicateurs de Durabilité", "desc": "Consommation d'eau, intrants biologiques, détournement des déchets, empreinte carbone par récolte — mesurés, pas estimés." }
+        ]
+      },
+      {
+        "label": "Intégration de la Transformation",
+        "status": "Planifié",
+        "statusClass": "bg-blue-50 border-blue-200 text-blue-700",
+        "items": [
+          { "icon": "FaFileContract", "title": "Générateur de Documentation d'Exportation", "desc": "Génération automatique du COO, Phyto, SGS et facture à partir des données de lot — des heures gagnées par expédition." },
+          { "icon": "FaUsers", "title": "Portail Acheteur", "desc": "Les clients se connectent pour voir la traçabilité complète de leur commande, les documents et les rapports de qualité." }
         ]
       },
       {
@@ -161,36 +181,5 @@
     "sustainability": "Durabilité",
     "vision": "Vision",
     "farmOs": "Farm OS"
-  },
-  "plantCapabilities": {
-    "name": "Usine et entrepôt",
-    "note": "Ces capacités ont été éprouvées en simulation. Les échanges sont en phase préopérationnelle et le chiffre d’affaires est de 0 $.",
-    "items": [
-      {
-        "icon": "FaIndustry",
-        "title": "Suivi de la ligne de transformation",
-        "desc": "Température de torréfaction, rendement du décorticage, résultats du tri — chaque machine, chaque lot. L’intégration relie les enregistrements de chaque étape au lot."
-      },
-      {
-        "icon": "FaBox",
-        "title": "Gestion des stocks",
-        "desc": "Noix brutes, stocks en cours et produits finis — par lot, emplacement et âge, les plus anciens en premier automatiquement. Les dérogations FIFO conservent leur motif."
-      },
-      {
-        "icon": "FaTruck",
-        "title": "Gestion de l’entrepôt",
-        "desc": "Mise en stock et prélèvement dirigés, séparation ORG/CONV et alertes de blocage au cariste et au superviseur. Les confirmations sont enregistrées."
-      },
-      {
-        "icon": "FaClock",
-        "title": "Machines et arrêts",
-        "desc": "Les performances et les arrêts sont suivis par étape et cause. Les durées enregistrées alimentent les résumés de disponibilité."
-      },
-      {
-        "icon": "FaLock",
-        "title": "Accès par rôle",
-        "desc": "Les écrans sont limités aux besoins de chaque rôle. Les caristes voient les tâches, le contrôle qualité voit la qualité et la direction voit les bénéfices."
-      }
-    ]
   }
 }
