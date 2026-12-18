@@ -1,13 +1,50 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import type { IconType } from 'react-icons';
 import { Navigate } from 'react-router-dom';
 import { FaIndustry, FaChartLine, FaClock, FaCoins, FaExclamationTriangle, FaLock, FaPercentage, FaBalanceScale } from 'react-icons/fa';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
-import { GlassCard } from '@/components/buyer/GlassCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { callApi } from '@/services/api';
 import { canViewPlant, canViewPlantManagement } from '@/lib/plantAccess';
 import { CAUSES, STAGES, number, string, jsonObject, plantModel, batchProgramme, type PlantData, type PlantRange, type PlantRow, type PlantTab } from '@/lib/plantModel';
+
+// GlassCard styling supplied for the Plant page, matching AdminBuyers.
+const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
+    <motion.div
+        className={`group relative bg-gradient-to-br from-primary/5 to-accent/5 border-2 border-primary/20 transition-all duration-500 rounded-2xl shadow-xl transform-gpu overflow-hidden ${className}`}
+        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+        whileHover={{
+            y: -5,
+            scale: 1.01,
+            boxShadow: '0 20px 35px -10px rgba(0, 0, 0, 0.2)',
+            transition: { duration: 0.3 },
+        }}
+    >
+        <div className="absolute inset-0 rounded-2xl border-2 border-white/20 transform-gpu translate-z-[-6px] group-hover:translate-z-[-10px] transition-all duration-500" />
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-white/15 to-transparent opacity-40 group-hover:opacity-60 transition-opacity duration-500" />
+        <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)] group-hover:shadow-[inset_0_4px_16px_rgba(0,0,0,0.12)] transition-shadow duration-500" />
+        <div className={`relative z-10 p-5 ${bodyClassName}`}>{children}</div>
+    </motion.div>
+);
+
+const PlantGlassCard: React.FC<{
+    children: React.ReactNode;
+    title?: string;
+    subtitle?: string;
+    icon?: IconType;
+    variant?: 'primary' | 'accent' | 'secondary';
+}> = ({ children, title, subtitle, icon: Icon, variant = 'primary' }) => (
+    <GlassCard>
+        {(Icon || title) && <div className="mb-3 flex items-center gap-2.5">
+            {Icon && <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-white/60 shadow-sm"><Icon className={variant === 'accent' ? 'text-accent' : 'text-primary'} /></span>}
+            <div>{title && <h2 className="text-sm font-semibold text-gray-900">{title}</h2>}
+                {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}</div>
+        </div>}
+        {children}
+    </GlassCard>
+);
 
 const tabs: PlantTab[] = ['Overview', 'Line', 'Inventory', 'Machines', 'Warehouse', 'Compliance', 'Development'];
 const ranges: PlantRange[] = ['Day', 'Week', 'Month', 'Season'];
@@ -82,19 +119,19 @@ function Overview({ model }: { model: Model }) {
     const blocked = model.tasks.filter(t => t.blocked === true);
     const oldest = model.stock.find(b => string(b.productType).toUpperCase() === 'RCN');
     return <div className="grid gap-4 lg:grid-cols-2">
-        <GlassCard minimal title="Line now" icon={FaIndustry}>
+        <PlantGlassCard title="Line now" icon={FaIndustry}>
             {model.inProcess.length ? <Table columns={['Stage', 'Lot', 'Recorded']} rows={model.inProcess.map(s => [
                 STAGES[number(s.stage) - 1], label(model.rcnMap.get(string(s.batchId))?.batchNumber), date(s.date)
             ])} /> : empty}
-        </GlassCard>
-        <GlassCard minimal title="Needs attention" icon={FaExclamationTriangle} variant={blocked.length ? 'accent' : 'primary'}>
+        </PlantGlassCard>
+        <PlantGlassCard title="Needs attention" icon={FaExclamationTriangle} variant={blocked.length ? 'accent' : 'primary'}>
             <div className="space-y-3 text-sm">
                 <p>Blocked warehouse tasks · <strong>{blocked.length}</strong></p>
                 <p>FIFO breaches · <strong>{model.breaches.length}</strong></p>
                 <p>Oldest RCN in store · <strong>{oldest ? fmt(Math.max(0, Math.floor((Date.now() - number(oldest.processingDate)) / 86400000)), 'days') : 'No data yet'}</strong></p>
                 <p>Held / quarantine · <strong>{model.evidence.filter(e => e.verdict === 'FAIL').length} lots</strong></p>
             </div>
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -103,25 +140,25 @@ function Line({ model }: { model: Model }) {
     const points = model.trend.map((t, i) => [20 + i * 360 / Math.max(1, model.trend.length - 1), 140 - (t.value ?? 0) / max * 120]);
     return <div className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-2">
-            <GlassCard minimal>{heading('Production KOR trend', 'Saleable kernel per kg of RCN, per packed lot. Lab KOR is excluded.')}
+            <PlantGlassCard>{heading('Production KOR trend', 'Saleable kernel per kg of RCN, per packed lot. Lab KOR is excluded.')}
                 {points.length ? <><svg viewBox="0 0 400 160" role="img" aria-label="Production KOR per packed lot" className="w-full">
                     {model.kor != null && <line x1="20" x2="380" y1={140 - model.kor / max * 120} y2={140 - model.kor / max * 120} stroke="#E04E00" strokeDasharray="5 4" />}
                     <polyline points={points.map(p => p.join(',')).join(' ')} fill="none" stroke="#5A7411" strokeWidth="3" />
                     {points.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="4" fill="#5A7411"><title>{model.trend[i].lot}: {fmt(model.trend[i].value, 'g/kg', 1)}</title></circle>)}
                 </svg><p className="text-sm text-gray-600">Range average · {fmt(model.kor, 'g/kg', 1)}</p></> : empty}
-            </GlassCard>
-            <GlassCard minimal>{heading('Loss by stage', 'Share of stage input. Humidification gains remain negative.')}<Bars items={model.loss.map(x => ({ label: x.stage + ' · ' + x.name, value: x.value }))} suffix="%" /></GlassCard>
+            </PlantGlassCard>
+            <PlantGlassCard>{heading('Loss by stage', 'Share of stage input. Humidification gains remain negative.')}<Bars items={model.loss.map(x => ({ label: x.stage + ' · ' + x.name, value: x.value }))} suffix="%" /></PlantGlassCard>
         </div>
-        <GlassCard minimal>{heading('Lots in process now', 'Latest recorded stage for each lot in the selected range.')}
+        <PlantGlassCard>{heading('Lots in process now', 'Latest recorded stage for each lot in the selected range.')}
             <Table columns={['Lot', 'Programme', 'Stage', 'Machine', 'Age', 'Recorded', 'Input', 'Output so far']} rows={model.inProcess.map(s => {
                 const b = model.rcnMap.get(string(s.batchId));
                 return [shortLot(b?.batchNumber), b ? programme(b) : '—', STAGES[number(s.stage) - 1] || '—', label(s.machine), b && number(b.processingDate) ? fmt(Math.max(0, Math.floor((Date.now() - number(b.processingDate)) / 86400000)), 'days') : 'No data yet', date(s.date), fmt(number(s.inputWeightKg), 'kg'), fmt(number(s.outputWeightKg), 'kg')];
             })} emptyText="No lots in process yet" />
             <p className="mt-3 text-sm text-gray-600">{model.inProcess.length ? 'Oldest recorded stage: ' + date(Math.min(...model.inProcess.map(s => number(s.date)))) + '. Stage-age limits are not recorded.' : 'Batch ageing · No lots in process yet.'}</p>
-        </GlassCard>
-        <GlassCard minimal>{heading('Throughput by stage', 'Recorded output divided by recorded stage time.')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Throughput by stage', 'Recorded output divided by recorded stage time.')}
             <Table columns={['Stage', 'Throughput']} rows={model.machineRows.map(m => [number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], fmt(m.throughput, 'kg/h', 1)])} />
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -135,20 +172,20 @@ function Inventory({ model }: { model: Model }) {
             const grades = lots.reduce<Record<string, number>>((acc, b) => {
                 const grade = label(b.qualityGrade); acc[grade] = (acc[grade] || 0) + number(b.weightKg); return acc;
             }, {});
-            return <GlassCard minimal key={s} title={s}><p className="text-2xl font-semibold">{lots.length ? fmt(lots.reduce((a, b) => a + number(b.weightKg), 0), 'kg') : 'No data yet'}</p><p className="text-sm text-gray-600">{lots.length} lots received in range</p>
-                {Object.entries(grades).length > 0 && <p className="mt-2 text-xs text-gray-600">{Object.entries(grades).map(([grade, kg]) => grade + ' · ' + fmt(kg, 'kg')).join(' / ')}</p>}</GlassCard>;
+            return <PlantGlassCard key={s} title={s}><p className="text-2xl font-semibold">{lots.length ? fmt(lots.reduce((a, b) => a + number(b.weightKg), 0), 'kg') : 'No data yet'}</p><p className="text-sm text-gray-600">{lots.length} lots received in range</p>
+                {Object.entries(grades).length > 0 && <p className="mt-2 text-xs text-gray-600">{Object.entries(grades).map(([grade, kg]) => grade + ' · ' + fmt(kg, 'kg')).join(' / ')}</p>}</PlantGlassCard>;
         })}</div>
-        <GlassCard minimal>{heading('Stock by lot — oldest first', 'Lots received in the selected range.')}
+        <PlantGlassCard>{heading('Stock by lot — oldest first', 'Lots received in the selected range.')}
             <Table columns={['Lot', 'State', 'Grade', 'Programme', 'Received', 'Age', 'Weight', 'Location']} rows={model.stock.map(b => [
                 shortLot(b.batchNumber), state(b), label(b.qualityGrade), programme(b), date(b.stockDate),
                 fmt(Math.max(0, Math.floor((Date.now() - number(b.stockDate)) / 86400000)), 'days'), fmt(number(b.weightKg), 'kg'), label(b.locationCode)
             ])} />
-        </GlassCard>
-        <GlassCard minimal variant="accent">{heading('FIFO breaches', 'Recorded overrides in the selected range.')}
+        </PlantGlassCard>
+        <PlantGlassCard variant="accent">{heading('FIFO breaches', 'Recorded overrides in the selected range.')}
             <Table columns={['Lot', 'When', 'Reason', 'Picked by']} rows={model.breaches.map(b => [
                 label(model.rcnMap.get(string(b.batchId))?.batchNumber ?? b.batchId), date(b.movedAt ?? b.createdAt ?? b.date), label(b.reason), label(b.who ?? b.requestedBy ?? b.movedBy)
             ])} emptyText="No recorded FIFO breaches in this range." />
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -156,21 +193,21 @@ function Machines({ model, range }: { model: Model; range: PlantRange }) {
     const total = model.causeTotals.reduce((a, b) => a + b, 0);
     return <div className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-2">
-            <GlassCard minimal>{heading('Downtime — by cause', period(range) + ' · ' + fmt(total, 'min'))}
+            <PlantGlassCard>{heading('Downtime — by cause', period(range) + ' · ' + fmt(total, 'min'))}
                 <Bars items={CAUSES.map((c, i) => ({ label: c + (total ? ' · ' + fmt(model.causeTotals[i] / total * 100, '%', 1) : ''), value: model.causeTotals[i] }))} suffix="min" />
-            </GlassCard>
-            <GlassCard minimal>{heading('Uptime', 'Share of 480 scheduled minutes per day not down, ' + period(range).toLowerCase() + '.')}
+            </PlantGlassCard>
+            <PlantGlassCard>{heading('Uptime', 'Share of 480 scheduled minutes per day not down, ' + period(range).toLowerCase() + '.')}
                 <Bars items={[...model.machineRows].sort((a, b) => (b.uptime ?? -1) - (a.uptime ?? -1)).map(m => ({ label: label(m.name), value: m.uptime }))} suffix="%" />
-            </GlassCard>
+            </PlantGlassCard>
         </div>
-        <GlassCard minimal>{heading('Machines — stages 3 to 9', 'Performance from recorded stages and downtime.')}
+        <PlantGlassCard>{heading('Machines — stages 3 to 9', 'Performance from recorded stages and downtime.')}
             <Table columns={['Machine', 'Stage', 'Status', 'Current lot', 'Throughput', 'Downtime', 'Top cause']} rows={model.machineRows.map(m => [
                 label(m.name), number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], m.active ? 'Running' : 'Idle',
                 m.active ? label(m.active.batchNumber) : '—', fmt(m.throughput, 'kg/h', 1), fmt(m.minutes, 'min'), m.topCause || '—'
             ])} />
             <p className="mt-3 text-sm text-gray-600">Next maintenance · {model.machineRows.some(m => number(m.nextMaintenance) > 0) ? 'See recorded dates below' : 'No data yet'}</p>
             <Table columns={['Machine', 'Next maintenance']} rows={model.machineRows.map(m => [label(m.name), date(m.nextMaintenance)])} />
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -178,21 +215,21 @@ function Warehouse({ model }: { model: Model }) {
     const total = model.zoneRows.reduce((a, z) => a + z.total, 0);
     const occupied = model.zoneRows.reduce((a, z) => a + z.occupied, 0);
     return <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{model.zoneRows.map(z => <GlassCard minimal key={z.name} variant={z.name.startsWith('Held') ? 'accent' : 'primary'} title={z.name}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{model.zoneRows.map(z => <PlantGlassCard key={z.name} variant={z.name.startsWith('Held') ? 'accent' : 'primary'} title={z.name}>
             <p className="text-xl font-semibold">{z.total ? fmt(z.kg, 'kg') : 'No data yet'}</p>
             <p className="text-sm text-gray-600">{z.occupied} of {z.total} bins occupied</p>
             <div className="mt-3 h-2 rounded-full bg-gray-200"><div className="h-full rounded-full bg-primary" style={{ width: (z.total ? z.occupied / z.total * 100 : 0) + '%' }} /></div>
-        </GlassCard>)}
-        <GlassCard minimal title="Whole warehouse"><p className="text-xl font-semibold">{total ? occupied + ' of ' + total + ' bins' : 'No data yet'}</p><p>{total ? fmt(model.zoneRows.every(z => z.kg != null) ? model.zoneRows.reduce((a, z) => a + (z.kg ?? 0), 0) : null, 'kg stored') : ''}</p></GlassCard></div>
-        <GlassCard minimal title="RCN programme segregation">
+        </PlantGlassCard>)}
+        <PlantGlassCard title="Whole warehouse"><p className="text-xl font-semibold">{total ? occupied + ' of ' + total + ' bins' : 'No data yet'}</p><p>{total ? fmt(model.zoneRows.every(z => z.kg != null) ? model.zoneRows.reduce((a, z) => a + (z.kg ?? 0), 0) : null, 'kg stored') : ''}</p></PlantGlassCard></div>
+        <PlantGlassCard title="RCN programme segregation">
             <Table columns={['Bay · programme', 'Occupied', 'Empty']} rows={Object.entries(model.programmeZones).map(([key, z]) => [key, z.occupied, z.total - z.occupied])} />
-        </GlassCard>
-        <GlassCard minimal>{heading('Warehouse tasks — state', 'Directed and confirmed in Farm OS. Tasks created in the selected range.')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Warehouse tasks — state', 'Directed and confirmed in Farm OS. Tasks created in the selected range.')}
             <Table columns={['Task', 'Batch', 'Directed from / to', 'State', 'Waiting since']} rows={model.tasks.map(t => [
                 label(t.type), label(t.lotName), label(t.from) + ' → ' + (t.blocked ? 'No bin yet' : label(t.to)),
                 t.blocked ? 'Blocked — ' + label(t.reason) : 'Awaiting confirmation', date(t.createdAt)
             ])} />
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -212,27 +249,27 @@ function ComplianceEvidence({ model }: { model: Model }) {
     ] as const;
     const organic = model.certifications.filter(c => /organic|organi|\borg\b/i.test(string(c.certificationName) + ' ' + string(c.certificationId)));
     return <div className="space-y-4">
-        <GlassCard minimal>{heading('Standards evidence', 'Evidence is read from the records for the selected period.')}
+        <PlantGlassCard>{heading('Standards evidence', 'Evidence is read from the records for the selected period.')}
             <Table columns={['Evidence', 'State']} rows={evidence.map(([name, present]) => [name, present ? 'Recorded' : 'No data yet'])} />
-        </GlassCard>
-        <GlassCard minimal>{heading('Organic segregation', 'Recorded programme and certification state.')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Organic segregation', 'Recorded programme and certification state.')}
             <p className="mb-3 text-sm">{organic.length ? organic.map(c => string(c.certificationId) + ' · ' + (string(c.certificationId) === 'CERT-ORG-2026-001' ? 'In conversion' : label(c.status))).join(' / ') : 'Certification · No data yet'}</p>
             <Table columns={['Bay · programme', 'Occupied', 'Empty']} rows={Object.entries(model.programmeZones).map(([k, z]) => [k, z.occupied, z.total - z.occupied])} />
             <p className="mt-3 text-sm text-gray-600">ORG lots on the line · {model.inProcess.filter(s => { const b = model.rcnMap.get(string(s.batchId)); return b && batchProgramme(b) === 'ORG'; }).length} recorded</p>
             <p className="mt-2 text-sm text-gray-600">Held / quarantine · {model.evidence.filter(e => e.verdict === 'FAIL').length} lots · segregated from saleable stock</p>
             <p className="mt-3 text-sm text-gray-600">Time-separated runs and wash-downs · No data yet</p>
-        </GlassCard>
-        <GlassCard minimal>{heading('Evidence by lot', 'A held FAIL lot remains held and unsaleable.')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Evidence by lot', 'A held FAIL lot remains held and unsaleable.')}
             <Table columns={['Lot', 'State', 'Stage records', 'Kernel QC', 'Metal detection', 'Carton codes']} rows={model.evidence.map(e => [
                 label(e.batch.batchNumber), e.verdict === 'FAIL' ? 'Held / quarantine' : e.packing ? 'Packed' : 'In process',
                 e.records.length + ' of 9', e.verdict, e.metal || 'Not yet', e.codes ? 'Recorded' : 'Not yet'
             ])} />
-        </GlassCard>
-        <GlassCard minimal variant="accent">{heading('FIFO evidence · CO-O2', 'Decision pending. Recorded reasons remain visible in Farm OS.')}
+        </PlantGlassCard>
+        <PlantGlassCard variant="accent">{heading('FIFO evidence · CO-O2', 'Decision pending. Recorded reasons remain visible in Farm OS.')}
             <Table columns={['Lot', 'When', 'Reason']} rows={model.breaches.map(b => [
                 label(model.rcnMap.get(string(b.batchId))?.batchNumber), date(b.movedAt ?? b.createdAt ?? b.date), label(b.reason)
             ])} emptyText="No recorded FIFO breaches in this range." />
-        </GlassCard>
+        </PlantGlassCard>
     </div>;
 }
 
@@ -246,10 +283,10 @@ function Development({ model, management }: { model: Model; management: boolean 
     ];
     const oldest = model.stock.find(b => string(b.productType).toUpperCase() === 'RCN' && string(b.locationCode).startsWith('RCN-'));
     return <div className="space-y-4">
-        <GlassCard minimal>{heading('What to fix first', 'Computed ranking from recorded stage loss and downtime.')}
+        <PlantGlassCard>{heading('What to fix first', 'Computed ranking from recorded stage loss and downtime.')}
             <Table columns={['Priority', 'Reading', 'Record behind it']} rows={ranking.map((r, i) => [(i + 1) + ' · ' + r.title, r.reading, r.source])} />
-        </GlassCard>
-        <GlassCard minimal>{heading('Diagnostic trends', 'Recorded measurements across the selected range.')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Diagnostic trends', 'Recorded measurements across the selected range.')}
             <Table columns={['Diagnostic', 'Trend', 'Direction']} rows={model.diagnostics.map(d => {
                 const max = Math.max(1, ...d.readings), min = Math.min(0, ...d.readings);
                 const stride = Math.max(1, Math.ceil((d.readings.length - 1) / 23));
@@ -259,8 +296,8 @@ function Development({ model, management }: { model: Model; management: boolean 
                     <span className="text-xs">{fmt(d.readings[0], '%', 1)} → {fmt(d.readings[d.readings.length - 1], '%', 1)} · {d.readings.length} readings</span></div> : 'No data yet', d.readings.length ? d.direction : 'No data yet'];
             })} />
             <Bars items={CAUSES.map((c, i) => ({ label: c, value: total ? model.causeTotals[i] / total * 100 : null }))} suffix="%" />
-        </GlassCard>
-        <GlassCard minimal>{heading('Breaches & ageing')}
+        </PlantGlassCard>
+        <PlantGlassCard>{heading('Breaches & ageing')}
             <Table columns={['Signal', 'Reading', 'Record behind it']} rows={[
                 ['FIFO breaches', model.breaches.length, 'Inventory override records'],
                 ['Oldest RCN in store', oldest ? fmt(Math.max(0, Math.floor((Date.now() - number(oldest.processingDate)) / 86400000)), 'days') : 'No data yet', oldest ? label(oldest.batchNumber) : 'No data yet'],
@@ -268,10 +305,10 @@ function Development({ model, management }: { model: Model; management: boolean 
                 ['Held lots', model.evidence.filter(e => e.verdict === 'FAIL').length, 'Kernel QC FAIL']
             ]} />
             <Table columns={['Lot', 'When', 'Reason']} rows={model.breaches.map(b => [label(model.rcnMap.get(string(b.batchId))?.batchNumber), date(b.movedAt ?? b.createdAt ?? b.date), label(b.reason)])} />
-        </GlassCard>
-        {management && <GlassCard minimal>{heading('Lab vs production KOR', 'Lab KOR is the intake cut-test estimate only.')}
+        </PlantGlassCard>
+        {management && <PlantGlassCard>{heading('Lab vs production KOR', 'Lab KOR is the intake cut-test estimate only.')}
             <p>Production · {fmt(model.kor, 'g/kg', 1)}</p><p>Intake cut-test estimate · {fmt(model.labKor, 'g/kg', 1)}</p>
-        </GlassCard>}
+        </PlantGlassCard>}
     </div>;
 }
 
@@ -295,7 +332,7 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
                 <p className="mb-4 max-w-lg text-base text-text-dark lg:text-lg">{management ? 'What the line packed, what it yielded, where it stopped — read from the same records Farm OS collects on the line. Nothing is recorded here.' : 'Read standards evidence and diagnostics from Farm OS records.'}</p>
                 <div className="flex flex-wrap gap-2 text-xs font-medium"><span className="rounded-full bg-accent/10 px-3 py-1 text-accent"><FaLock className="mr-1 inline" /> Read-only</span><span className="px-3 py-1 text-gray-600">Measured from records · Internal only</span></div>
             </div>
-            <GlassCard title="Plant at a glance" icon={FaIndustry} minimal>
+            <PlantGlassCard title="Plant at a glance" icon={FaIndustry}>
                 <div className="space-y-2">{(management ? [
                     ['Line status', model ? (model.inProcess.length ? 'Running' : 'No active lot recorded') : '—'],
                     ['Lots in process', model ? String(model.inProcess.length) : '—'],
@@ -307,7 +344,7 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
                     ['Held lots', model ? String(model.evidence.filter(e => e.verdict === 'FAIL').length) : '—'],
                     ['Recorded FIFO breaches', model ? String(model.breaches.length) : '—'],
                 ]).map(([name, value]) => <div key={name} className="flex justify-between border-b border-gray-200/60 pb-2 text-sm last:border-0"><span>{name}</span><strong>{value}</strong></div>)}</div>
-            </GlassCard>
+            </PlantGlassCard>
         </section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-2xl text-text-dark">{management ? 'Profit KPIs' : 'Evidence'} <span className="font-sans text-sm text-gray-600">· {period(range)}</span></h2>
