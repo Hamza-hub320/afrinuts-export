@@ -137,17 +137,6 @@
         ]
       },
       {
-        "label": "Intégration de la Transformation",
-        "status": "Planifié",
-        "statusClass": "bg-blue-50 border-blue-200 text-blue-700",
-        "items": [
-          { "icon": "FaIndustry", "title": "Surveillance de la Ligne de Transformation", "desc": "Température de torréfaction, rendement de décorticage, résultats de calibrage — chaque machine, chaque lot." },
-          { "icon": "FaBox", "title": "Gestion des Stocks", "desc": "Noix brutes, en-cours, produits finis par lot, emplacement et âge — suivi FIFO automatisé." },
-          { "icon": "FaFileContract", "title": "Générateur de Documentation d'Exportation", "desc": "Génération automatique du COO, Phyto, SGS et facture à partir des données de lot — des heures gagnées par expédition." },
-          { "icon": "FaUsers", "title": "Portail Acheteur", "desc": "Les clients se connectent pour voir la traçabilité complète de leur commande, les documents et les rapports de qualité." }
-        ]
-      },
-      {
         "label": "Expansion de la Plateforme",
         "status": "Futur",
         "statusClass": "bg-gray-50 border-gray-200 text-gray-600",
@@ -172,5 +161,36 @@
     "sustainability": "Durabilité",
     "vision": "Vision",
     "farmOs": "Farm OS"
+  },
+  "plantCapabilities": {
+    "name": "Usine et entrepôt",
+    "note": "Ces capacités ont été éprouvées en simulation. Les échanges sont en phase préopérationnelle et le chiffre d’affaires est de 0 $.",
+    "items": [
+      {
+        "icon": "FaIndustry",
+        "title": "Suivi de la ligne de transformation",
+        "desc": "Température de torréfaction, rendement du décorticage, résultats du tri — chaque machine, chaque lot. L’intégration relie les enregistrements de chaque étape au lot."
+      },
+      {
+        "icon": "FaBox",
+        "title": "Gestion des stocks",
+        "desc": "Noix brutes, stocks en cours et produits finis — par lot, emplacement et âge, les plus anciens en premier automatiquement. Les dérogations FIFO conservent leur motif."
+      },
+      {
+        "icon": "FaTruck",
+        "title": "Gestion de l’entrepôt",
+        "desc": "Mise en stock et prélèvement dirigés, séparation ORG/CONV et alertes de blocage au cariste et au superviseur. Les confirmations sont enregistrées."
+      },
+      {
+        "icon": "FaClock",
+        "title": "Machines et arrêts",
+        "desc": "Les performances et les arrêts sont suivis par étape et cause. Les durées enregistrées alimentent les résumés de disponibilité."
+      },
+      {
+        "icon": "FaLock",
+        "title": "Accès par rôle",
+        "desc": "Les écrans sont limités aux besoins de chaque rôle. Les caristes voient les tâches, le contrôle qualité voit la qualité et la direction voit les bénéfices."
+      }
+    ]
   }
 }

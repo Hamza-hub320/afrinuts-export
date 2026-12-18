@@ -23,6 +23,7 @@ const iconMap: Record<string, IconType> = {
     FaFileInvoiceDollar: Icons.FaFileInvoiceDollar,
     FaChartBar: Icons.FaChartBar,
     FaChartLine: Icons.FaChartLine,
+    FaClock: Icons.FaClock,
     FaSearch: Icons.FaSearch,
     FaShieldAlt: Icons.FaShieldAlt,
     FaCloud: Icons.FaCloud,
@@ -68,6 +69,9 @@ const FarmOS: React.FC = () => {
     const capabilityCategories = t('capabilities.categories', { returnObjects: true }) as {
         name: string; items: { icon: string; title: string; desc: string }[];
     }[];
+    const plantCapabilities = t('plantCapabilities', { returnObjects: true }) as {
+        name: string; note: string; items: { icon: string; title: string; desc: string }[];
+    };
     const comparisonRows = t('comparison.rows', { returnObjects: true }) as { problem: string; solution: string }[];
     const builtForAfricaTags = t('builtForAfrica.tags', { returnObjects: true }) as { label: string; icon: string }[];
     const roadmapPhases = t('roadmap.phases', { returnObjects: true }) as {
@@ -234,6 +238,22 @@ const FarmOS: React.FC = () => {
                             <Typography variant="h2" className="mb-4">{t('capabilities.title')}</Typography>
                         </motion.div>
                         <div className="space-y-6">
+                            <div id="plant-warehouse-capabilities">
+                                <Typography variant="h4" className="text-primary mb-3 flex items-center gap-2">
+                                    <Icons.FaCheckCircle className="text-green-500" /> {plantCapabilities.name}
+                                </Typography>
+                                <p className="mb-4 text-sm text-gray-600">{plantCapabilities.note}</p>
+                                <div className="grid gap-4 md:grid-cols-3">
+                                    {plantCapabilities.items.map((item, idx) => {
+                                        const CapIcon = getIcon(item.icon);
+                                        return <motion.div key={item.title} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeIn} transition={{ delay: idx * 0.05 }}>
+                                            <InfoCard icon={CapIcon} title={item.title} iconColor="text-accent" showInfoBadge={false} className="h-full">
+                                                <Typography variant="small" className="text-gray-600">{item.desc}</Typography>
+                                            </InfoCard>
+                                        </motion.div>;
+                                    })}
+                                </div>
+                            </div>
                             {capabilityCategories.map((category, catIdx) => (
                                 <div key={catIdx}>
                                     <Typography variant="h4" className="text-primary mb-3 flex items-center gap-2">
