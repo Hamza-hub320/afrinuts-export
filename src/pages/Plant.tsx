@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import type { IconType } from 'react-icons';
 import { Navigate } from 'react-router-dom';
 import { FaIndustry, FaChartLine, FaClock, FaCoins, FaExclamationTriangle, FaLock, FaPercentage, FaBalanceScale } from 'react-icons/fa';
+import Section from '@/components/Section/Section';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { useAuth } from '@/contexts/AuthContext';
@@ -84,6 +85,48 @@ function usePlantData() {
     return { data, error, retry: () => setAttempt(n => n + 1) };
 }
 
+const pillStyles = {
+    green: 'bg-green-100 text-green-800',
+    orange: 'bg-orange-100 text-orange-800',
+    amber: 'bg-amber-100 text-amber-900',
+    red: 'bg-red-100 text-red-800',
+    gray: 'bg-gray-100 text-gray-700',
+};
+type PillTone = keyof typeof pillStyles;
+function Pill({ children, tone = 'gray' }: { children: React.ReactNode; tone?: PillTone }) {
+    return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${pillStyles[tone]}`}>
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{children}
+    </span>;
+}
+function toneFor(value: string): PillTone {
+    const v = value.toLowerCase();
+    if (['org', 'running', 'pass', 'recorded', 'directed', 'finished kernels'].includes(v)) return 'green';
+    if (['conv', 'power'].includes(v)) return 'orange';
+    if (/blocked|fail|held|down|quarantine/.test(v)) return 'red';
+    if (/idle|awaiting|conversion|pending/.test(v)) return 'amber';
+    return 'gray';
+}
+function cellDisplay(column: string, cell: React.ReactNode) {
+    if (typeof cell !== 'string') return cell;
+    if (['Programme', 'Status', 'Kernel QC', 'State'].includes(column)) {
+        if (cell === '—' || cell === 'No data yet') return cell;
+        return <Pill tone={toneFor(cell)}>{cell}</Pill>;
+    }
+    if (column === 'Bay · programme') {
+        const match = cell.match(/^(.* · )(ORG|CONV)$/);
+        if (match) return <>{match[1]}<Pill tone={toneFor(match[2])}>{match[2]}</Pill></>;
+    }
+    return cell;
+}
+function Progress({ value, tone = 'green', label: name }: { value: number | null; tone?: PillTone; label: string }) {
+    const percent = Math.max(0, Math.min(100, value ?? 0));
+    const colors: Record<PillTone, string> = { green: 'bg-primary', orange: 'bg-accent', amber: 'bg-amber-500', red: 'bg-red-600', gray: 'bg-gray-400' };
+    return <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-gray-200/80" role="progressbar" aria-label={name}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={value == null ? undefined : percent} aria-valuetext={value == null ? 'No data yet' : undefined}>
+        <div className={`h-full rounded-full ${colors[tone]}`} style={{ width: percent + '%' }} />
+    </div>;
+}
+
 function Table({ columns, rows, emptyText = 'No data yet' }: { columns: string[]; rows: React.ReactNode[][]; emptyText?: string }) {
     const [page, setPage] = useState(0);
     useEffect(() => setPage(0), [rows.length]);
@@ -94,7 +137,7 @@ function Table({ columns, rows, emptyText = 'No data yet' }: { columns: string[]
         <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
                 <thead><tr className="border-b border-primary/20 text-xs uppercase tracking-wide text-gray-600">{columns.map(c => <th key={c} scope="col" className="px-3 py-3">{c}</th>)}</tr></thead>
-                <tbody>{rows.slice(current * 10, current * 10 + 10).map((row, i) => <tr key={i} className="border-b border-gray-200/70 last:border-0">{row.map((cell, j) => <td key={j} className="px-3 py-3 align-top">{cell}</td>)}</tr>)}</tbody>
+                <tbody>{rows.slice(current * 10, current * 10 + 10).map((row, i) => <tr key={i} className="border-b border-gray-200/70 last:border-0">{row.map((cell, j) => <td key={j} className="px-3 py-3 align-top">{cellDisplay(columns[j], cell)}</td>)}</tr>)}</tbody>
             </table>
         </div>
         {count > 1 && <div className="mt-4 flex flex-wrap items-center justify-end gap-3 text-sm">
@@ -167,13 +210,19 @@ function Inventory({ model }: { model: Model }) {
     const state = (b: PlantRow) => string(b.productType).toUpperCase() === 'KERNEL' ? (string(b.kernelQcVerdict).toUpperCase() === 'PASS' ? states[2] : 'Held / quarantine') :
         (number(model.latest.get(string(b.id))?.stage) > 1 ? states[1] : states[0]);
     return <div className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-3">{states.map(s => {
+        <div className="grid gap-4 md:grid-cols-3">{states.map((s, i) => {
             const lots = model.stock.filter(b => state(b) === s);
+            const kg = lots.reduce((a, b) => a + number(b.weightKg), 0);
+            const total = model.stock.reduce((a, b) => a + number(b.weightKg), 0);
             const grades = lots.reduce<Record<string, number>>((acc, b) => {
                 const grade = label(b.qualityGrade); acc[grade] = (acc[grade] || 0) + number(b.weightKg); return acc;
             }, {});
-            return <PlantGlassCard key={s} title={s}><p className="text-2xl font-semibold">{lots.length ? fmt(lots.reduce((a, b) => a + number(b.weightKg), 0), 'kg') : 'No data yet'}</p><p className="text-sm text-gray-600">{lots.length} lots received in range</p>
-                {Object.entries(grades).length > 0 && <p className="mt-2 text-xs text-gray-600">{Object.entries(grades).map(([grade, kg]) => grade + ' · ' + fmt(kg, 'kg')).join(' / ')}</p>}</PlantGlassCard>;
+            return <PlantGlassCard key={s} title={s}>
+                <p className="text-2xl font-bold text-text-dark">{lots.length ? fmt(kg, 'kg') : 'No data yet'}</p>
+                <p className="mt-1 text-sm text-gray-600">{lots.length} lots in range</p>
+                {Object.entries(grades).length > 0 && <p className="mt-2 text-xs text-gray-600">{Object.entries(grades).map(([grade, weight]) => grade + ' · ' + fmt(weight, 'kg')).join(' / ')}</p>}
+                <Progress label={s + ' share of stock'} value={total ? kg / total * 100 : null} tone={i === 1 ? 'orange' : 'green'} />
+            </PlantGlassCard>;
         })}</div>
         <PlantGlassCard>{heading('Stock by lot — oldest first', 'Lots received in the selected range.')}
             <Table columns={['Lot', 'State', 'Grade', 'Programme', 'Received', 'Age', 'Weight', 'Location']} rows={model.stock.map(b => [
@@ -202,7 +251,7 @@ function Machines({ model, range }: { model: Model; range: PlantRange }) {
         </div>
         <PlantGlassCard>{heading('Machines — stages 3 to 9', 'Performance from recorded stages and downtime.')}
             <Table columns={['Machine', 'Stage', 'Status', 'Current lot', 'Throughput', 'Downtime', 'Top cause']} rows={model.machineRows.map(m => [
-                label(m.name), number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], m.active ? 'Running' : 'Idle',
+                label(m.name), number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], <Pill tone={m.active ? 'green' : 'amber'}>{m.active ? 'Running' : 'Idle'}</Pill>,
                 m.active ? label(m.active.batchNumber) : '—', fmt(m.throughput, 'kg/h', 1), fmt(m.minutes, 'min'), m.topCause || '—'
             ])} />
             <p className="mt-3 text-sm text-gray-600">Next maintenance · {model.machineRows.some(m => number(m.nextMaintenance) > 0) ? 'See recorded dates below' : 'No data yet'}</p>
@@ -216,9 +265,10 @@ function Warehouse({ model }: { model: Model }) {
     const occupied = model.zoneRows.reduce((a, z) => a + z.occupied, 0);
     return <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{model.zoneRows.map(z => <PlantGlassCard key={z.name} variant={z.name.startsWith('Held') ? 'accent' : 'primary'} title={z.name}>
-            <p className="text-xl font-semibold">{z.total ? fmt(z.kg, 'kg') : 'No data yet'}</p>
+            <p className="text-2xl font-bold text-text-dark">{z.total ? fmt(z.kg, 'kg') : 'No data yet'}</p>
             <p className="text-sm text-gray-600">{z.occupied} of {z.total} bins occupied</p>
-            <div className="mt-3 h-2 rounded-full bg-gray-200"><div className="h-full rounded-full bg-primary" style={{ width: (z.total ? z.occupied / z.total * 100 : 0) + '%' }} /></div>
+            <Progress label={z.name + ' occupancy'} value={z.total ? z.occupied / z.total * 100 : null}
+                tone={z.name.startsWith('Held') ? 'red' : z.name === 'Processing staging' ? 'orange' : 'green'} />
         </PlantGlassCard>)}
         <PlantGlassCard title="Whole warehouse"><p className="text-xl font-semibold">{total ? occupied + ' of ' + total + ' bins' : 'No data yet'}</p><p>{total ? fmt(model.zoneRows.every(z => z.kg != null) ? model.zoneRows.reduce((a, z) => a + (z.kg ?? 0), 0) : null, 'kg stored') : ''}</p></PlantGlassCard></div>
         <PlantGlassCard title="RCN programme segregation">
@@ -227,7 +277,7 @@ function Warehouse({ model }: { model: Model }) {
         <PlantGlassCard>{heading('Warehouse tasks — state', 'Directed and confirmed in Farm OS. Tasks created in the selected range.')}
             <Table columns={['Task', 'Batch', 'Directed from / to', 'State', 'Waiting since']} rows={model.tasks.map(t => [
                 label(t.type), label(t.lotName), label(t.from) + ' → ' + (t.blocked ? 'No bin yet' : label(t.to)),
-                t.blocked ? 'Blocked — ' + label(t.reason) : 'Awaiting confirmation', date(t.createdAt)
+                <Pill tone={t.blocked ? 'red' : 'amber'}>{t.blocked ? 'Blocked — ' + label(t.reason) : 'Awaiting confirmation'}</Pill>, date(t.createdAt)
             ])} />
         </PlantGlassCard>
     </div>;
@@ -253,7 +303,7 @@ function ComplianceEvidence({ model }: { model: Model }) {
             <Table columns={['Evidence', 'State']} rows={evidence.map(([name, present]) => [name, present ? 'Recorded' : 'No data yet'])} />
         </PlantGlassCard>
         <PlantGlassCard>{heading('Organic segregation', 'Recorded programme and certification state.')}
-            <p className="mb-3 text-sm">{organic.length ? organic.map(c => string(c.certificationId) + ' · ' + (string(c.certificationId) === 'CERT-ORG-2026-001' ? 'In conversion' : label(c.status))).join(' / ') : 'Certification · No data yet'}</p>
+            <p className="mb-3 text-sm">{organic.length ? organic.map(c => <React.Fragment key={string(c.certificationId)}><Pill tone="green">ORG</Pill> <span>{string(c.certificationId)} · {string(c.certificationId) === 'CERT-ORG-2026-001' ? 'In conversion' : label(c.status)}</span></React.Fragment>) : 'Certification · No data yet'}</p>
             <Table columns={['Bay · programme', 'Occupied', 'Empty']} rows={Object.entries(model.programmeZones).map(([k, z]) => [k, z.occupied, z.total - z.occupied])} />
             <p className="mt-3 text-sm text-gray-600">ORG lots on the line · {model.inProcess.filter(s => { const b = model.rcnMap.get(string(s.batchId)); return b && batchProgramme(b) === 'ORG'; }).length} recorded</p>
             <p className="mt-2 text-sm text-gray-600">Held / quarantine · {model.evidence.filter(e => e.verdict === 'FAIL').length} lots · segregated from saleable stock</p>
@@ -262,7 +312,7 @@ function ComplianceEvidence({ model }: { model: Model }) {
         <PlantGlassCard>{heading('Evidence by lot', 'A held FAIL lot remains held and unsaleable.')}
             <Table columns={['Lot', 'State', 'Stage records', 'Kernel QC', 'Metal detection', 'Carton codes']} rows={model.evidence.map(e => [
                 label(e.batch.batchNumber), e.verdict === 'FAIL' ? 'Held / quarantine' : e.packing ? 'Packed' : 'In process',
-                e.records.length + ' of 9', e.verdict, e.metal || 'Not yet', e.codes ? 'Recorded' : 'Not yet'
+                e.records.length + ' of 9', <Pill tone={toneFor(e.verdict)}>{e.verdict}</Pill>, e.metal || 'Not yet', e.codes ? 'Recorded' : 'Not yet'
             ])} />
         </PlantGlassCard>
         <PlantGlassCard variant="accent">{heading('FIFO evidence · CO-O2', 'Decision pending. Recorded reasons remain visible in Farm OS.')}
@@ -324,8 +374,10 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
         { title: 'RCN cost / kg saleable kernel', value: fmt(model?.rcnCost, 'FCFA/kg', 1), icon: FaCoins },
         { title: 'Conversion cost / tonne RCN', value: fmt(model?.conversionCost, 'FCFA/t', 1), icon: FaBalanceScale },
     ];
-    return <><DashboardNavbar /><main className="min-h-screen pt-[72px]"><div className="mx-auto w-full max-w-6xl px-4 pb-12 sm:px-6 lg:px-8">
-        <section className="mb-8 grid items-center gap-6 lg:grid-cols-2">
+    return <div className="min-h-screen relative overflow-hidden pt-[72px]"><DashboardNavbar /><main>
+        <Section fullHeight={false} animate={false} noContainer className="flex items-center justify-center min-h-[40vh] relative">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
             <div>
                 <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary"><FaIndustry className="mr-2 inline text-accent" aria-hidden />Processing · Odienné</p>
                 <h1 className="mb-3 font-display text-3xl leading-tight text-text-dark md:text-4xl lg:text-5xl" style={{ letterSpacing: '-0.03em' }}>The plant, in numbers</h1>
@@ -345,7 +397,8 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
                     ['Recorded FIFO breaches', model ? String(model.breaches.length) : '—'],
                 ]).map(([name, value]) => <div key={name} className="flex justify-between border-b border-gray-200/60 pb-2 text-sm last:border-0"><span>{name}</span><strong>{value}</strong></div>)}</div>
             </PlantGlassCard>
-        </section>
+        </div></div></Section>
+        <div className="mx-auto w-full max-w-6xl px-4 pb-12 sm:px-6 lg:px-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-2xl text-text-dark">{management ? 'Profit KPIs' : 'Evidence'} <span className="font-sans text-sm text-gray-600">· {period(range)}</span></h2>
             <div role="group" aria-label="Plant date range" className="flex flex-wrap gap-1 rounded-xl border border-primary/20 p-1">
@@ -355,10 +408,11 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
         {range === 'Season' && <p className="mb-3 text-xs text-gray-600">Season uses calendar year to date until a season boundary is recorded.</p>}
         {error ? <div role="alert" className="mb-5 rounded-xl border border-accent/30 p-4">Plant data unavailable. <button onClick={retry} className="font-semibold text-primary underline">Retry</button></div> :
             !data && <p role="status" className="mb-4 text-sm text-gray-600"><span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />Loading Plant data…</p>}
-        {management && <div className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{kpis.map(k => <InfoCard key={k.title} title={k.title} subtitle={period(range)} icon={k.icon} className={'min-h-[150px] ' + (k.value === 'No data yet' ? 'border-dashed' : '')}>
-            <p className="text-xl font-bold">{data ? k.value : '—'}</p>
-            {data && k.title === 'Packed wholes' && model?.packedWholes != null && model.saleableKg != null && <p className="mt-1 text-xs text-gray-600">{fmt(model.packedWholes, 'kg', 1)} wholes of {fmt(model.saleableKg, 'kg', 1)} saleable kernel</p>}
-            {data && k.value === 'No data yet' && <p className="mt-1 text-xs text-gray-600">{k.title.includes('cost') ? 'Linked cost records required' : 'Recorded measurements required'}</p>}
+        {management && <div className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{kpis.map(k => <InfoCard key={k.title} title={data ? k.value : '—'} subtitle={k.title} icon={k.icon}
+            className={'aspect-square min-h-[180px] ' + (k.value === 'No data yet' ? 'border-dashed' : '')}>
+            <p className="text-sm text-text-dark">{period(range)}</p>
+            {data && k.title === 'Packed wholes' && model?.packedWholes != null && model.saleableKg != null && <p className="mt-2 text-xs text-gray-600">{fmt(model.packedWholes, 'kg', 1)} wholes of {fmt(model.saleableKg, 'kg', 1)} saleable kernel</p>}
+            {data && k.value === 'No data yet' && <p className="mt-2 text-xs text-gray-600">{k.title.includes('cost') ? 'Linked cost records required' : 'Recorded measurements required'}</p>}
         </InfoCard>)}</div>}
         <div role="tablist" aria-label="Plant views" className="mb-5 flex overflow-x-auto border-b border-gray-300">
             {visibleTabs.map((t, i) => <button key={t} id={'plant-tab-' + t} role="tab" aria-selected={tab === t} aria-controls="plant-panel" tabIndex={tab === t ? 0 : -1}
@@ -370,7 +424,7 @@ export function PlantView({ data, error = false, retry = () => {}, management = 
                 tab === 'Inventory' ? <Inventory model={model} /> : tab === 'Machines' ? <Machines model={model} range={range} /> :
                 tab === 'Warehouse' ? <Warehouse model={model} /> : tab === 'Compliance' ? <ComplianceEvidence model={model} /> : <Development model={model} management={management} />)}
         </section>
-    </div></main></>;
+    </div></main></div>;
 }
 
 export default function Plant() {
