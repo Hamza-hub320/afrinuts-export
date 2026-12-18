@@ -9,6 +9,8 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
 import NotificationsBell from './NotificationsBell';
+import { canViewPlant } from '../../lib/plantAccess';
+import { FaIndustry } from 'react-icons/fa';
 
 type DashboardNavLink = {
     path: string;
@@ -99,11 +101,14 @@ const DashboardNavbar: React.FC = () => {
                 { path: '/investor', icon: FaChartBar, label: 'Investor' },
             ],
         },
+        { path: '/dashboard/plant', icon: FaIndustry, label: 'Plant' },
         { path: '/farm-os', icon: FaMobile, label: 'AOS' },
         { path: '/dashboard/settings', icon: FaCog, label: 'Settings' },
     ];
 
-    const canSeeLink = (link: DashboardNavLink) => !link.roles || link.roles.includes(user?.role || '');
+    const canSeeLink = (link: DashboardNavLink) => link.path === '/dashboard/plant'
+        ? canViewPlant(user?.role, user?.businessRoles)
+        : !link.roles || link.roles.includes(user?.role || '');
     const filteredItems: DashboardNavItem[] = navItems.flatMap((item): DashboardNavItem[] => 'children' in item
         ? (() => {
             const children = item.children.filter(canSeeLink);

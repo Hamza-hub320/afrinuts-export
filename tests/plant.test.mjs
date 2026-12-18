@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canViewPlant, canViewPlantManagement } from '../src/lib/plantAccess.ts';
+import { plantModel, rangeStart } from '../src/lib/plantModel.ts';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+
+const empty = () => ({ rcn: [], kernel: [], stages: [], bins: [], parts: [], picks: [], moves: [], machines: [], downtime: [], costs: [], events: [], certifications: [] });
+const now = new Date('2026-12-18T12:00:00Z');
+const today = Date.parse('2026-12-18T09:00:00Z');
+test('Plant is restricted to Owner, CEO and COO/CFO management', () => {
+    assert.equal(canViewPlant('OWNER'), true);
+    assert.equal(canViewPlant('CEO'), true);
+    assert.equal(canViewPlant('MANAGER', ['COO']), true);
+    assert.equal(canViewPlant('MANAGER', ['CFO']), true);
+    assert.equal(canViewPlant('COMPLIANCE_OFFICER'), true);
+    assert.equal(canViewPlantManagement('COMPLIANCE_OFFICER'), false);
+    for (const role of ['INVESTOR', 'WORKER', 'FIELD_OFFICER', 'MANAGER']) {
+        assert.equal(canViewPlant(role, role === 'MANAGER' ? ['CTO'] : ['CFO']), false);
+    }
+});
+test('range starts use UTC calendar boundaries', () => {
+    assert.equal(new Date(rangeStart('Day', now)).toISOString(), '2026-12-18T00:00:00.000Z');
+    assert.equal(new Date(rangeStart('Week', now)).toISOString(), '2026-12-14T00:00:00.000Z');
+    assert.equal(new Date(rangeStart('Month', now)).toISOString(), '2026-12-01T00:00:00.000Z');
+    assert.equal(new Date(rangeStart('Season', now)).toISOString(), '2026-01-01T00:00:00.000Z');
+});
+test('empty records never invent KPIs or costs', () => {
+    const m = plantModel(empty(), 'Season', now);
+    assert.equal(m.packedWholes, null);
+    assert.equal(m.kor, null);
+    assert.equal(m.capacity, null);
+    assert.equal(m.rcnCost, null);
+    assert.equal(m.conversionCost, null);
+    assert.equal(m.machineRows.length, 7);
+});
+test('packed QC pass, signed loss, cost and downtime use recorded data', () => {
+    const d = empty();
+    d.rcn = [{ id: 1, batchNumber: 'LOT-1', weightKg: 1000, kernelQcVerdict: 'PASS' }];
+    d.stages = [
+        { id: 's1', batchId: 1, stage: 6, date: today, inputWeightKg: 100, outputWeightKg: 105, lossKg: -5 },
+        { id: 's2', batchId: 1, stage: 9, date: today, outputWeightKg: 260, stageDataJson: '{"W240 (kg)":"200","W320 (kg)":"20"}' }
+    ];
+    d.costs = [{ id: 1, batchId: 1, category: 'PROCUREMENT', amount: 22000, date: today },
+        { id: 2, batchId: 1, category: 'PROCESSING_CENTER', amount: 5000, date: today }];
+    d.machines = [{ id: 'm', stage: 4, name: 'Sheller' }];
+    d.downtime = [{ id: 1, machineId: 'm', cause: 'Power', minutes: 45, date: today },
+        { id: 2, machineId: 'm', cause: 'Power', minutes: 90, date: today, deletedAt: today }];
+    const m = plantModel(d, 'Day', now);
+    assert.equal(m.packedWholes, 220);
+    assert.equal(m.kor, 260);
+    assert.equal(m.wholeShare, 220 / 260 * 100);
+    assert.equal(m.rcnCost, null);
+    assert.equal(m.conversionCost, null);
+    assert.equal(m.loss.find(x => x.stage === 6).value, -5);
+    assert.deepEqual(m.causeTotals, [0, 45, 0, 0]);
+    assert.equal(m.machineRows.find(x => x.id === 'm').uptime, 90.625);
+    assert.equal(plantModel(d, 'Day', new Date('2026-12-19T12:00:00Z')).packedWholes, null);
+});
+test('held lots and completed events do not count as saleable or open', () => {
+    const d = empty();
+    d.rcn = [{ id: 1, weightKg: 1000, kernelQcVerdict: 'FAIL' }];
+    d.stages = [{ id: 's', batchId: 1, stage: 9, date: today, outputWeightKg: 250 }];
+    d.events = [{ id: 'a', state: 'DONE', createdAt: today }, { id: 'b', state: 'UNSEEN', blocked: true, reason: 'Bin full', createdAt: today }];
+    const m = plantModel(d, 'Day', now);
+    assert.equal(m.kor, null);
+    assert.equal(m.tasks.length, 1);
+    assert.equal(m.tasks[0].reason, 'Bin full');
+});
+test('Compliance payload contains evidence and diagnostics without KPI inputs', async () => {
+    const source = await readFile(new URL('../src/lib/plantProjection.ts', import.meta.url), 'utf8');
+    const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
+        .replace("'./plantModel'", JSON.stringify(new URL('../src/lib/plantModel.ts', import.meta.url).href));
+    const { compliancePlantData } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+    const d = empty();
+    d.rcn = [{ id: 1, batchNumber: 'LOT', processingDate: today, weightKg: 1000, korGPerKg: 264 }];
+    d.stages = [{ id: 's', batchId: 1, stage: 4, date: today, inputWeightKg: 1000, outputWeightKg: 900,
+        lossKg: 100, stageDataJson: '{"Breakage (%)":"10","Price":"999"}', fifoOverrideJson: '{"reason":"FIFO","cost":999}' }];
+    d.costs = [{ id: 'cost', amount: 999 }];
+    const limited = compliancePlantData(d, now);
+    const json = JSON.stringify(limited);
+    for (const key of ['weightKg', 'inputWeightKg', 'outputWeightKg', 'lossKg', 'korGPerKg', 'Price', 'amount', 'cost"']) assert.ok(!json.includes(key), key);
+    assert.equal(plantModel(limited, 'Day', now).loss[0].value, 10);
+    assert.deepEqual(limited.costs, []);
+});
+test('warehouse weights use the current batch and avoid duplicating split lots', () => {
+    const d = empty();
+    d.rcn = [{ id: 1, weightKg: 1000, processingDate: today }];
+    d.bins = [{ id: 'a', code: 'A', zone: 'RCN', currentBatchId: 1 }, { id: 'b', code: 'B', zone: 'RCN', currentBatchId: 1 }];
+    d.parts = [{ id: 'p', code: 'A', batchId: 1, confirmed: true, kg: 600 }, { id: 'old', code: 'A', batchId: 2, confirmed: true, kg: 900 }];
+    assert.equal(plantModel(d, 'Day', now).zoneRows[0].kg, null);
+    d.parts.push({ id: 'q', code: 'B', batchId: 1, confirmed: true, kg: 400 });
+    assert.equal(plantModel(d, 'Day', now).zoneRows[0].kg, 1000);
+});
