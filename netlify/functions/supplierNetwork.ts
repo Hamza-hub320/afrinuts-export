@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { db } from './_lib/firebase';
 import { detectVisibleOpportunities, SupportAction, computeBatchStats } from './_lib/developmentRules';
@@ -6,7 +7,7 @@ import {
     TrustInput,
     TrustResult,
 } from './_lib/trustFormulas';
-import { writeCurrentDoc } from './_lib/currentTrust';
+import { writeCurrentDoc, calculateCurrent } from './_lib/currentTrust';
 import { SCORING_VERSION } from './_lib/trustFormulas';
 
 const corsHeaders = {
@@ -586,7 +587,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
-                    'processingDate'                                       // <-- S8-C1
+                    'batchStatus', 'processingDate'                                       // <-- S8-C1
                 )
                 .get(),
             db.collection('farms').doc(fid).collection('kernel_quality_batches')
@@ -595,7 +596,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                     'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
-                    'processingDate'
+                    'batchStatus', 'processingDate'
                 )
                 .get(),
             db.collection('farms').doc(fid).collection('supplier_commitments')
@@ -613,7 +614,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 .get(),
         ]);
 
-        const batches = batchesSnap.docs.map(d => {
+        const batches = batchesSnap.docs.filter(d => !isCancelledBatch(d.data())).map(d => {
             const data = d.data();
             return {
                 id: d.id,
@@ -644,7 +645,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             };
         });
 
-        const kernelBatches = kernelBatchesSnap.docs.map(d => {
+        const kernelBatches = kernelBatchesSnap.docs.filter(d => !isCancelledBatch(d.data())).map(d => {
             const data = d.data();
             return {
                 id: d.id,
@@ -765,6 +766,17 @@ export const handler: Handler = async (event: HandlerEvent) => {
         const currentSnap = await farmRef.collection('supplier_current_trust').get();
         const trustById = new Map<string, any>();
         currentSnap.docs.forEach(d => trustById.set(d.id, {id: d.id, ...d.data()}));
+        // Materialized scores predate cancellation. Recompute only affected suppliers
+        // in memory, without writing from the portal reader.
+        const withdrawn = await farmRef.collection('rcn_quality_batches')
+            .where('batchStatus', 'in', ['CANCELLED', 'CANCEL_PENDING']).select('supplierId').get();
+        const affected = [...new Set(withdrawn.docs.map(d => String(d.get('supplierId'))).filter(id => id !== 'undefined' && id !== 'null'))];
+        await Promise.all(affected.map(async id => {
+            const result = await calculateCurrent(fid, id);
+            if (result) trustById.set(id, { id, ...result.trust, batchStats: result.batchStats, withdrawalRecomputed: true });
+            else trustById.delete(id);
+        }));
+
 
         // 2. Profile docs — batched by __name__ `in` (max 10 per query).
         const supplierById = new Map<string, any>();
@@ -840,7 +852,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
-                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
+                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults', 'batchStatus'
                 )
                 .get(),
             db.collection('farms').doc(fid)
@@ -849,7 +861,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     'supplierId', 'weightKg', 'qualityScore', 'rcnQualityScore', 'intakeGrade', 'intakeRcnQualityScore', 'regradeGrade', 'regradeRcnQualityScore', 'regradeDate', 'regradeBy', 'regradeNote',
                     'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                     'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
-                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults'
+                    'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults', 'batchStatus'
                 )
                 .get(),
         ]);
@@ -857,6 +869,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         const batchesBySupplier: Record<string, any[]> = {};
         batchesSnap.docs.forEach(d => {
             const data: any = d.data();
+            if (isCancelledBatch(data)) return;
             const k = String(data.supplierId);
             (batchesBySupplier[k] = batchesBySupplier[k] || []).push({
                 id: d.id,
@@ -866,6 +879,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         const allBatchesBySupplier: Record<string, any[]> = {...batchesBySupplier};
         kernelBatchesSnap.docs.forEach(d => {
             const data: any = d.data();
+            if (isCancelledBatch(data)) return;
             const k = String(data.supplierId);
             (allBatchesBySupplier[k] = allBatchesBySupplier[k] || []).push({
                 id: d.id,
@@ -1057,7 +1071,8 @@ async function buildNetworkSummary(fid: string) {
     const allScoredHaveStats = Array.from(trustById.values()).every(
         d => (d as any).overall === null || d.batchStats !== undefined
     );
-    const needsFallback = !metaData || !allScoredHaveStats;
+    const needsFallback = !metaData || !allScoredHaveStats
+        || Array.from(trustById.values()).some(d => d.withdrawalRecomputed);
 
     let verifiedVolumeKg: number;
     let batchesBySupplier: Record<string, any[]>;
@@ -1072,12 +1087,13 @@ async function buildNetworkSummary(fid: string) {
                 'defectiveRate', 'moistureContent', 'korGPerKg', 'nutCountPerKg',
                 'foreignMatter', 'aflatoxinPpb', 'heavyMetalsPpb',
                 'pesticideResiduePpb', 'farmOsMonitored', 'verifiedAt', 'testResults',
-                'processingDate'
+                'batchStatus', 'processingDate'
             )
             .get();
         const liveBatches: Record<string, any[]> = {};
         batchesSnap.docs.forEach(d => {
             const data: any = d.data();
+            if (isCancelledBatch(data)) return;
             const k = String(data.supplierId);
             (liveBatches[k] = liveBatches[k] || []).push({ id: d.id, ...data });
         });

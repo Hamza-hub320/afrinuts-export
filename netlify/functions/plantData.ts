@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler } from '@netlify/functions';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from './_lib/firebase';
@@ -8,8 +9,8 @@ import type { PlantData } from '../../src/lib/plantModel';
 // The portal's existing internal dashboards use farm 1.
 const FARM_ID = '1';
 const collections = {
-    rcn: ['rcn_quality_batches', ['id','batchNumber','processingDate','createdAt','weightKg','sourceType','qualityGrade','intakeGrade','locationCode','productType','kernelQcVerdict','kernelQcDate','korGPerKg']],
-    kernel: ['kernel_quality_batches', ['id','batchNumber','processingDate','createdAt','weightKg','kernelOutputKg','kernelQcVerdict','qualityGrade','locationCode','productType']],
+    rcn: ['rcn_quality_batches', ['id','batchNumber','batchStatus','processingDate','createdAt','weightKg','sourceType','qualityGrade','intakeGrade','locationCode','productType','kernelQcVerdict','kernelQcDate','korGPerKg']],
+    kernel: ['kernel_quality_batches', ['id','batchNumber','batchStatus','processingDate','createdAt','weightKg','kernelOutputKg','kernelQcVerdict','qualityGrade','locationCode','productType']],
     stages: ['processing_stage_records', ['id','batchId','stage','inputWeightKg','outputWeightKg','lossKg','machine','date','createdAt','shift','operatorName','moisturePct','stageDataJson','fifoOverrideJson']],
     bins: ['warehouse_locations', ['code','zone','bay','capacityKg','programmeRestriction','status','currentBatchId','updatedAt']],
     parts: ['warehouse_parts', ['id','batchId','code','partIndex','totalParts','kg','confirmed','confirmedAt','proposal','reason']],
@@ -62,7 +63,7 @@ export const handler: Handler = async event => {
                     data.stageDataJson = JSON.stringify(Object.fromEntries(evidence.filter(k => details[k] !== undefined).map(k => [k, details[k]])));
                 }
                 return { ...data, id: data.id ?? doc.id };
-            })];
+            }).filter(data => (key !== 'rcn' && key !== 'kernel') || !isCancelledBatch(data))];
         }));
         const data = { ...Object.fromEntries(entries), costs: [] } as PlantData;
         return reply(200, canViewPlantManagement(user?.role, user?.businessRoles) ? data : compliancePlantData(data));

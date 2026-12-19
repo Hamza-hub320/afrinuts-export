@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -308,7 +309,7 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[], include
             db.collection('farms').doc(fid).collection('kernel_quality_batches')
                 .where('batchNumber', '==', batchId).limit(1).get(),
         ]);
-        const docs = [...rcn.docs, ...kernel.docs];
+        const docs = [...rcn.docs, ...kernel.docs].filter(doc => !isCancelledBatch(doc.data()));
         docs.sort((a, b) => {
             const aHasQc = Number(a.get('kernelQcDate') || 0) > 0;
             const bHasQc = Number(b.get('kernelQcDate') || 0) > 0;
@@ -1090,6 +1091,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             db.collection('farms').doc(fid).collection('revenues').where('batchNumber', 'in', chunk).get(),
         ]);
         [...rcnBatchSnap.docs, ...kernelBatchSnap.docs]
+            .filter(doc => !isCancelledBatch(doc.data()))
             .forEach(doc => rawBatches.push({ id: doc.id, ...doc.data() }));
         tSnap.docs.forEach(doc => rawTraces.push({ id: doc.id, ...doc.data() }));
         rSnap.docs.forEach(doc => rawRevenues.push({ id: doc.id, ...doc.data() }));
@@ -2353,6 +2355,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     db.collection('farms').doc(fid).collection('processing_stage_records').get(),
                 ]);
                 const sortedDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                    .filter(doc => !isCancelledBatch(doc.data()))
                     .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0));
                 const docsByBatchNumber = new Map<string, (typeof sortedDocs)[number]>();
                 const docsWithoutBatchNumber: typeof sortedDocs = [];

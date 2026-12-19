@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './cancelledBatch';
 // netlify/functions/_lib/currentTrust.ts
 //
 // S8 — shared write helper for `supplier_current_trust`.
@@ -104,6 +105,12 @@ export async function recomputeAndWriteCurrent(
     fid: string,
     supplierId: string
 ): Promise<void> {
+    const result = await calculateCurrent(fid, supplierId);
+    if (result) await writeCurrentDoc(fid, supplierId, result.trust, result.counts, result.batchStats);
+}
+
+/** Read-only recomputation for suppliers with withdrawn batches. */
+export async function calculateCurrent(fid: string, supplierId: string) {
     const farmRef = db.collection('farms').doc(fid);
 
     // The evidence collections key supplierId numerically; current-trust
@@ -130,7 +137,7 @@ export async function recomputeAndWriteCurrent(
 
     const s: any = { id: supplierDoc.id, ...supplierDoc.data() };
 
-    const batches = batchesSnap.docs.map((d: any) => {
+    const batches = batchesSnap.docs.filter((d: any) => !isCancelledBatch(d.data())).map((d: any) => {
         const data: any = d.data();
         return {
             id: d.id,
@@ -217,15 +224,9 @@ export async function recomputeAndWriteCurrent(
         })),
     };
 
-    await writeCurrentDoc(
-        fid,
-        supplierId,
-        trust,
-        {
-            validatedBatches: batches.filter((b: any) => b.verifiedAt && b.verifiedAt > 0).length,
-            validatedCommitments: commitments.length,
-            validatedInspections: inspections.length,
-        },
-        batchStats
-    );
+    return { trust, counts: {
+        validatedBatches: batches.filter((b: any) => b.verifiedAt && b.verifiedAt > 0).length,
+        validatedCommitments: commitments.length,
+        validatedInspections: inspections.length,
+    }, batchStats };
 }

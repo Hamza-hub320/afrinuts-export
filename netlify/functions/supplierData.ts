@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -257,6 +258,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             ]);
 
             const batches = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                .filter(doc => !isCancelledBatch(doc.data()))
                 .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0))
                 .map(doc => ({
                 id: doc.id,
@@ -311,6 +313,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .orderBy('processingDate', 'desc').get(),
             ]);
             const batchDocs = [...rcnSnapshot.docs, ...kernelSnapshot.docs]
+                .filter(doc => !isCancelledBatch(doc.data()))
                 .sort((a, b) => Number(b.get('processingDate') || 0) - Number(a.get('processingDate') || 0));
             // If these collections exceed ~1,000 docs combined, replace full reads with server paging, totals, and search.
 
@@ -850,7 +853,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const suppliers = suppliersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
             // Only ship what the Trust Engine reads — not the full document
-            const batches = batchesSnap.docs.map(d => {
+            const batches = batchesSnap.docs.filter(d => !isCancelledBatch(d.data())).map(d => {
                 const data = d.data();
                 return {
                     id: d.id,

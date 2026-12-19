@@ -1,3 +1,4 @@
+import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -98,6 +99,8 @@ async function fetchBatchDetails(fid: string, batchNumber: string) {
 
     const batchData = { id: batchDoc.id, ...batchDoc.data() } as any;
 
+    if (isCancelledBatch(batchData)) return { batchData, supplier: null, traceability: null, revenues: [] };
+
     let supplier: any = null;
     if (batchData.supplierId) {
         const supplierDoc = await db
@@ -183,6 +186,7 @@ function isBatchInspected(batchData: any): boolean {
 // ============================================================
 
 function mapToPublicBatch(batchData: any, supplier: any, traceability: any) {
+    if (isCancelledBatch(batchData)) return { id: batchData.id, batchId: batchData.batchNumber, status: 'Cancelled — withdrawn' };
     const inspected = isBatchInspected(batchData);
 
     const disposed = Array.isArray(batchData.processingStageRecords) && batchData.processingStageRecords
@@ -246,7 +250,7 @@ function mapToPrivateBatch(
     revenues: any[]
 ) {
     const publicData = mapToPublicBatch(batchData, supplier, traceability);
-    if (batchData.kernelQcVerdict === 'FAIL') return publicData;
+    if (isCancelledBatch(batchData) || batchData.kernelQcVerdict === 'FAIL') return publicData;
     const testResults = parseTestResults(batchData);
     const docs = parseDocuments(traceability);
     const inspected = isBatchInspected(batchData);
@@ -540,7 +544,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     ...baseHeaders,
                     'Cache-Control': isAuthorized
                         ? 'private, no-store'
-                        : 'public, max-age=300, s-maxage=600',
+                        : 'no-store',
                 },
                 body: JSON.stringify({
                     isBulk: true,
@@ -580,7 +584,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             log('info', 'batch_not_found', { rid, batchId });
             return {
                 statusCode: 200,
-                headers: { ...baseHeaders, 'Cache-Control': 'public, max-age=60' },
+                headers: { ...baseHeaders, 'Cache-Control': 'no-store' },
                 body: JSON.stringify({ batch: null }),
             };
         }
@@ -614,7 +618,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         } else {
             return {
                 statusCode: 200,
-                headers: { ...baseHeaders, 'Cache-Control': 'public, max-age=300, s-maxage=600' },
+                headers: { ...baseHeaders, 'Cache-Control': 'no-store' },
                 body: JSON.stringify({
                     isBulk: false,
                     view: 'public',
