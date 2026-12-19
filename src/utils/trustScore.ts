@@ -21,6 +21,7 @@ export interface TrustInput {
     batches: Array<{
         id?: string | number;
         productType?: string;
+        batchStatus?: string;
         weightKg?: number;
         qualityScore?: number;
         rcnQualityScore?: number;
@@ -251,6 +252,10 @@ function classifyConfidence(count: number): TrustResult['confidence'] {
 }
 
 export function computeTrustScore(input: TrustInput): TrustResult {
+    // Cancelled deliveries remain linked to commitments for audit only.
+    input = { ...input, batches: input.batches.filter(b =>
+        b.batchStatus !== 'CANCELLED' && b.batchStatus !== 'CANCEL_PENDING'
+    ) };
     const batches = input.batches.filter(b => b.productType !== 'KERNEL');
     const rcnGradedBatches = input.batches.filter(b =>
         typeof b.rcnQualityScore === 'number' && b.rcnQualityScore > 0
