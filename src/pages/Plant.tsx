@@ -200,7 +200,7 @@ function Line({ model }: { model: Model }) {
             <p className="mt-3 text-sm text-gray-600">{model.inProcess.length ? 'Oldest recorded stage: ' + date(Math.min(...model.inProcess.map(s => number(s.date)))) + '. Stage-age limits are not recorded.' : 'Batch ageing · No lots in process yet.'}</p>
         </PlantGlassCard>
         <PlantGlassCard>{heading('Throughput by stage', 'Recorded output divided by recorded stage time.')}
-            <Table columns={['Stage', 'Throughput']} rows={model.machineRows.map(m => [number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], fmt(m.throughput, 'kg/h', 1)])} />
+            <Table columns={['Stage', 'Throughput']} rows={model.stageThroughput.map(m => [number(m.stage) + ' · ' + STAGES[number(m.stage) - 1], fmt(m.throughput, 'kg/h', 1)])} />
         </PlantGlassCard>
     </div>;
 }

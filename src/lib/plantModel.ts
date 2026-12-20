@@ -7,6 +7,16 @@ export const CAUSES = ['Material starvation', 'Power', 'Machine', 'Maintenance']
 export const ZONES = ['RCN store', 'Processing staging', 'Finished kernels', 'Held / quarantine', 'Dispatch'];
 const zoneKeys = ['RCN', 'STAGING', 'FINISHED', 'HELD', 'DISPATCH'];
 const machineNames = ['Steamer / roaster', 'Sheller / cutter', 'Borma dryer', 'Humidifier', 'Peeler', 'Grader / colour sorter', 'Packer / metal detector'];
+const legacyMachineNames = ['Steamer 1', 'Sheller 1', 'Borma dryer 1', 'Humidification chamber', 'Peeling line', 'Colour sorter 1', 'Packing station · Metal detector'];
+const normalizeMachine = (name: unknown) => string(name).trim().toLowerCase().replace(/\s+/g, ' ');
+function machineKey(stage: number, name: unknown): string {
+    const normalized = normalizeMachine(name);
+    const index = stage - 3;
+    const canonical = index >= 0 && index < machineNames.length &&
+        (normalized === normalizeMachine(machineNames[index]) || normalized === normalizeMachine(legacyMachineNames[index]))
+        ? normalizeMachine(machineNames[index]) : normalized;
+    return stage + ':' + canonical;
+}
 export const number = (v: unknown): number => {
     if (typeof v !== 'number' && typeof v !== 'string') return 0;
     const n = Number(v);
@@ -79,17 +89,26 @@ export function plantModel(data: PlantData, range: PlantRange, now = new Date())
     const labRows = saleable.map(s => rcnMap.get(string(s.batchId))).filter(b => number(b?.korGPerKg) > 0 && number(b?.weightKg) > 0);
     const labWeight = labRows.reduce((a, b) => a + number(b?.weightKg), 0);
     const labKor = labWeight ? labRows.reduce((a, b) => a + number(b?.korGPerKg) * number(b?.weightKg), 0) / labWeight : null;
-    const machines = [...data.machines].filter(m => number(m.stage) >= 3 && number(m.stage) <= 9)
-        .sort((a, b) => number(a.stage) - number(b.stage));
-    // Match the Farm OS catalogue, including machines named by legacy stage records.
-    for (let stage = 3; stage <= 9; stage++) if (!machines.some(m => number(m.stage) === stage && string(m.name).toLowerCase() === machineNames[stage - 3].toLowerCase())) {
-        machines.push({ id: 'builtin-' + stage, stage, name: machineNames[stage - 3] });
-    }
+    const machines: PlantRow[] = [];
+    const byMachine = new Map<string, PlantRow>();
+    const byMachineId = new Map<string, PlantRow>();
+    const addMachine = (m: PlantRow) => {
+        const key = machineKey(number(m.stage), m.name);
+        const existing = byMachine.get(key);
+        const row = existing ?? m;
+        if (!existing) { byMachine.set(key, row); machines.push(row); }
+        byMachineId.set(string(m.id), row);
+        return row;
+    };
+    for (const m of data.machines) if (number(m.stage) >= 3 && number(m.stage) <= 9) addMachine(m);
     for (const s of allStages) {
         const stage = number(s.stage), name = string(s.machine).trim();
-        if (stage >= 3 && stage <= 9 && name && !machines.some(m => number(m.stage) === stage && string(m.name).toLowerCase() === name.toLowerCase()))
-            machines.push({ id: 'stage-' + stage + '-' + name, stage, name });
+        if (stage >= 3 && stage <= 9 && name)
+            addMachine({ id: 'stage-' + stage + '-' + name, stage, name });
     }
+    // Supply the catalogue default only when the stage has no recorded machine.
+    for (let stage = 3; stage <= 9; stage++) if (!machines.some(m => number(m.stage) === stage))
+        addMachine({ id: 'builtin-' + stage, stage, name: machineNames[stage - 3] });
     machines.sort((a, b) => number(a.stage) - number(b.stage));
     const down = data.downtime.filter(d => !number(d.deletedAt) && inRange(d.date));
     const causeIndex = (v: unknown) => {
@@ -97,27 +116,32 @@ export function plantModel(data: PlantData, range: PlantRange, now = new Date())
         return CAUSES.findIndex(c => c.toLowerCase().replace(/ /g, '') === text || (c === 'Material starvation' && text === 'starvation'));
     };
     const causeTotals = CAUSES.map((_, i) => sum(down.filter(d => causeIndex(d.cause) === i), d => number(d.minutes)));
-    const assignedMachine = (d: PlantRow) => machines.find(m => string(m.id) === string(d.machineId))
-        ?? machines.find(m => number(m.stage) === number(d.stage) && string(d.machineName) && string(m.name).toLowerCase() === string(d.machineName).toLowerCase());
-    for (const d of down) if (!assignedMachine(d)) {
-        machines.push({ id: string(d.machineId) || 'unassigned-' + string(d.id), stage: number(d.stage), name: string(d.machineName) || 'Unassigned machine' });
-    }
+    const assignedMachine = (d: PlantRow) => byMachineId.get(string(d.machineId))
+        ?? byMachine.get(machineKey(number(d.stage), d.machineName));
+    for (const d of down) if (!assignedMachine(d))
+        addMachine({ id: string(d.machineId) || 'unassigned-' + string(d.id), stage: number(d.stage), name: string(d.machineName) || 'Unassigned machine' });
     machines.sort((a, b) => number(a.stage) - number(b.stage));
+    const throughputFor = (records: PlantRow[]) => {
+        let duration = 0, output = 0;
+        for (const s of records) {
+            const mins = stageDurationMinutes(number(s.stage), jsonObject(s.stageDataJson));
+            if (mins > 0 && number(s.outputWeightKg) > 0) { duration += mins; output += number(s.outputWeightKg); }
+        }
+        return duration > 0 ? output * 60 / duration : null;
+    };
+    const stageThroughput = Array.from({ length: 7 }, (_, i) => ({
+        stage: i + 3, throughput: throughputFor(stages.filter(s => number(s.stage) === i + 3))
+    }));
     const machineRows = machines.map((m): PlantRow & { causes: number[]; minutes: number; uptime: number | null; throughput: number | null; active: PlantRow | undefined; topCause: string | null } => {
         const own = down.filter(d => assignedMachine(d) === m || (!string(d.machineId) && string(m.id) === 'unassigned-' + string(d.id)));
         const causes = CAUSES.map((_, i) => sum(own.filter(d => causeIndex(d.cause) === i), d => number(d.minutes)));
         const minutes = sum(own, d => number(d.minutes));
-        const records = stages.filter(s => number(s.stage) === number(m.stage) && string(s.machine).toLowerCase() === string(m.name).toLowerCase());
-        let duration = 0, output = 0;
-        for (const s of records) {
-            const details = jsonObject(s.stageDataJson);
-            const mins = stageDurationMinutes(number(s.stage), details);
-            if (mins > 0 && number(s.outputWeightKg) > 0) { duration += mins; output += number(s.outputWeightKg); }
-        }
-        const active = [...latest.values()].find(s => number(s.stage) === number(m.stage) && number(s.stage) < 9 && string(s.machine).toLowerCase() === string(m.name).toLowerCase());
+        const records = stages.filter(s => machineKey(number(s.stage), s.machine) === machineKey(number(m.stage), m.name));
+        const active = [...latest.values()].find(s => number(s.stage) < 9 &&
+            machineKey(number(s.stage), s.machine) === machineKey(number(m.stage), m.name));
         const days = Math.floor((now.getTime() - start) / 86400000) + 1;
         return { ...m, causes, minutes, uptime: own.length ? Math.max(0, (480 * days - minutes) / (480 * days) * 100) : null,
-            throughput: duration > 0 ? output * 60 / duration : null, active: active ? rcnMap.get(string(active.batchId)) : undefined,
+            throughput: throughputFor(records), active: active ? rcnMap.get(string(active.batchId)) : undefined,
             topCause: Math.max(...causes) > 0 ? CAUSES[causes.indexOf(Math.max(...causes))] : null };
     });
     const calculatedLoss = STAGES.map((name, i) => {
@@ -203,7 +227,7 @@ export function plantModel(data: PlantData, range: PlantRange, now = new Date())
         // Farm OS has no line nameplate or completed payment/conversion accounting records.
         rcnCost: null as number | null, conversionCost: null as number | null,
         diagnostics, evidence, programmeZones, certifications: data.certifications, labKor, stages,
-        trend, loss, latest, rcnMap, machineRows, causeTotals, zoneRows, tasks, breaches,
+        trend, loss, latest, rcnMap, machineRows, stageThroughput, causeTotals, zoneRows, tasks, breaches,
         stock,
         inProcess: [...latest.values()].filter(s => number(s.stage) > 0 && number(s.stage) < 9 && inRange(s.date)),
     };

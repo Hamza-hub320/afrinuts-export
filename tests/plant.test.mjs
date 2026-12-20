@@ -113,3 +113,24 @@ test('stage time hours and explicit minutes yield correct machine throughput', (
     assert.equal(machine.active.batchNumber, '8238A4');
     assert.equal(m.kor, null);
 });
+
+test('machine aliases share one row and throughput is aggregated once per stage', () => {
+    const d = empty();
+    d.rcn = [{ id: 1, batchNumber: '8238A4', weightKg: 2000, processingDate: today },
+        { id: 2, batchNumber: 'LOT-2', weightKg: 1000, processingDate: today }];
+    d.machines = [{ id: 'h', stage: 6, name: 'Humidifier' }];
+    d.stages = [
+        { id: 's1', batchId: 1, stage: 6, machine: 'Humidification chamber', date: today,
+            outputWeightKg: 550, stageDataJson: '{"Time":"2"}' },
+        { id: 's2', batchId: 2, stage: 6, machine: 'Humidifier 2', date: today,
+            outputWeightKg: 450, stageDataJson: '{"Time":"1"}' }
+    ];
+    const m = plantModel(d, 'Day', now);
+    const machines = m.machineRows.filter(x => x.stage === 6);
+    assert.equal(machines.length, 2);
+    assert.equal(machines.find(x => x.id === 'h').throughput, 275);
+    assert.equal(machines.find(x => x.id === 'h').active.batchNumber, '8238A4');
+    assert.equal(m.stageThroughput.filter(x => x.stage === 6).length, 1);
+    assert.equal(m.stageThroughput.find(x => x.stage === 6).throughput, 1000 / 3);
+    assert.equal(m.stageThroughput.length, 7);
+});
