@@ -23,6 +23,13 @@ export function jsonObject(v: unknown): Record<string, unknown> {
         return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch { return {}; }
 }
+// Farm OS records Time in hours for steaming, drying and humidification.
+// Explicit minute fields take precedence for records carrying those labels.
+export function stageDurationMinutes(stage: number, details: Record<string, unknown>): number {
+    if (details['Duration (minutes)'] != null) return number(details['Duration (minutes)']);
+    if (details['Time (minutes)'] != null) return number(details['Time (minutes)']);
+    return [3, 5, 6].includes(stage) ? number(details.Time) * 60 : 0;
+}
 export function rangeStart(range: PlantRange, now: Date): number {
     const d = new Date(now);
     d.setUTCHours(0, 0, 0, 0);
@@ -104,7 +111,7 @@ export function plantModel(data: PlantData, range: PlantRange, now = new Date())
         let duration = 0, output = 0;
         for (const s of records) {
             const details = jsonObject(s.stageDataJson);
-            const mins = number(details['Duration (minutes)'] ?? details['Time (minutes)'] ?? details.Time);
+            const mins = stageDurationMinutes(number(s.stage), details);
             if (mins > 0 && number(s.outputWeightKg) > 0) { duration += mins; output += number(s.outputWeightKg); }
         }
         const active = [...latest.values()].find(s => number(s.stage) === number(m.stage) && number(s.stage) < 9 && string(s.machine).toLowerCase() === string(m.name).toLowerCase());

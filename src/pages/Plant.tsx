@@ -50,7 +50,7 @@ const PlantGlassCard: React.FC<{
 const tabs: PlantTab[] = ['Overview', 'Line', 'Inventory', 'Machines', 'Warehouse', 'Compliance', 'Development'];
 const ranges: PlantRange[] = ['Day', 'Week', 'Month', 'Season'];
 const fmt = (n: number | null | undefined, unit = '', digits = 0) => n == null ? 'No data yet' :
-    new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(n) + (unit ? ' ' + unit : '');
+    new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(n) + (unit ? ' ' + (unit === 'days' && n === 1 ? 'day' : unit) : '');
 const date = (v: unknown) => number(v) > 0 ? new Date(number(v)).toLocaleDateString('en-GB', { timeZone: 'Africa/Abidjan', day: 'numeric', month: 'short', year: 'numeric' }) : 'No data yet';
 const label = (v: unknown) => string(v) || 'No data yet';
 const shortLot = (v: unknown) => {

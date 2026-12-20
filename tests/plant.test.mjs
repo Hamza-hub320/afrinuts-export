@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canViewPlant, canViewPlantManagement } from '../src/lib/plantAccess.ts';
-import { plantModel, rangeStart, batchProgramme } from '../src/lib/plantModel.ts';
+import { plantModel, rangeStart, batchProgramme, stageDurationMinutes } from '../src/lib/plantModel.ts';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
@@ -96,4 +96,20 @@ test('warehouse weights use the current batch and avoid duplicating split lots',
     assert.equal(plantModel(d, 'Day', now).zoneRows[0].kg, null);
     d.parts.push({ id: 'q', code: 'B', batchId: 1, confirmed: true, kg: 400 });
     assert.equal(plantModel(d, 'Day', now).zoneRows[0].kg, 1000);
+});
+
+
+test('stage time hours and explicit minutes yield correct machine throughput', () => {
+    for (const stage of [3, 5, 6]) assert.equal(stageDurationMinutes(stage, { Time: '2' }), 120);
+    assert.equal(stageDurationMinutes(6, { 'Duration (minutes)': '30', Time: '2' }), 30);
+    assert.equal(stageDurationMinutes(5, { 'Time (minutes)': '15' }), 15);
+    const d = empty();
+    d.rcn = [{ id: 1, batchNumber: '8238A4', weightKg: 2000, processingDate: today }];
+    d.stages = [{ id: 's6', batchId: 1, stage: 6, machine: 'Humidifier', date: today,
+        inputWeightKg: 540, outputWeightKg: 550, lossKg: -10, stageDataJson: '{"Time":"2"}' }];
+    const m = plantModel(d, 'Day', now);
+    const machine = m.machineRows.find(x => x.name === 'Humidifier');
+    assert.equal(machine.throughput, 275);
+    assert.equal(machine.active.batchNumber, '8238A4');
+    assert.equal(m.kor, null);
 });
