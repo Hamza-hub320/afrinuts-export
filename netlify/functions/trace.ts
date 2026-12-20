@@ -1,4 +1,5 @@
 import { isCancelledBatch } from './_lib/cancelledBatch';
+import { resolveBulkWeightKg } from './_lib/bulkWeight';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -506,11 +507,14 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 isAuthorized = await isViewerAuthorizedForMaster(fid, viewerUid, batchId);
             }
 
-            const batches = validDetails.map(d =>
-                isAuthorized
+            const batches = validDetails.map(d => {
+                const mapped = isAuthorized
                     ? mapToPrivateBatch(d.batchData, d.supplier, d.traceability, d.revenues)
-                    : mapToPublicBatch(d.batchData, d.supplier, d.traceability)
-            );
+                    : mapToPublicBatch(d.batchData, d.supplier, d.traceability);
+                if (!('weightClass' in mapped)) return mapped;
+                const weight = resolveBulkWeightKg(d.batchData, d.batchData.processingStageRecords || [], d.traceability);
+                return { ...mapped, weightClass: weight > 0 ? `${weight.toLocaleString('en-US')} kg` : null };
+            });
 
             const farmers = isAuthorized
                 ? batches
