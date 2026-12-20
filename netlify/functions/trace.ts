@@ -1,4 +1,5 @@
 import { isCancelledBatch } from './_lib/cancelledBatch';
+import { isLiveTraceRecord, selectLiveBatchDetails } from './_lib/traceVisibility';
 import { resolveBulkWeightKg } from './_lib/bulkWeight';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
@@ -100,7 +101,7 @@ async function fetchBatchDetails(fid: string, batchNumber: string) {
 
     const batchData = { id: batchDoc.id, ...batchDoc.data() } as any;
 
-    if (isCancelledBatch(batchData)) return { batchData, supplier: null, traceability: null, revenues: [] };
+    if (isCancelledBatch(batchData) || !isLiveTraceRecord(batchData)) return { batchData, supplier: null, traceability: null, revenues: [] };
 
     let supplier: any = null;
     if (batchData.supplierId) {
@@ -118,12 +119,17 @@ async function fetchBatchDetails(fid: string, batchNumber: string) {
         .collection('farms').doc(fid)
         .collection('batch_traceability')
         .where('batchNumber', '==', batchNumber)
-        .limit(1)
         .get();
     let traceability: any = null;
     if (!traceSnapshot.empty) {
-        const traceDoc = traceSnapshot.docs[0];
-        traceability = { id: traceDoc.id, ...traceDoc.data() };
+        const candidates = traceSnapshot.docs.filter(d => isLiveTraceRecord(d.data())
+            && (d.get('qualityBatchId') == null || String(d.get('qualityBatchId')) === String(batchData.id)));
+        if (!candidates.length) return null;
+        candidates.sort((a, b) => Number(Boolean(b.get('masterBatchId'))) - Number(Boolean(a.get('masterBatchId')))
+            || Number(a.get('createdAt') || 0) - Number(b.get('createdAt') || 0)
+            || a.id.localeCompare(b.id));
+        const traceDoc = candidates[0];
+        if (traceDoc) traceability = { id: traceDoc.id, ...traceDoc.data() };
     }
 
     const stageSnapshot = await db.collection('farms').doc(fid)
@@ -187,7 +193,7 @@ function isBatchInspected(batchData: any): boolean {
 // ============================================================
 
 function mapToPublicBatch(batchData: any, supplier: any, traceability: any) {
-    if (isCancelledBatch(batchData)) return { id: batchData.id, batchId: batchData.batchNumber, status: 'Cancelled — withdrawn' };
+    if (isCancelledBatch(batchData) || !isLiveTraceRecord(batchData)) return { id: batchData.id, batchId: batchData.batchNumber, status: 'Cancelled — withdrawn' };
     const inspected = isBatchInspected(batchData);
 
     const disposed = Array.isArray(batchData.processingStageRecords) && batchData.processingStageRecords
@@ -251,7 +257,7 @@ function mapToPrivateBatch(
     revenues: any[]
 ) {
     const publicData = mapToPublicBatch(batchData, supplier, traceability);
-    if (isCancelledBatch(batchData) || batchData.kernelQcVerdict === 'FAIL') return publicData;
+    if (isCancelledBatch(batchData) || !isLiveTraceRecord(batchData) || batchData.kernelQcVerdict === 'FAIL') return publicData;
     const testResults = parseTestResults(batchData);
     const docs = parseDocuments(traceability);
     const inspected = isBatchInspected(batchData);
@@ -497,9 +503,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 : masterData.batchNumbers || [];
 
             const batchDetails = await Promise.all(
-                batchNumbers.map((bn: string) => fetchBatchDetails(fid, bn))
+                [...new Map(batchNumbers.map(n => [n.trim().toUpperCase(), n.trim()])).values()]
+                    .map((bn: string) => fetchBatchDetails(fid, bn))
             );
-            const validDetails = batchDetails.filter(Boolean) as any[];
+            const validDetails = selectLiveBatchDetails(batchDetails);
 
             // ── Authorize via the master doc, not per-child ──
             let isAuthorized = false;
@@ -561,8 +568,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         destination: isAuthorized ? masterData.destination : null,
                         destinationCountry: extractCountry(masterData.destination),
                         exportDate: masterData.exportDate,
-                        totalBatches: masterData.totalBatches,
-                        totalWeightKg: masterData.totalWeightKg,
+                        totalBatches: validDetails.length,
+                        totalWeightKg: validDetails.reduce((sum, d) => sum + resolveBulkWeightKg(
+                            d.batchData, d.batchData.processingStageRecords || [], d.traceability), 0),
                         grades: masterData.grades,
                         traceabilityUrl: masterData.traceabilityUrl,
                         isDemo: masterData.isDemo === true,
