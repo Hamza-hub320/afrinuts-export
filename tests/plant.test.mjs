@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canViewPlant, canViewPlantManagement } from '../src/lib/plantAccess.ts';
-import { plantModel, rangeStart, batchProgramme, stageDurationMinutes } from '../src/lib/plantModel.ts';
+import { plantModel, rangeStart, batchProgramme, stageDurationMinutes, inventoryGroup } from '../src/lib/plantModel.ts';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
@@ -133,4 +133,50 @@ test('machine aliases share one row and throughput is aggregated once per stage'
     assert.equal(m.stageThroughput.filter(x => x.stage === 6).length, 1);
     assert.equal(m.stageThroughput.find(x => x.stage === 6).throughput, 1000 / 3);
     assert.equal(m.stageThroughput.length, 7);
+});
+
+
+test('packed stock awaits QC without being held and uses the same date for range and cards', () => {
+    const d = empty();
+    const yesterday = Date.parse('2026-12-17T10:00:00Z');
+    d.rcn = [
+        { id: 1, batchNumber: '8238A4', weightKg: 2000, processingDate: yesterday, locationCode: 'OLD-RCN' },
+        { id: 2, batchNumber: 'PASS', weightKg: 1000, processingDate: yesterday, kernelQcVerdict: 'PASS', locationCode: 'FIN-01' },
+        { id: 3, batchNumber: 'FAIL', weightKg: 1000, processingDate: yesterday, kernelQcVerdict: 'FAIL' },
+        { id: 4, batchNumber: 'OLD', weightKg: 1000, processingDate: today }
+    ];
+    d.stages = [1, 2, 3].map(id => ({ id: 's' + id, batchId: id, stage: 9, date: today, outputWeightKg: 530 }));
+    d.stages.push({ id: 'old', batchId: 4, stage: 9, date: yesterday, outputWeightKg: 300 });
+    d.bins = [{ id: 'bin', code: 'FIN-01', currentBatchId: 2 }];
+    d.parts = [{ id: 'part', batchId: 2, code: 'FIN-01', confirmed: true, kg: 530 }];
+    const stock = plantModel(d, 'Day', now).stock;
+    assert.equal(stock.length, 3);
+    const finished = stock.filter(b => inventoryGroup(b) === 'Finished kernels');
+    assert.equal(finished.length, 2);
+    assert.equal(finished.reduce((sum, b) => sum + b.weightKg, 0), 1060);
+    assert.equal(stock.filter(b => inventoryGroup(b) === 'Held / quarantine').length, 1);
+    assert.equal(stock.find(b => b.id === 1).inventoryState, 'Packed · awaiting Kernel QC');
+    assert.equal(stock.find(b => b.id === 1).stockLocation, 'Packing area · awaiting Kernel QC');
+    assert.equal(stock.find(b => b.id === 1).weightKg, 530);
+    assert.equal(stock.find(b => b.id === 2).inventoryState, 'Finished kernels');
+    assert.equal(stock.find(b => b.id === 2).stockLocation, 'FIN-01');
+    assert.equal(stock.find(b => b.id === 3).inventoryState, 'Held / quarantine');
+    d.rcn[0].kernelQcVerdict = 'PASS';
+    d.bins.push({ id: 'bin2', code: 'FIN-02', currentBatchId: 1 });
+    d.parts.push({ id: 'part2', batchId: 1, code: 'FIN-02', confirmed: true, kg: 530 });
+    const passed = plantModel(d, 'Day', now).stock.find(b => b.id === 1);
+    assert.equal(passed.inventoryState, 'Finished kernels');
+    assert.equal(passed.stockLocation, 'FIN-02');
+});
+
+test('kernel documents join by lot number without duplicating or overwriting unrelated lots', () => {
+    const d = empty();
+    d.rcn = [{ id: 1, batchNumber: 'A', processingDate: today, weightKg: 1000 }];
+    d.kernel = [{ id: 9, batchNumber: 'A', kernelQcVerdict: 'PASS' },
+        { id: 1, batchNumber: 'B', processingDate: today, weightKg: 250 }];
+    d.stages = [{ id: 's', batchId: 1, stage: 9, date: today, outputWeightKg: 260 }];
+    const stock = plantModel(d, 'Day', now).stock;
+    assert.equal(stock.length, 2);
+    assert.equal(stock.find(b => b.batchNumber === 'A').inventoryState, 'Finished kernels');
+    assert.equal(stock.find(b => b.batchNumber === 'B').weightKg, 250);
 });

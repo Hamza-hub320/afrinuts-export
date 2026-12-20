@@ -49,6 +49,9 @@ export function rangeStart(range: PlantRange, now: Date): number {
     if (range === 'Season') { d.setUTCMonth(0, 1); }
     return d.getTime();
 }
+export function inventoryGroup(row: PlantRow): string {
+    return row.inventoryState === 'Packed · awaiting Kernel QC' ? 'Finished kernels' : string(row.inventoryState);
+}
 export function plantModel(data: PlantData, range: PlantRange, now = new Date()) {
     const start = rangeStart(range, now);
     const inRange = (v: unknown) => number(v) >= start && number(v) <= now.getTime();
@@ -216,12 +219,47 @@ export function plantModel(data: PlantData, range: PlantRange, now = new Date())
         return acc;
     }, {});
     const dispatched = new Set(data.moves.filter(m => string(m.fromCode).startsWith('DSP-') && !string(m.toCode)).map(m => string(m.batchId)));
-    const stock = [...batchMap.values()].filter(b => inRange(b.processingDate) && !dispatched.has(string(b.id))).map((b): PlantRow => {
-        const last = latest.get(string(b.id));
-        return { ...b, productType: number(last?.stage) === 9 ? 'KERNEL' : b.productType,
+    // Kernel documents can also describe an RCN lot already in the stage records.
+    // Match by lot number before combining them, since collection IDs can overlap.
+    const stockBatches = [...data.rcn];
+    const standaloneKernel = new Set<PlantRow>();
+    for (const kernel of data.kernel) {
+        const lot = string(kernel.batchNumber);
+        const index = lot ? stockBatches.findIndex(b => string(b.batchNumber) === lot) : -1;
+        if (index >= 0) {
+            const original = stockBatches[index];
+            stockBatches[index] = { ...kernel, ...original,
+                kernelQcVerdict: string(original.kernelQcVerdict) || kernel.kernelQcVerdict,
+                locationCode: string(original.locationCode) || kernel.locationCode };
+        } else {
+            const standalone = { ...kernel, productType: 'KERNEL' };
+            standaloneKernel.add(standalone);
+            stockBatches.push(standalone);
+        }
+    }
+    const binsByCode = new Map(data.bins.map(bin => [string(bin.code), bin]));
+    const locationsByBatch = new Map<string, string[]>();
+    for (const part of data.parts) {
+        const code = string(part.code), id = string(part.batchId);
+        if (part.confirmed !== true || !code || string(binsByCode.get(code)?.currentBatchId) !== id) continue;
+        const locations = locationsByBatch.get(id) ?? [];
+        locations.push(code); locationsByBatch.set(id, locations);
+    }
+    const stock = stockBatches.filter(b => standaloneKernel.has(b) || !dispatched.has(string(b.id))).map((b): PlantRow => {
+        const last = standaloneKernel.has(b) ? undefined : latest.get(string(b.id));
+        const packed = number(last?.stage) === 9 || string(b.productType).toUpperCase() === 'KERNEL';
+        const verdict = string(b.kernelQcVerdict).trim().toUpperCase();
+        const state = verdict === 'FAIL' ? 'Held / quarantine' : packed
+            ? (verdict === 'PASS' ? 'Finished kernels' : 'Packed · awaiting Kernel QC')
+            : number(last?.stage) > 1 ? 'Work in progress' : 'RCN';
+        const confirmedBins = standaloneKernel.has(b) ? [] : [...(locationsByBatch.get(string(b.id)) ?? [])];
+        const location = [...new Set(confirmedBins)].sort().join(', ')
+            || (state === 'Packed · awaiting Kernel QC' ? '' : string(b.locationCode));
+        const stockDate = number(last?.stage) === 9 ? last?.date : b.processingDate;
+        return { ...b, productType: packed ? 'KERNEL' : b.productType, inventoryState: state,
             weightKg: last && number(last.stage) > 1 && number(last.outputWeightKg) > 0 ? last.outputWeightKg : b.weightKg,
-            stockDate: number(last?.stage) === 9 ? last?.date : b.processingDate };
-    }).sort((a, b) => number(a.stockDate) - number(b.stockDate));
+            stockDate, stockLocation: location || (state === 'Packed · awaiting Kernel QC' ? 'Packing area · awaiting Kernel QC' : '') };
+    }).filter(b => inRange(b.stockDate)).sort((a, b) => number(a.stockDate) - number(b.stockDate));
     return { start, packedWholes, saleableKg: outputKg > 0 ? outputKg : null, wholeShare: packedWholes !== null && outputKg > 0 ? packedWholes / outputKg * 100 : null,
         kor, capacity: null as number | null,
         // Farm OS has no line nameplate or completed payment/conversion accounting records.

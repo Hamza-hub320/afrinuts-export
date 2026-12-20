@@ -9,7 +9,7 @@ import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { callApi } from '@/services/api';
 import { canViewPlant, canViewPlantManagement } from '@/lib/plantAccess';
-import { CAUSES, STAGES, number, string, jsonObject, plantModel, batchProgramme, type PlantData, type PlantRange, type PlantRow, type PlantTab } from '@/lib/plantModel';
+import { CAUSES, STAGES, number, string, jsonObject, plantModel, batchProgramme, inventoryGroup, type PlantData, type PlantRange, type PlantTab } from '@/lib/plantModel';
 
 // GlassCard styling supplied for the Plant page, matching AdminBuyers.
 const GlassCard: React.FC<{ children: React.ReactNode; className?: string; bodyClassName?: string }> = ({ children, className = '', bodyClassName = '' }) => (
@@ -206,28 +206,28 @@ function Line({ model }: { model: Model }) {
 }
 
 function Inventory({ model }: { model: Model }) {
-    const states = ['RCN', 'Work in progress', 'Finished kernels'];
-    const state = (b: PlantRow) => string(b.productType).toUpperCase() === 'KERNEL' ? (string(b.kernelQcVerdict).toUpperCase() === 'PASS' ? states[2] : 'Held / quarantine') :
-        (number(model.latest.get(string(b.id))?.stage) > 1 ? states[1] : states[0]);
+    const states = ['RCN', 'Work in progress', 'Finished kernels', 'Held / quarantine'];
     return <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">{states.map((s, i) => {
-            const lots = model.stock.filter(b => state(b) === s);
+            const lots = model.stock.filter(b => inventoryGroup(b) === s);
             const kg = lots.reduce((a, b) => a + number(b.weightKg), 0);
             const total = model.stock.reduce((a, b) => a + number(b.weightKg), 0);
             const grades = lots.reduce<Record<string, number>>((acc, b) => {
                 const grade = label(b.qualityGrade); acc[grade] = (acc[grade] || 0) + number(b.weightKg); return acc;
             }, {});
             return <PlantGlassCard key={s} title={s}>
-                <p className="text-2xl font-bold text-text-dark">{lots.length ? fmt(kg, 'kg') : 'No data yet'}</p>
+                <p className="text-2xl font-bold text-text-dark">{fmt(kg, 'kg')}</p>
                 <p className="mt-1 text-sm text-gray-600">{lots.length} lots in range</p>
+                {s === 'Finished kernels' && lots.some(b => b.inventoryState === 'Packed · awaiting Kernel QC') &&
+                    <p className="mt-1 text-xs text-gray-600">{lots.filter(b => b.inventoryState === 'Packed · awaiting Kernel QC').length} awaiting Kernel QC</p>}
                 {Object.entries(grades).length > 0 && <p className="mt-2 text-xs text-gray-600">{Object.entries(grades).map(([grade, weight]) => grade + ' · ' + fmt(weight, 'kg')).join(' / ')}</p>}
                 <Progress label={s + ' share of stock'} value={total ? kg / total * 100 : null} tone={i === 1 ? 'orange' : 'green'} />
             </PlantGlassCard>;
         })}</div>
-        <PlantGlassCard>{heading('Stock by lot — oldest first', 'Lots received in the selected range.')}
-            <Table columns={['Lot', 'State', 'Grade', 'Programme', 'Received', 'Age', 'Weight', 'Location']} rows={model.stock.map(b => [
-                shortLot(b.batchNumber), state(b), label(b.qualityGrade), programme(b), date(b.stockDate),
-                fmt(Math.max(0, Math.floor((Date.now() - number(b.stockDate)) / 86400000)), 'days'), fmt(number(b.weightKg), 'kg'), label(b.locationCode)
+        <PlantGlassCard>{heading('Stock by lot — oldest first', 'Lots received or packed in the selected range.')}
+            <Table columns={['Lot', 'State', 'Grade', 'Programme', 'Stock date', 'Age', 'Weight', 'Location']} rows={model.stock.map(b => [
+                shortLot(b.batchNumber), string(b.inventoryState), label(b.qualityGrade), programme(b), date(b.stockDate),
+                number(b.stockDate) > 0 ? fmt(Math.max(0, Math.floor((Date.now() - number(b.stockDate)) / 86400000)), 'days') : 'No data yet', fmt(number(b.weightKg), 'kg'), label(b.stockLocation)
             ])} />
         </PlantGlassCard>
         <PlantGlassCard variant="accent">{heading('FIFO breaches', 'Recorded overrides in the selected range.')}
