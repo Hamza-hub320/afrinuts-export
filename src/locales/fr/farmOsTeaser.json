@@ -8,14 +8,14 @@
     "title": "Farm OS.",
     "lead": "Le système d’exploitation de traçabilité d’AfriNuts — chaque lot, de l’entrée de la ferme à l’expédition, est enregistré et les règles sont appliquées.",
     "cardTitle": "Traçabilité des lots entiers",
-    "cardBody": "Farm OS est conçu pour enregistrer le parcours de chaque lot entier et appliquer les contrôles qui encadrent sa progression. Développé et détenu par AfriNuts, il permet la saisie terrain sans signal et fonde les décisions sur les mesures.",
+    "cardBody": "Farm OS est conçu pour enregistrer le parcours de chaque lot entier et appliquer les contrôles qui encadrent sa progression. Développé par AfriNuts Export, il permet la saisie terrain sans signal et fonde les décisions sur les mesures.",
     "status": "Préopérationnel · Phase un",
     "request": "Demander un accès investisseur",
     "contact": "Parlons-en",
     "imageAlt": "Gros plan sur du code informatique",
     "explore": "Explorer Farm OS",
     "facts": {
-      "built": { "title": "Développé en interne", "body": "Développé et détenu par AfriNuts" },
+      "built": { "title": "Développé en interne", "body": "Développé par AfriNuts Export" },
       "offline": { "title": "Hors ligne d’abord", "body": "Saisie terrain sans signal" },
       "evidence": { "title": "Fondé sur les preuves", "body": "Verdicts issus des mesures" }
     }
@@ -94,7 +94,7 @@
       },
       {
         "title": "Saisie hors ligne",
-        "body": "Les données de terrain sont saisies sans signal et synchronisées dès son retour. Sans connexion, aucun lot n’est perdu."
+        "body": "Les données de terrain sont saisies sans signal et synchronisées dès son retour."
       },
       {
         "title": "Données des producteurs en confiance",

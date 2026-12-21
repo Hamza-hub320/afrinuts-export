@@ -106,27 +106,28 @@ export default function FarmOSTeaser() {
             <section className="px-4 pb-10 pt-24 sm:px-6 md:pt-48 lg:pb-16 lg:pt-40">
                 <motion.div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-2 lg:gap-16"
                     initial="hidden" animate="visible" variants={staggerContainer}>
-                    <div className="text-start">
-                        <motion.p variants={fadeIn} className="mb-4 flex items-center gap-2 text-sm font-bold tracking-[0.18em] text-text-dark">
-                            <FaMobile className="shrink-0 text-lg text-accent" aria-hidden />
-                            {t('hero.eyebrow')}
+                    <div className="flex flex-col items-center text-center lg:block lg:text-start">
+                        <motion.p variants={fadeIn} className="mb-4 flex max-w-full items-center justify-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-text-dark sm:text-sm sm:tracking-[0.18em] lg:justify-start">
+                            <FaMobile className="shrink-0 text-sm text-accent sm:text-lg" aria-hidden />
+                            <span>{t('hero.eyebrow')}</span>
                         </motion.p>
                         <motion.h1 variants={fadeIn} className="mb-5 font-display text-5xl font-bold leading-tight text-text-dark md:text-7xl">{t('hero.title')}</motion.h1>
-                        <motion.p variants={fadeIn} className="max-w-xl text-lg leading-relaxed md:text-xl">{t('hero.lead')}</motion.p>
-                        <motion.div variants={fadeIn} className="mt-6">
+                        <motion.p variants={fadeIn} className="mx-auto max-w-xl text-lg leading-relaxed md:text-xl lg:mx-0">{t('hero.lead')}</motion.p>
+                        <motion.div variants={fadeIn} className="mt-6 w-full">
                             <InfoCard icon={FaMobileAlt} iconColor="text-accent" title={t('hero.cardTitle')}
-                                variant="secondary" showInfoBadge={false}>
+                                variant="secondary" showInfoBadge={false}
+                                className="[&>div.relative]:items-center lg:[&>div.relative]:items-start">
                                 <Typography variant="small">{t('hero.cardBody')}</Typography>
                             </InfoCard>
                         </motion.div>
-                        <motion.div variants={fadeIn} className="mt-5 flex flex-wrap gap-2">
+                        <motion.div variants={fadeIn} className="mt-5 flex flex-wrap justify-center gap-2 lg:justify-start">
                             {heroFacts.map(({ key, Icon, style }) => <span key={key}
                                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${style}`}>
                                 <Icon className="shrink-0 text-[10px]" aria-hidden />
                                 {t('hero.facts.' + key + '.title')}
                             </span>)}
                         </motion.div>
-                        <motion.div variants={fadeIn} className="mt-6 flex flex-wrap gap-2.5">
+                        <motion.div variants={fadeIn} className="mt-6 flex flex-wrap justify-center gap-2.5 lg:justify-start">
                             <a href="#request-access" onClick={() => trackCtaClick('request_investor_access', 'farm_os_teaser')}
                                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-sm font-medium text-white shadow-md hover:from-accent hover:to-primary">
                                 {t('hero.request')}
