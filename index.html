@@ -42,6 +42,12 @@
     />
 </head>
 <body>
+<!-- Netlify discovers forms from static HTML at deploy time. -->
+<form name="farm-os-investor-access" method="POST" data-netlify="true" hidden>
+    <input type="hidden" name="form-name" value="farm-os-investor-access" />
+    <input name="name" /><input name="email" type="email" />
+    <input name="company" /><input name="role" /><textarea name="message"></textarea>
+</form>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

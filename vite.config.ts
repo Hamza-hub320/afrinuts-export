@@ -38,6 +38,7 @@ export default defineConfig({
                 '/accessibility',
                 '/blog',
                 '/invest',
+                '/farm-os-teaser',
                 '/wholesale',
                 '/partners',
                 '/community',

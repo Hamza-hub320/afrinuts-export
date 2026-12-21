@@ -1,0 +1,107 @@
+{
+  "seo": {
+    "title": "Farm OS | AfriNuts Export",
+    "description": "Découvrez le système de traçabilité d’AfriNuts et demandez un accès investisseur sous NDA."
+  },
+  "hero": {
+    "eyebrow": "AFRINUTS EXPORT · TECHNOLOGIE",
+    "title": "Farm OS",
+    "lead": "Le système d’exploitation de traçabilité d’AfriNuts — chaque lot, de l’entrée de la ferme à l’expédition, est enregistré et suivi selon les règles.",
+    "status": "Préopérationnel · Phase un",
+    "request": "Demander un accès investisseur",
+    "contact": "Parlons-en",
+    "imageAlt": "Installations de l’usine vues du ciel"
+  },
+  "journey": {
+    "title": "Le parcours d’un lot",
+    "items": [
+      "Agrégation au champ",
+      "Réception / contrôle qualité",
+      "Entrepôt",
+      "Transformation",
+      "Prêt à exporter"
+    ]
+  },
+  "outcomes": {
+    "title": "Des règles appliquées et tracées",
+    "items": [
+      {
+        "title": "Traçabilité du lot entier",
+        "body": "Suivez un lot entier tout au long de son parcours grâce à un registre continu."
+      },
+      {
+        "title": "Entrepôt dirigé",
+        "body": "Les mouvements de stockage suivent des processus dirigés et traçables."
+      },
+      {
+        "title": "Contrôles qualité",
+        "body": "Les contrôles qualité guident le passage entre les étapes."
+      },
+      {
+        "title": "Accès par rôle",
+        "body": "Chaque personne accède aux tâches qu’elle est autorisée à effectuer."
+      },
+      {
+        "title": "Piste d’audit",
+        "body": "Les actions enregistrées permettent de vérifier le parcours du lot."
+      }
+    ]
+  },
+  "built": {
+    "title": "Conçu pour la noix de cajou en Côte d’Ivoire",
+    "body": "Farm OS est conçu pour les opérations de cajou à Odienné, avec notre siège à Abidjan. La preuve prime sur le volume et les lots entiers suivent la demande.",
+    "cards": [
+      {
+        "title": "Filière cajou",
+        "body": "Conçu autour du parcours de la noix de cajou."
+      },
+      {
+        "title": "Opérations à Odienné",
+        "body": "Pensé pour les opérations en Côte d’Ivoire."
+      },
+      {
+        "title": "Preuve d’abord",
+        "body": "Les lots entiers suivent la demande avec des registres traçables."
+      }
+    ]
+  },
+  "access": {
+    "title": "Demander un accès investisseur",
+    "body": "Les fonctionnalités complètes, captures et démonstrations sont réservées aux parties autorisées après signature d’un accord de confidentialité.",
+    "unlock": [
+      "Présentation complète des fonctionnalités",
+      "Captures de la plateforme",
+      "Démonstration guidée"
+    ],
+    "deck": "La présentation teaser est gratuite.",
+    "email": "Nous écrire par e-mail"
+  },
+  "form": {
+    "name": "Nom",
+    "email": "E-mail",
+    "company": "Entreprise",
+    "role": "Fonction",
+    "message": "Message (facultatif)",
+    "submit": "Demander l’accès",
+    "sending": "Envoi…",
+    "success": "Votre demande a été envoyée. Nous vous contacterons.",
+    "error": "La demande n’a pas pu être envoyée. Réessayez ou écrivez-nous."
+  },
+  "faq": {
+    "title": "Questions fréquentes",
+    "items": [
+      {
+        "question": "Qu’est-ce que Farm OS ?",
+        "answer": "C’est le système de traçabilité conçu pour enregistrer et encadrer le parcours des lots de cajou chez AfriNuts."
+      },
+      {
+        "question": "Farm OS est-il opérationnel aujourd’hui ?",
+        "answer": "AfriNuts est en phase un préopérationnelle. Les simulations ne sont pas des ventes et le chiffre d’affaires est de 0 $."
+      },
+      {
+        "question": "Comment voir la plateforme ?",
+        "answer": "Demandez un accès investisseur. Les fonctionnalités complètes, captures et démonstrations nécessitent un accord de confidentialité signé."
+      }
+    ]
+  }
+}

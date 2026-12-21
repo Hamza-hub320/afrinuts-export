@@ -31,6 +31,7 @@ import BuyerCallback from '@/pages/BuyerPortal/BuyerAuthCallback';
 
 // Lazy load heavy pages
 const Community = React.lazy(() => import('@/pages/Community'));
+const FarmOSTeaser = React.lazy(() => import('@/pages/FarmOSTeaser'));
 const FarmOS = React.lazy(() => import('@/pages/FarmOS'));
 const Partners = React.lazy(() => import('@/pages/Partners'));
 const Wholesale = React.lazy(() => import('@/pages/Wholesale'));
@@ -119,6 +120,7 @@ function App(): ReactElement {
                                     <Route path="news/:slug" element={<NewsPost />} />
                                     <Route path="login" element={<Login />} />
                                     <Route path="invest" element={<Invest />} />
+                                    <Route path="farm-os-teaser" element={<FarmOSTeaser />} />
                                     <Route path="wholesale" element={<Wholesale />} />
                                     <Route path="partners" element={<Partners />} />
                                     <Route path="community" element={<Community />} />

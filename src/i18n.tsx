@@ -29,6 +29,7 @@ import accessibilityEN from './locales/en/accessibility.json';
 import investEN from './locales/en//invest.json';
 import wholesaleEN from './locales/en//wholesale.json';
 import partnersEN from './locales/en/partners.json';
+import farmOsTeaserEN from './locales/en/farmOsTeaser.json';
 import farmOsEN from './locales/en/farmOs.json'
 import feedbackEN from './locales/en/feedback.json'
 import communityEN from './locales/en/community.json'
@@ -60,6 +61,7 @@ import accessibilityFR from './locales/fr/accessibility.json';
 import investFR from './locales/fr//invest.json';
 import wholesaleFR from './locales/fr/wholesale.json';
 import partnersFR from './locales/fr/partners.json';
+import farmOsTeaserFR from './locales/fr/farmOsTeaser.json';
 import farmOsFR from './locales/fr/farmOs.json';
 import feedbackFR from './locales/fr/feedback.json';
 import communityFR from './locales/fr/community.json';
@@ -91,6 +93,7 @@ import accessibilityAR from './locales/ar/accessibility.json';
 import investAR from './locales/ar/invest.json';
 import wholesaleAR from './locales/ar/wholesale.json';
 import partnersAR from './locales/ar/partners.json';
+import farmOsTeaserAR from './locales/ar/farmOsTeaser.json';
 import farmOsAR from './locales/ar/farmOs.json';
 import feedbackAR from './locales/ar/feedback.json';
 import communityAR from './locales/ar/community.json';
@@ -127,6 +130,7 @@ interface TranslationResources {
     invest: typeof investEN;
     wholesale: typeof wholesaleEN;
     partnersEN: typeof partnersEN;
+    farmOsTeaser: typeof farmOsTeaserEN;
     farmOs: typeof farmOsEN,
     feedback: typeof feedbackEN,
     community: typeof communityEN
@@ -179,6 +183,7 @@ const resources: Record<SupportedLanguages, TranslationResources> = {
         invest: investEN,
         wholesale: wholesaleEN,
         partners: partnersEN,
+        farmOsTeaser: farmOsTeaserEN,
         farmOs: farmOsEN,
         feedback: feedbackEN,
         community: communityEN
@@ -210,6 +215,7 @@ const resources: Record<SupportedLanguages, TranslationResources> = {
         invest: investFR,
         wholesale: wholesaleFR,
         partners: partnersFR,
+        farmOsTeaser: farmOsTeaserFR,
         farmOs: farmOsFR,
         feedback: feedbackFR,
         community: communityFR
@@ -241,6 +247,7 @@ const resources: Record<SupportedLanguages, TranslationResources> = {
         invest: investAR,
         wholesale: wholesaleAR,
         partners: partnersAR,
+        farmOsTeaser: farmOsTeaserAR,
         farmOs: farmOsAR,
         feedback: feedbackAR,
         community: communityAR
@@ -253,7 +260,7 @@ const options: I18nOptions = {
     supportedLngs: ['en', 'fr', 'ar'],
     ns: ['home', 'common', 'about', 'products', 'farm', 'contact', 'footer', 'sustainability', 'vision', 'privacy', 'terms', 'cookies',
         'cookiePolicy', 'news', 'faq', 'chatbot', 'executive', 'story','trace', 'processing', 'facility',
-        'certifications', 'accessibility', 'invest', 'wholesale', 'partners', 'farmOs', 'feedback', 'community'],
+        'certifications', 'accessibility', 'invest', 'wholesale', 'partners', 'farmOsTeaser', 'farmOs', 'feedback', 'community'],
     defaultNS: 'common',
     resources,
     interpolation: {

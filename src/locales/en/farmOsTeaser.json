@@ -1,0 +1,107 @@
+{
+  "seo": {
+    "title": "Farm OS | AfriNuts Export",
+    "description": "Discover the AfriNuts traceability operating system and request investor access under NDA."
+  },
+  "hero": {
+    "eyebrow": "AFRINUTS EXPORT · TECHNOLOGY",
+    "title": "Farm OS",
+    "lead": "The traceability operating system behind AfriNuts — every lot, from farm gate to dispatch, recorded and enforced.",
+    "status": "Pre-operational · Phase One",
+    "request": "Request investor access",
+    "contact": "Talk to us",
+    "imageAlt": "Plant facilities viewed from above"
+  },
+  "journey": {
+    "title": "The journey of a lot",
+    "items": [
+      "Field aggregation",
+      "Intake / QC",
+      "Warehouse",
+      "Processing",
+      "Export-ready"
+    ]
+  },
+  "outcomes": {
+    "title": "Enforced, not just recorded",
+    "items": [
+      {
+        "title": "Whole-lot trace",
+        "body": "Follow a whole lot through its journey with a continuous record."
+      },
+      {
+        "title": "Directed warehouse",
+        "body": "Storage movements follow directed workflows with a traceable trail."
+      },
+      {
+        "title": "QC gates",
+        "body": "Quality checks guide progression between stages."
+      },
+      {
+        "title": "Role access",
+        "body": "Access is limited to the work each person is authorised to perform."
+      },
+      {
+        "title": "Audit trail",
+        "body": "Recorded actions support review of the lot journey."
+      }
+    ]
+  },
+  "built": {
+    "title": "Built for cashew in Côte d’Ivoire",
+    "body": "Farm OS is designed around cashew operations in Odienné, with our headquarters in Abidjan. The approach puts proof before volume and follows whole lots against demand.",
+    "cards": [
+      {
+        "title": "Cashew focus",
+        "body": "Designed around the cashew journey."
+      },
+      {
+        "title": "Odienné operations",
+        "body": "Built for operations in Côte d’Ivoire."
+      },
+      {
+        "title": "Proof first",
+        "body": "Whole lots follow demand, with traceable records."
+      }
+    ]
+  },
+  "access": {
+    "title": "Request investor access",
+    "body": "Full capabilities, screenshots and a demo are available to authorised parties after a signed NDA.",
+    "unlock": [
+      "Full capability overview",
+      "Screenshots of the platform",
+      "A guided demo"
+    ],
+    "deck": "The teaser deck is free.",
+    "email": "Email us instead"
+  },
+  "form": {
+    "name": "Name",
+    "email": "Email",
+    "company": "Company",
+    "role": "Role",
+    "message": "Message (optional)",
+    "submit": "Request access",
+    "sending": "Sending…",
+    "success": "Your request has been sent. We will be in touch.",
+    "error": "Your request could not be sent. Please try again or email us."
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "items": [
+      {
+        "question": "What is Farm OS?",
+        "answer": "It is the traceability operating system designed to record and enforce the journey of cashew lots at AfriNuts."
+      },
+      {
+        "question": "Is Farm OS operational today?",
+        "answer": "AfriNuts is in pre-operational Phase One. Simulations are not sales and revenue is $0."
+      },
+      {
+        "question": "How can I see the platform?",
+        "answer": "Request investor access. Full capabilities, screenshots and a demo require a signed NDA."
+      }
+    ]
+  }
+}
