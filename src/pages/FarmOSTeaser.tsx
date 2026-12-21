@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import emailjs from '@emailjs/browser';
 import {
-    FaArrowDown, FaEnvelope, FaPaperPlane, FaLock, FaMobile, FaMobileAlt,
+    FaArrowDown, FaEnvelope, FaPaperPlane, FaLock, FaMobile, FaMobileAlt, FaCode, FaWifi, FaChartBar,
 } from 'react-icons/fa';
 import {
     LuSprout, LuLayers, LuSearchCheck, LuWarehouse, LuSun, LuGlobe, LuBook,
@@ -22,6 +22,11 @@ import heroImage from '@/assets/images/farm-os-hero.webp';
 const journeyIcons = [LuSprout, LuLayers, LuSearchCheck, LuWarehouse, LuSun, LuGlobe];
 const outcomeIcons = [LuBook, LuMapPin, LuShieldCheck, LuUsers, LuFileText];
 const builtIcons = [LuMapPin, LuGlobe, LuWifiOff, LuMapPin, LuChartNoAxesColumn];
+const heroFacts = [
+    { key: 'built', Icon: FaCode, style: 'bg-primary/10 text-primary' },
+    { key: 'offline', Icon: FaWifi, style: 'bg-green-50 text-green-700' },
+    { key: 'evidence', Icon: FaChartBar, style: 'bg-amber-50 text-amber-700' },
+] as const;
 type Field = 'name' | 'email' | 'company' | 'role' | 'message' | 'website';
 type FormData = Record<Field, string>;
 type Errors = Partial<Record<Field, string>>;
@@ -102,8 +107,8 @@ export default function FarmOSTeaser() {
                 <motion.div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-2 lg:gap-16"
                     initial="hidden" animate="visible" variants={staggerContainer}>
                     <div className="text-start">
-                        <motion.p variants={fadeIn} className="mb-4 flex items-center gap-2 text-sm font-bold tracking-[0.18em] text-primary">
-                            <FaMobile className="shrink-0 text-lg text-text-dark" aria-hidden />
+                        <motion.p variants={fadeIn} className="mb-4 flex items-center gap-2 text-sm font-bold tracking-[0.18em] text-text-dark">
+                            <FaMobile className="shrink-0 text-lg text-accent" aria-hidden />
                             {t('hero.eyebrow')}
                         </motion.p>
                         <motion.h1 variants={fadeIn} className="mb-5 font-display text-5xl font-bold leading-tight text-text-dark md:text-7xl">{t('hero.title')}</motion.h1>
@@ -113,6 +118,13 @@ export default function FarmOSTeaser() {
                                 variant="secondary" showInfoBadge={false}>
                                 <Typography variant="small">{t('hero.cardBody')}</Typography>
                             </InfoCard>
+                        </motion.div>
+                        <motion.div variants={fadeIn} className="mt-5 flex flex-wrap gap-2">
+                            {heroFacts.map(({ key, Icon, style }) => <span key={key}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${style}`}>
+                                <Icon className="shrink-0 text-[10px]" aria-hidden />
+                                {t('hero.facts.' + key + '.title')}
+                            </span>)}
                         </motion.div>
                         <motion.div variants={fadeIn} className="mt-6 flex flex-wrap gap-2.5">
                             <a href="#request-access" onClick={() => trackCtaClick('request_investor_access', 'farm_os_teaser')}
@@ -127,14 +139,10 @@ export default function FarmOSTeaser() {
                             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />{t('hero.status')}
                         </motion.p>
                     </div>
-                    <motion.div variants={fadeIn} className="w-full max-w-md justify-self-center overflow-hidden rounded-[2rem] border border-white/40 shadow-2xl">
-                        <img src={heroImage} alt={t('hero.imageAlt')} className="aspect-[3/4] w-full object-cover" />
-                    </motion.div>
-                    <motion.div variants={fadeIn} className="grid gap-4 border-t border-primary/20 pt-5 sm:grid-cols-3 lg:col-span-2">
-                        {(['built', 'offline', 'evidence'] as const).map(key => <div key={key} className="text-start">
-                            <p className="font-semibold text-text-dark">{t('hero.facts.' + key + '.title')}</p>
-                            <p className="text-sm">{t('hero.facts.' + key + '.body')}</p>
-                        </div>)}
+                    <motion.div variants={fadeIn} className="w-full max-w-[450px] justify-self-center overflow-hidden rounded-[2rem] border-2 border-white/40 shadow-2xl transform-gpu"
+                        style={{ transformStyle: 'preserve-3d', perspective: '1000px' }}
+                        whileHover={{ scale: 1.03, rotateY: 2, transition: { duration: 0.3 } }}>
+                        <img src={heroImage} alt={t('hero.imageAlt')} className="aspect-[3/4] w-full object-cover lg:aspect-auto lg:h-[690px]" />
                     </motion.div>
                 </motion.div>
             </section>
