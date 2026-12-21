@@ -1,3 +1,4 @@
+import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
 import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
@@ -1286,6 +1287,23 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
         const query = event.queryStringParameters || {};
         const action = query.action;
+
+        if (action === 'processing_queue_status') {
+            if (event.httpMethod !== 'POST')
+                return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+            const user = await db.collection('users').doc(viewerUid).get();
+            if (!user.exists || user.data()?.isActive === false || !canReadProcessingQueue(user.data()?.role))
+                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            const farm = db.collection('farms').doc(fid);
+            const [offers, masters, traces] = await Promise.all([
+                farm.collection('sale_offers').get(),
+                farm.collection('master_traceability').get(),
+                farm.collection('batch_traceability').get(),
+            ]);
+            const result = processingQueueStatus(offers.docs.map(d => d.data()), masters.docs.map(d => d.data()),
+                traces.docs.map(d => d.data()), parseMasterBatchNumbers);
+            return { statusCode: 200, headers, body: JSON.stringify(result) };
+        }
 
         // ── ADMIN ACTIONS: gate on users/{uid}.role, do NOT require a buyer record ──
         const adminActions = [
