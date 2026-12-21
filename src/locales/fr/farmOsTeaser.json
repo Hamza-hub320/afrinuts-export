@@ -1,83 +1,126 @@
 {
   "seo": {
     "title": "Farm OS | AfriNuts Export",
-    "description": "Découvrez le système de traçabilité d’AfriNuts et demandez un accès investisseur sous NDA."
+    "description": "Le système d’exploitation de traçabilité d’AfriNuts. Demandez un accès investisseur sous accord de confidentialité."
   },
   "hero": {
-    "eyebrow": "AFRINUTS EXPORT · TECHNOLOGIE",
-    "title": "Farm OS",
-    "lead": "Le système d’exploitation de traçabilité d’AfriNuts — chaque lot, de l’entrée de la ferme à l’expédition, est enregistré et suivi selon les règles.",
+    "eyebrow": "TECHNOLOGIE PROPRIÉTAIRE · AFRINUTS EXPORT",
+    "title": "Farm OS.",
+    "lead": "Le système d’exploitation de traçabilité d’AfriNuts — chaque lot, de l’entrée de la ferme à l’expédition, est enregistré et les règles sont appliquées.",
+    "cardTitle": "Traçabilité des lots entiers",
+    "cardBody": "Farm OS est conçu pour enregistrer le parcours de chaque lot entier et appliquer les contrôles qui encadrent sa progression.",
     "status": "Préopérationnel · Phase un",
     "request": "Demander un accès investisseur",
     "contact": "Parlons-en",
-    "imageAlt": "Code affiché sur un écran",
-    "cardTitle": "Traçabilité des lots entiers",
-    "cardBody": "Farm OS est conçu pour enregistrer le parcours de chaque lot entier et appliquer les contrôles qui encadrent sa progression.",
-    "imageLabel": "Farm OS"
+    "imageAlt": "Gros plan sur du code informatique",
+    "explore": "Explorer Farm OS",
+    "facts": {
+      "built": { "title": "Développé en interne", "body": "Développé et détenu par AfriNuts" },
+      "offline": { "title": "Hors ligne d’abord", "body": "Saisie terrain sans signal" },
+      "evidence": { "title": "Fondé sur les preuves", "body": "Verdicts issus des mesures" }
+    }
   },
   "journey": {
-    "title": "Le parcours d’un lot",
+    "title": "Chaque lot a son histoire.",
     "items": [
-      "Agrégation au champ",
-      "Réception / contrôle qualité",
-      "Entrepôt",
-      "Transformation",
-      "Prêt à exporter"
-    ]
+      {
+        "title": "Champ",
+        "body": "Origine enregistrée à la ferme, avec le producteur."
+      },
+      {
+        "title": "Agrégation",
+        "body": "Livraisons regroupées, identité du lot préservée."
+      },
+      {
+        "title": "Réception et contrôle qualité",
+        "body": "Chaque lot est contrôlé avant son entrée en stock."
+      },
+      {
+        "title": "Entrepôt",
+        "body": "Stockage séparé et dirigé par le système."
+      },
+      {
+        "title": "Transformation",
+        "body": "Chaque étape est enregistrée pour le même lot."
+      },
+      {
+        "title": "Lot prêt à exporter",
+        "body": "Expédition accompagnée de son historique complet."
+      }
+    ],
+    "eyebrow": "01 · LE PARCOURS",
+    "intro": "Un lot suivi dans son intégralité du champ à une expédition prête à exporter. La trace ne se rompt jamais et les lots ne sont jamais mélangés.",
+    "step": "ÉTAPE {{number}}"
   },
   "outcomes": {
-    "title": "Des règles appliquées et tracées",
+    "title": "Des règles appliquées et enregistrées.",
     "items": [
       {
         "title": "Traçabilité du lot entier",
-        "body": "Suivez un lot entier tout au long de son parcours grâce à un registre continu."
+        "body": "Les lots ne sont jamais mélangés, ce qui préserve la trace. Une livraison de producteur repart comme un lot traçable, de son origine à sa destination."
       },
       {
         "title": "Entrepôt dirigé",
-        "body": "Les mouvements de stockage suivent des processus dirigés et traçables."
+        "body": "Le système dirige la mise en stock et le prélèvement, en faisant sortir les stocks les plus anciens en premier."
       },
       {
         "title": "Contrôles qualité",
-        "body": "Les contrôles qualité guident le passage entre les étapes."
+        "body": "Un lot ne peut avancer avant d’avoir réussi ses contrôles. La décision repose sur des mesures, jamais sur un tampon manuel."
       },
       {
-        "title": "Accès par rôle",
-        "body": "Chaque personne accède aux tâches qu’elle est autorisée à effectuer."
+        "title": "Accès selon le rôle",
+        "body": "Chaque personne ne voit que sa partie de l’opération. Les valeurs sensibles restent masquées selon le rôle."
       },
       {
         "title": "Piste d’audit",
-        "body": "Les actions enregistrées permettent de vérifier le parcours du lot."
+        "body": "Chaque mouvement est enregistré pour le lot. Rien ne se déplace hors du registre."
       }
-    ]
+    ],
+    "eyebrow": "02 · RESPONSABILITÉ INTÉGRÉE",
+    "intro": "La plupart des systèmes consignent ce qui s’est passé. Farm OS détermine ce qui peut se passer ensuite."
   },
   "built": {
-    "title": "Conçu pour la noix de cajou en Côte d’Ivoire",
-    "body": "Farm OS est conçu pour les opérations de cajou à Odienné, avec notre siège à Abidjan. La preuve prime sur le volume et les lots entiers suivent la demande.",
-    "cards": [
+    "eyebrow": "03 · CONÇU POUR LA CAJOU",
+    "title": "Conçu en Côte d’Ivoire. Pensé pour le commerce mondial.",
+    "intro": "Farm OS ne vient pas d’un logiciel agricole générique. Il a été conçu autour de la cajou, là où elle est produite.",
+    "items": [
       {
-        "title": "Filière cajou",
-        "body": "Conçu autour du parcours de la noix de cajou."
+        "title": "La cajou, dès l’origine",
+        "body": "Conçu pour la cajou en Côte d’Ivoire — opérations à Odienné, siège social à Abidjan."
       },
       {
-        "title": "Opérations à Odienné",
-        "body": "Pensé pour les opérations en Côte d’Ivoire."
+        "title": "Conçu pour évoluer",
+        "body": "Pensé d’abord pour la cajou, puis pour d’autres produits — le modèle de lot est indépendant de la culture."
       },
       {
-        "title": "Preuve d’abord",
-        "body": "Les lots entiers suivent la demande avec des registres traçables."
+        "title": "Saisie hors ligne",
+        "body": "Les données de terrain sont saisies sans signal et synchronisées dès son retour. Sans connexion, aucun lot n’est perdu."
+      },
+      {
+        "title": "Données des producteurs en confiance",
+        "body": "Les producteurs sont propriétaires de leurs données. Elles sont conservées en confiance, jamais vendues ni utilisées pour nuire aux producteurs ou pratiquer des prix discriminatoires."
+      },
+      {
+        "title": "La preuve avant le volume",
+        "body": "Des lots entiers, déplacés selon une demande documentée — le volume vient après les preuves."
       }
-    ]
+    ],
+    "statusTitle": "La technologie aujourd’hui. Les opérations demain.",
+    "statusBody": "Farm OS est construit et en préparation du pilote. AfriNuts est en phase préopérationnelle un — le logiciel est éprouvé en simulation avant le mouvement du premier lot commercial.",
+    "statusQuote": "Nous préférons vous montrer exactement où nous en sommes plutôt que de vous vendre une situation que nous n’avons pas encore atteinte."
   },
   "access": {
-    "title": "Demander un accès investisseur",
-    "body": "Les fonctionnalités complètes, captures et démonstrations sont réservées aux parties autorisées après signature d’un accord de confidentialité.",
+    "title": "Découvrez la technologie derrière AfriNuts.",
     "unlock": [
-      "Présentation complète des fonctionnalités",
-      "Captures de la plateforme",
-      "Démonstration guidée"
+      "Matrice complète des fonctionnalités",
+      "Feuille de route et étapes clés",
+      "Indicateurs du pilote et économie unitaire",
+      "Captures et démonstration en direct",
+      "Architecture technique"
     ],
-    "deck": "La présentation teaser est gratuite.",
-    "email": "Nous écrire par e-mail"
+    "deck": "Un dossier de présentation est disponible sans accord de confidentialité sur demande. Mentionnez-le dans votre message.",
+    "eyebrow": "04 · ACCÈS PRIVÉ",
+    "intro": "Pour les investisseurs qualifiés et les partenaires stratégiques. Les fonctionnalités complètes, captures et démonstrations sont disponibles après signature d’un accord de confidentialité."
   },
   "form": {
     "name": "Nom",
@@ -85,26 +128,47 @@
     "company": "Entreprise",
     "role": "Fonction",
     "message": "Message (facultatif)",
-    "submit": "Demander l’accès",
+    "website": "Site web",
+    "submit": "Demander un accès privé",
     "sending": "Envoi…",
-    "success": "Votre demande a été envoyée. Nous vous contacterons.",
-    "error": "La demande n’a pas pu être envoyée. Réessayez ou écrivez-nous."
+    "success": "Votre demande d’accès a été envoyée.",
+    "error": "La demande n’a pas pu être envoyée. Veuillez réessayer.",
+    "required": "Ce champ est obligatoire.",
+    "invalidEmail": "Saisissez une adresse e-mail valide.",
+    "subject": "Demande d’accès investisseur à Farm OS",
+    "title": "Demander un accès privé",
+    "intro": "Présentez-vous. L’accès détaillé exige un accord de confidentialité signé. Ce formulaire permet de le demander.",
+    "emailPrompt": "Par e-mail ?",
+    "emailLink": "Écrivez-nous",
+    "placeholders": {
+      "name": "Votre nom",
+      "email": "vous@entreprise.com",
+      "company": "Entreprise / fonds",
+      "role": "Investisseur, partenaire…",
+      "message": "Que souhaitez-vous voir ?"
+    }
   },
   "faq": {
-    "title": "Questions fréquentes",
+    "title": "Avant de demander.",
     "items": [
       {
-        "question": "Qu’est-ce que Farm OS ?",
-        "answer": "C’est le système de traçabilité conçu pour enregistrer et encadrer le parcours des lots de cajou chez AfriNuts."
+        "question": "Farm OS est-il déjà opérationnel ?",
+        "answer": "Farm OS est construit et en préparation du pilote. AfriNuts est en phase préopérationnelle un — le système est éprouvé de bout en bout en simulation avant le premier lot commercial."
       },
       {
-        "question": "Farm OS est-il opérationnel aujourd’hui ?",
-        "answer": "AfriNuts est en phase un préopérationnelle. Les simulations ne sont pas des ventes et le chiffre d’affaires est de 0 $."
+        "question": "Est-il réservé à la cajou ?",
+        "answer": "Il est conçu d’abord pour la cajou et peut évoluer vers d’autres produits."
       },
       {
-        "question": "Comment voir la plateforme ?",
-        "answer": "Demandez un accès investisseur. Les fonctionnalités complètes, captures et démonstrations nécessitent un accord de confidentialité signé."
+        "question": "Puis-je voir des captures ou une démonstration ?",
+        "answer": "Oui, sous accord de confidentialité signé. Un dossier de présentation est disponible sur demande sans cet accord."
+      },
+      {
+        "question": "À qui s’adresse l’accès privé ?",
+        "answer": "Aux investisseurs qualifiés et partenaires stratégiques. Un accord de confidentialité signé est requis pour l’accès détaillé."
       }
-    ]
+    ],
+    "eyebrow": "05 · QUESTIONS",
+    "contactPrompt": "Une autre question ?"
   }
 }

@@ -1,83 +1,126 @@
 {
   "seo": {
     "title": "Farm OS | AfriNuts Export",
-    "description": "Discover the AfriNuts traceability operating system and request investor access under NDA."
+    "description": "The traceability operating system behind AfriNuts. Request investor access under NDA."
   },
   "hero": {
-    "eyebrow": "AFRINUTS EXPORT · TECHNOLOGY",
-    "title": "Farm OS",
+    "eyebrow": "PROPRIETARY TECHNOLOGY · AFRINUTS EXPORT",
+    "title": "Farm OS.",
     "lead": "The traceability operating system behind AfriNuts — every lot, from farm gate to dispatch, recorded and enforced.",
+    "cardTitle": "Whole-lot traceability",
+    "cardBody": "Farm OS is designed to record the journey of each whole lot and enforce the checks that guide its progression.",
     "status": "Pre-operational · Phase One",
     "request": "Request investor access",
     "contact": "Talk to us",
-    "imageAlt": "Code displayed on a screen",
-    "cardTitle": "Whole-lot traceability",
-    "cardBody": "Farm OS is designed to record the journey of each whole lot and enforce the checks that guide its progression.",
-    "imageLabel": "Farm OS"
+    "imageAlt": "Close-up of computer code",
+    "explore": "Explore Farm OS",
+    "facts": {
+      "built": { "title": "Built in-house", "body": "Developed and owned by AfriNuts" },
+      "offline": { "title": "Offline-first", "body": "Field capture without a signal" },
+      "evidence": { "title": "Evidence-driven", "body": "Verdicts from measurements" }
+    }
   },
   "journey": {
-    "title": "The journey of a lot",
+    "title": "Every lot has a story.",
     "items": [
-      "Field aggregation",
-      "Intake / QC",
-      "Warehouse",
-      "Processing",
-      "Export-ready"
-    ]
+      {
+        "title": "Field",
+        "body": "Origin recorded at the farm, with the farmer."
+      },
+      {
+        "title": "Aggregation",
+        "body": "Deliveries gathered, lot identity kept whole."
+      },
+      {
+        "title": "Intake & QC",
+        "body": "Every lot is checked before it enters inventory."
+      },
+      {
+        "title": "Warehouse",
+        "body": "Stored, segregated, and directed by the system."
+      },
+      {
+        "title": "Processing",
+        "body": "Each stage recorded against the same lot."
+      },
+      {
+        "title": "Export-ready lot",
+        "body": "Shipment with its full history attached."
+      }
+    ],
+    "eyebrow": "01 · THE JOURNEY",
+    "intro": "One lot, followed whole from the field to an export-ready shipment. The trace is never broken — and never mixed away.",
+    "step": "STEP {{number}}"
   },
   "outcomes": {
-    "title": "Enforced, not just recorded",
+    "title": "Enforced. Not just recorded.",
     "items": [
       {
         "title": "Whole-lot trace",
-        "body": "Follow a whole lot through its journey with a continuous record."
+        "body": "Lots are never mixed, so the trace survives. What arrives as one farmer’s delivery leaves as one traceable lot — origin intact, end to end."
       },
       {
         "title": "Directed warehouse",
-        "body": "Storage movements follow directed workflows with a traceable trail."
+        "body": "The system directs putaway and picking — oldest stock moves first, by design."
       },
       {
         "title": "QC gates",
-        "body": "Quality checks guide progression between stages."
+        "body": "A lot cannot move forward until it passes. The verdict comes from measurements, never from a manual stamp."
       },
       {
-        "title": "Role access",
-        "body": "Access is limited to the work each person is authorised to perform."
+        "title": "Role-scoped access",
+        "body": "Each person sees only their part of the operation. Sensitive values stay hidden by role."
       },
       {
         "title": "Audit trail",
-        "body": "Recorded actions support review of the lot journey."
+        "body": "Every movement is recorded against the lot. Nothing moves off the record."
       }
-    ]
+    ],
+    "eyebrow": "02 · ENGINEERED ACCOUNTABILITY",
+    "intro": "Most systems write down what happened. Farm OS decides what is allowed to happen next."
   },
   "built": {
-    "title": "Built for cashew in Côte d’Ivoire",
-    "body": "Farm OS is designed around cashew operations in Odienné, with our headquarters in Abidjan. The approach puts proof before volume and follows whole lots against demand.",
-    "cards": [
+    "eyebrow": "03 · BUILT FOR CASHEW",
+    "title": "Built in Côte d’Ivoire. Designed for global trade.",
+    "intro": "Farm OS was not adapted from generic farm software. It was built around cashew, in the place the cashew is.",
+    "items": [
       {
-        "title": "Cashew focus",
-        "body": "Designed around the cashew journey."
+        "title": "Cashew first, at origin",
+        "body": "Built for cashew in Côte d’Ivoire — operations in Odienné, registered office in Abidjan."
       },
       {
-        "title": "Odienné operations",
-        "body": "Built for operations in Côte d’Ivoire."
+        "title": "Designed to extend",
+        "body": "Built for cashew first, designed to extend beyond cashew later — the lot model is not crop-specific."
       },
       {
-        "title": "Proof first",
-        "body": "Whole lots follow demand, with traceable records."
+        "title": "Offline-first capture",
+        "body": "Field records are captured without a signal and sync when one returns. No connectivity, no lost lot."
+      },
+      {
+        "title": "Farmer data, held in trust",
+        "body": "Farmers own their data. It is held in trust — never sold, and never used to harm or price-discriminate against the people who produced it."
+      },
+      {
+        "title": "Proof before volume",
+        "body": "Whole lots, moved against documented demand — not volume first and questions later."
       }
-    ]
+    ],
+    "statusTitle": "Technology today. Operations tomorrow.",
+    "statusBody": "Farm OS is built and in pilot preparation. AfriNuts is pre-operational in Phase One — the software is proven in simulation before the first commercial lot moves.",
+    "statusQuote": "We would rather show you exactly where we are than sell you where we are not."
   },
   "access": {
-    "title": "Request investor access",
-    "body": "Full capabilities, screenshots and a demo are available to authorised parties after a signed NDA.",
+    "title": "Discover the technology behind AfriNuts.",
     "unlock": [
-      "Full capability overview",
-      "Screenshots of the platform",
-      "A guided demo"
+      "Full capability matrix",
+      "Roadmap and milestones",
+      "Pilot metrics and unit economics",
+      "Screenshots and live demo",
+      "Technical architecture"
     ],
-    "deck": "The teaser deck is free.",
-    "email": "Email us instead"
+    "deck": "A teaser deck is available without an NDA on request. Ask for it in the message and we will send it.",
+    "eyebrow": "04 · PRIVATE ACCESS",
+    "intro": "For qualified investors and strategic partners. Full capabilities, screenshots and a live demo are available after a signed NDA:"
   },
   "form": {
     "name": "Name",
@@ -85,26 +128,47 @@
     "company": "Company",
     "role": "Role",
     "message": "Message (optional)",
-    "submit": "Request access",
+    "website": "Website",
+    "submit": "Request private access",
     "sending": "Sending…",
-    "success": "Your request has been sent. We will be in touch.",
-    "error": "Your request could not be sent. Please try again or email us."
+    "success": "Your access request has been sent.",
+    "error": "Your request could not be sent. Please try again.",
+    "required": "This field is required.",
+    "invalidEmail": "Enter a valid email address.",
+    "subject": "Farm OS investor access request",
+    "title": "Request private access",
+    "intro": "Tell us who you are. Detailed access is subject to a signed NDA — this form requests it, it does not sign one.",
+    "emailPrompt": "Prefer email?",
+    "emailLink": "Email us instead",
+    "placeholders": {
+      "name": "Your name",
+      "email": "you@company.com",
+      "company": "Company / fund",
+      "role": "Investor, partner…",
+      "message": "What would you like to see?"
+    }
   },
   "faq": {
-    "title": "Frequently asked questions",
+    "title": "Before you ask.",
     "items": [
       {
-        "question": "What is Farm OS?",
-        "answer": "It is the traceability operating system designed to record and enforce the journey of cashew lots at AfriNuts."
+        "question": "Is Farm OS live yet?",
+        "answer": "Farm OS is built and in pilot preparation. AfriNuts is pre-operational in Phase One — the system is proven end to end in simulation before the first commercial lot moves."
       },
       {
-        "question": "Is Farm OS operational today?",
-        "answer": "AfriNuts is in pre-operational Phase One. Simulations are not sales and revenue is $0."
+        "question": "Is it only for cashew?",
+        "answer": "It is built for cashew first and designed to extend beyond cashew later."
       },
       {
-        "question": "How can I see the platform?",
-        "answer": "Request investor access. Full capabilities, screenshots and a demo require a signed NDA."
+        "question": "Can I see screenshots or a demo?",
+        "answer": "Yes, under a signed NDA. A teaser deck is available without an NDA on request."
+      },
+      {
+        "question": "Who is private access for?",
+        "answer": "Private access is for qualified investors and strategic partners. Detailed access requires a signed NDA."
       }
-    ]
+    ],
+    "eyebrow": "05 · QUESTIONS",
+    "contactPrompt": "Still curious?"
   }
 }
