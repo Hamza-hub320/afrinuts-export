@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { fadeIn, staggerContainer } from '@/utils/animations';
-import { FaArrowDown, FaMobile, FaArrowRight, FaClipboardCheck, FaBoxes, FaIndustry, FaFileAlt, FaSeedling, FaShieldAlt, FaWarehouse, FaRoute, FaUsers, FaHistory, FaLock, FaMapMarkerAlt, FaCheckCircle } from 'react-icons/fa';
+import { FaArrowDown, FaMobile, FaArrowRight, FaEnvelope, FaPaperPlane, FaChevronDown, FaClipboardCheck, FaBoxes, FaIndustry, FaFileAlt, FaSeedling, FaShieldAlt, FaWarehouse, FaRoute, FaUsers, FaHistory, FaLock, FaMapMarkerAlt, FaCheckCircle } from 'react-icons/fa';
 import Section from '@/components/Section/Section';
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
@@ -82,12 +82,14 @@ export default function FarmOSTeaser() {
                         <motion.div variants={fadeIn} className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
                             <FaMobile className="text-[10px]" aria-hidden />{t('hero.status')}
                         </motion.div>
-                        <div className="flex flex-wrap justify-center gap-3 lg:justify-start">
-                            <a href="#request-access" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-white hover:bg-accent">
-                                {t('hero.request')} <FaArrowDown aria-hidden />
+                        <motion.div variants={fadeIn} className="flex flex-wrap gap-2.5 justify-center lg:justify-start">
+                            <a href="#request-access" className="relative bg-gradient-to-r from-primary to-accent hover:from-accent hover:to-primary text-white px-5 py-2.5 rounded-full text-sm font-medium shadow-md inline-flex items-center gap-1.5">
+                                <FaArrowDown className="text-xs" aria-hidden />{t('hero.request')}
                             </a>
-                            <Link to="/contact" className="rounded-full border border-primary/40 px-6 py-3 font-semibold text-primary hover:bg-primary/5">{t('hero.contact')}</Link>
-                        </div>
+                            <Link to="/contact" className="relative border border-primary/40 text-primary hover:bg-primary/5 px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center gap-1.5 bg-white/50 backdrop-blur-sm">
+                                <FaEnvelope className="text-xs" aria-hidden />{t('hero.contact')}
+                            </Link>
+                        </motion.div>
                     </motion.div>
                     <motion.div className="w-full max-w-sm shrink-0 lg:ms-auto lg:w-[420px] lg:max-w-none" variants={fadeIn}>
                         <motion.div className="relative h-80 overflow-hidden rounded-[2rem] border-2 border-white/40 shadow-2xl lg:h-[690px]"
@@ -158,20 +160,27 @@ export default function FarmOSTeaser() {
                         <label className="block font-medium">{t('form.message')}
                             <textarea name="message" rows={3} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2" />
                         </label>
-                        <button disabled={status === 'sending'} className="rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-60">
-                            {t(status === 'sending' ? 'form.sending' : 'form.submit')}
+                        <button disabled={status === 'sending'} className="relative bg-gradient-to-r from-primary to-accent hover:from-accent hover:to-primary text-white px-5 py-2.5 rounded-full text-sm font-medium shadow-md inline-flex items-center gap-1.5 disabled:opacity-60">
+                            <FaPaperPlane className="text-xs" aria-hidden />{t(status === 'sending' ? 'form.sending' : 'form.submit')}
                         </button>
                         <p role="status" aria-live="polite">{status === 'success' ? t('form.success') : status === 'error' ? t('form.error') : ''}</p>
                     </form>
                 </div>
             </Section>
             <Section animate={false}>
-                <div className="mx-auto max-w-4xl">
-                    <Typography variant="h2" className="mb-6">{t('faq.title')}</Typography>
-                    {faq.map(item => <details key={item.question} className="border-b border-primary/20 py-4">
-                        <summary className="cursor-pointer font-semibold">{item.question}</summary>
-                        <p className="mt-3">{item.answer}</p>
-                    </details>)}
+                <div className="mx-auto max-w-3xl px-4 sm:px-6">
+                    <Typography variant="h2" className="text-center text-primary mb-8">{t('faq.title')}</Typography>
+                    <div className="space-y-3">
+                        {faq.map(item => <details key={item.question} className="group bg-white/50 backdrop-blur-sm rounded-xl border border-white/30 overflow-hidden">
+                            <summary className="flex items-center justify-between gap-3 p-4 cursor-pointer list-none hover:bg-white/30 transition-colors">
+                                <span className="text-sm font-semibold text-primary">{item.question}</span>
+                                <FaChevronDown className="shrink-0 text-accent text-xs transition-transform group-open:rotate-180" aria-hidden />
+                            </summary>
+                            <div className="px-4 pb-4">
+                                <p className="text-gray-600 text-sm leading-relaxed">{item.answer}</p>
+                            </div>
+                        </details>)}
+                    </div>
                     <Link to="/contact" className="mt-6 inline-flex items-center gap-2 font-semibold text-primary">{t('hero.contact')} <FaArrowRight className="rtl:rotate-180" aria-hidden /></Link>
                 </div>
             </Section>
