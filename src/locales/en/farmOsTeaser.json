@@ -10,7 +10,10 @@
     "status": "Pre-operational · Phase One",
     "request": "Request investor access",
     "contact": "Talk to us",
-    "imageAlt": "Plant facilities viewed from above"
+    "imageAlt": "Code displayed on a screen",
+    "cardTitle": "Whole-lot traceability",
+    "cardBody": "Farm OS is designed to record the journey of each whole lot and enforce the checks that guide its progression.",
+    "imageLabel": "Farm OS"
   },
   "journey": {
     "title": "The journey of a lot",

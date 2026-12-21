@@ -10,7 +10,10 @@
     "status": "Préopérationnel · Phase un",
     "request": "Demander un accès investisseur",
     "contact": "Parlons-en",
-    "imageAlt": "Installations de l’usine vues du ciel"
+    "imageAlt": "Code affiché sur un écran",
+    "cardTitle": "Traçabilité des lots entiers",
+    "cardBody": "Farm OS est conçu pour enregistrer le parcours de chaque lot entier et appliquer les contrôles qui encadrent sa progression.",
+    "imageLabel": "Farm OS"
   },
   "journey": {
     "title": "Le parcours d’un lot",

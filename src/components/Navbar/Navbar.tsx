@@ -11,7 +11,7 @@ import {
   FaCertificate,
   FaIndustry,
   FaQuestionCircle,
-  FaPenFancy, FaGlobeAfrica, FaDrawPolygon, FaQrcode, FaShieldAlt
+  FaMobile, FaPenFancy, FaGlobeAfrica, FaDrawPolygon, FaQrcode, FaShieldAlt
 } from 'react-icons/fa';
 import logo from '@/assets/images/afrinuts-export-official-logo.webp';
 import { useTranslation } from 'react-i18next';
@@ -132,6 +132,7 @@ const Navbar: React.FC = () => {
     { path: '/processing', label: t('navbar.processing', 'Processing'), icon: GiFactory },
     { path: '/processing/facility-flowchart', label: t('navbar.facility_flowchart', 'Facility'), icon: FaDrawPolygon },
     { path: '/farm', label: t('navbar.farm', 'Farm'), icon:  GiFarmer },
+    { path: '/farm-os-teaser', label: 'Farm OS', icon: FaMobile },
     { path: '/blog', label: t('navbar.blog', 'Blog'), icon: FaPenFancy },
     { path: '/news', label: t('navbar.news', 'News'), icon: GiEarthAfricaEurope},
     { path: '/faq', label: t('navbar.faq', 'FAQ'), icon: FaQuestionCircle },

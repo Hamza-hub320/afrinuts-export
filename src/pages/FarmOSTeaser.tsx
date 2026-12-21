@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
-import { FaArrowDown, FaArrowRight, FaClipboardCheck, FaBoxes, FaIndustry, FaFileAlt, FaSeedling, FaShieldAlt, FaWarehouse, FaRoute, FaUsers, FaHistory, FaLock, FaMapMarkerAlt, FaCheckCircle } from 'react-icons/fa';
+import { motion } from 'framer-motion';
+import { fadeIn, staggerContainer } from '@/utils/animations';
+import { FaArrowDown, FaMobile, FaArrowRight, FaClipboardCheck, FaBoxes, FaIndustry, FaFileAlt, FaSeedling, FaShieldAlt, FaWarehouse, FaRoute, FaUsers, FaHistory, FaLock, FaMapMarkerAlt, FaCheckCircle } from 'react-icons/fa';
 import Section from '@/components/Section/Section';
 import { Typography } from '@/components/Typography/Typography';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import JsonLd from '@/components/Seo/JsonLd';
-import heroImage from '@/assets/images/processing-vision.webp';
+import heroImage from '@/assets/images/farm-os-hero.webp';
 
 const journeyIcons = [FaSeedling, FaClipboardCheck, FaWarehouse, FaIndustry, FaBoxes];
 const outcomeIcons = [FaRoute, FaWarehouse, FaShieldAlt, FaUsers, FaHistory];
@@ -62,22 +64,41 @@ export default function FarmOSTeaser() {
                 inLanguage: language,
                 url: 'https://www.afrinutsexport.com/farm-os-teaser',
             }} />
-            <Section animate={false} noContainer
-                className="flex min-h-[75vh] items-center justify-center text-center text-white">
-                <img src={heroImage} alt={t('hero.imageAlt')} className="absolute inset-0 h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-black/65" />
-                <div className="relative z-10 mx-auto max-w-4xl px-6 py-16">
-                    <p className="mb-5 text-sm font-semibold tracking-[0.2em]">{t('hero.eyebrow')}</p>
-                    <h1 className="mb-5 font-display text-5xl font-bold leading-tight md:text-7xl">{t('hero.title')}</h1>
-                    <p className="mx-auto mb-5 max-w-2xl text-lg leading-relaxed md:text-2xl">{t('hero.lead')}</p>
-                    <p className="mb-7 inline-block rounded-full border border-white/40 bg-white/10 px-4 py-2 text-sm">{t('hero.status')}</p>
-                    <div className="flex flex-wrap justify-center gap-3">
-                        <a href="#request-access" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-white hover:bg-accent">
-                            {t('hero.request')} <FaArrowDown aria-hidden />
-                        </a>
-                        <Link to="/contact" className="rounded-full border border-white/70 px-6 py-3 font-semibold text-white hover:bg-white/15">{t('hero.contact')}</Link>
-                    </div>
-                </div>
+            <Section animate={false} className="flex min-h-[90vh] items-center justify-center">
+                <motion.div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:gap-20 lg:px-8 lg:py-12"
+                    initial="hidden" animate="visible" variants={staggerContainer}>
+                    <motion.div className="w-full flex-1 text-center lg:max-w-xl lg:text-start" variants={fadeIn}>
+                        <Typography variant="subhead" className="mb-3 uppercase tracking-widest text-primary">
+                            <FaMobile className="me-2 inline text-accent" aria-hidden />{t('hero.eyebrow')}
+                        </Typography>
+                        <motion.h1 className="mb-4 font-display text-3xl leading-tight text-text-dark md:text-4xl lg:text-5xl"
+                            style={{ letterSpacing: '-0.03em' }}>{t('hero.title')}</motion.h1>
+                        <Typography variant="body" className="mb-5 text-base text-text-dark lg:text-lg">{t('hero.lead')}</Typography>
+                        <motion.div variants={fadeIn} className="mb-5 text-start">
+                            <InfoCard icon={FaMobile} title={t('hero.cardTitle')} variant="secondary" showInfoBadge={false}>
+                                <Typography variant="small" className="text-gray-600">{t('hero.cardBody')}</Typography>
+                            </InfoCard>
+                        </motion.div>
+                        <motion.div variants={fadeIn} className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+                            <FaMobile className="text-[10px]" aria-hidden />{t('hero.status')}
+                        </motion.div>
+                        <div className="flex flex-wrap justify-center gap-3 lg:justify-start">
+                            <a href="#request-access" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold text-white hover:bg-accent">
+                                {t('hero.request')} <FaArrowDown aria-hidden />
+                            </a>
+                            <Link to="/contact" className="rounded-full border border-primary/40 px-6 py-3 font-semibold text-primary hover:bg-primary/5">{t('hero.contact')}</Link>
+                        </div>
+                    </motion.div>
+                    <motion.div className="w-full max-w-sm shrink-0 lg:ms-auto lg:w-[420px] lg:max-w-none" variants={fadeIn}>
+                        <motion.div className="relative h-80 overflow-hidden rounded-[2rem] border-2 border-white/40 shadow-2xl lg:h-[690px]"
+                            whileHover={{ scale: 1.02 }} transition={{ duration: 0.3 }}>
+                            <img src={heroImage} alt={t('hero.imageAlt')} className="h-full w-full object-cover" />
+                            <div className="absolute bottom-3 start-3 end-3 rounded-full bg-white/80 px-3 py-1 text-center backdrop-blur-sm">
+                                <span className="text-xs font-semibold text-primary">{t('hero.imageLabel')}</span>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                </motion.div>
             </Section>
             <Section animate={false}>
                 <div className="mx-auto max-w-6xl">
@@ -93,7 +114,7 @@ export default function FarmOSTeaser() {
                     </ol>
                 </div>
             </Section>
-            <Section animate={false} className="bg-primary/5">
+            <Section animate={false}>
                 <div className="mx-auto max-w-6xl">
                     <Typography variant="h2" className="mb-8 text-center">{t('outcomes.title')}</Typography>
                     <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -116,7 +137,7 @@ export default function FarmOSTeaser() {
                     </div>
                 </div>
             </Section>
-            <Section id="request-access" animate={false} className="scroll-mt-24 bg-primary/5">
+            <Section id="request-access" animate={false} className="scroll-mt-24">
                 <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-2">
                     <div>
                         <FaLock className="mb-4 text-3xl text-primary" aria-hidden />
