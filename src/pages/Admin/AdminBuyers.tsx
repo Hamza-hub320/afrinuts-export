@@ -769,14 +769,17 @@ const AdminBuyers: React.FC = () => {
                                                 <div className="mt-3 space-y-2 text-xs text-gray-700">
                                                     <div>Contact: {offer?.contactPerson || b.contactPerson || 'Not recorded'}</div>
                                                     {master && <div>Master {master.masterBatchNumber} · {master.totalBatches} lots · {master.totalWeightKg.toLocaleString()} kg · {master.grades || '—'}</div>}
-                                                    {lots.map(lot => (
+                                                    {lots.map(lot => {
+                                                        const finishedKernel = lot.packed === true || lot.productType === 'KERNEL';
+                                                        return (
                                                         <div key={lot.id} className="rounded-lg bg-gray-50 p-2">
                                                             <div className="font-semibold">{lot.batchId.split('-').pop()}</div>
-                                                            <div>{lot.productType === 'RCN' ? 'Raw' : 'Packed'} kg: {Number(lot.saleWeightKg ?? lot.packedWeightKg ?? lot.weightKg).toLocaleString()} · Cartons: {lot.cartonCount?.toLocaleString() ?? '—'}</div>
+                                                            <div>{finishedKernel ? 'Kernel' : 'Raw'} kg: {Number(lot.saleWeightKg ?? lot.packedWeightKg ?? lot.weightKg).toLocaleString()} · Cartons: {lot.cartonCount?.toLocaleString() ?? '—'}</div>
                                                             <div>Programme grade: {lot.qualityGrade || '—'}</div>
-                                                            <div>Kernel QC: {lot.productType === 'RCN' ? '—' : (lot.kernelQcVerdict || '—')} · Moisture: {lot.kernelMoistureContent ? lot.kernelMoistureContent + '%' : '—'} · {lot.kernelQcDate ? new Date(lot.kernelQcDate).toLocaleDateString() : '—'}</div>
+                                                            <div>Kernel QC: {finishedKernel ? (lot.kernelQcVerdict || '—') : '—'} · Moisture: {lot.kernelMoistureContent ? lot.kernelMoistureContent + '%' : '—'} · {lot.kernelQcDate ? new Date(lot.kernelQcDate).toLocaleDateString() : '—'}</div>
                                                         </div>
-                                                    ))}
+                                                        );
+                                                    })}
                                                     {offer ? <>
                                                         <div>Price: {saleOfferMoney(offer.pricePerKgFcfa)} FCFA/kg · Total: {saleOfferMoney(offer.totalFcfa)} FCFA</div>
                                                         <div>Payment terms: {offer.paymentTerms || '—'} · Destination: {offer.destination || '—'}</div>
