@@ -1574,8 +1574,8 @@ const AdminBuyers: React.FC = () => {
                                                             <div className="min-w-0">
                                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                                     <div className="font-mono text-sm font-medium truncate">{b.batchId}</div>
-                                                                    <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${b.productType === 'KERNEL' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
-                                                                        {b.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
+                                                                    <span className={`px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 ${(b.packed || b.productType === 'KERNEL') ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                                                                        {b.packed || b.productType === 'KERNEL' ? 'Kernel' : 'RCN'}
                                                                     </span>
                                                                     {b.regradeGrade && b.regradeGrade !== b.intakeGrade && (
                                                                         <span className="px-2 py-0.5 text-[10px] rounded-full flex-shrink-0 bg-orange-100 text-orange-800">

@@ -73,6 +73,8 @@ export interface MyBatch {
     korGPerKg?: number;
     defectiveRate?: number;
     productType?: string;
+    packed?: boolean;
+    kernelQcVerdict?: string | null;
     kernelMoistureContent?: number;
     kernelNutCountPerKg?: number;
     kernelDefectiveRate?: number;
