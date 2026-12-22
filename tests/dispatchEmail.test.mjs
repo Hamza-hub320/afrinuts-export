@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isConfirmedDispatch, renderDispatchEmail } from './_lib/dispatchEmailContent.ts';
+import { isConfirmedDispatch, renderDispatchEmail } from '../netlify/functions/_lib/dispatchEmailContent.ts';
 
 test('only confirmed outbound dispatch triggers email', () => {
     assert.equal(isConfirmedDispatch({fromCode:'DSP-C01-01-1',toCode:null,reason:'Dispatch → out · Buyer · OFFER-1'}), true);
