@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent.ts';
+import { checkedOfferTotal, renderSaleOfferEmail } from '../netlify/functions/_lib/saleOfferEmailContent.ts';
 
 const batches = [
     {batchId:'AFN-INDP-CONV-261221-98BA51', packed:true, productType:'RCN', qualityGrade:'PREMIUM', korGPerKg:278, saleWeightKg:1072},
