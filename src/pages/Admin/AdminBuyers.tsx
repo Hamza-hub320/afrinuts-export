@@ -52,6 +52,7 @@ interface BatchSummary {
     productType?: string;
     kernelOutputKg?: number | null;
     saleWeightKg?: number | null;
+    cartonCount?: number | null;
     packed?: boolean;
     packedWeightKg?: number | null;
     inProcess?: boolean;
@@ -76,6 +77,10 @@ interface SaleOfferSummary {
     createdAt: string;
     totalWeightKg: number;
     totalFcfa: number;
+    paymentTerms?: string;
+    buyerId?: string;
+    contactPerson?: string;
+    destination?: string;
 }
 
 interface MasterBatchSummary {
@@ -741,19 +746,41 @@ const AdminBuyers: React.FC = () => {
                                 (b.pendingAssignments || []).map((p: any) => {
                                     const gate = canActOn(p);
                                     const withdrawGate = canWithdraw(p);
+                                    const master = p.kind === 'master' ? allMasters.find(m => p.items.includes(m.masterBatchNumber)) : undefined;
+                                    const ids: string[] = master ? master.batchNumbers : (p.items || []);
+                                    const lots = ids.map(id => allBatches.find(batch => batch.batchId === id || batch.id === id))
+                                        .filter((batch): batch is BatchSummary => !!batch);
+                                    const offer = saleOffers.find(o => o.buyerId === b.id && o.status === 'ACCEPTED'
+                                        && ids.every(id => o.batchIds.includes(id)));
                                     return (
-                                        <div key={p.id} className="bg-white/80 rounded-xl p-3 flex items-center justify-between gap-3">
+                                        <div key={p.id} className="bg-white/80 rounded-xl p-3 flex flex-col gap-3">
                                             <div className="flex-1 min-w-0">
                                                 <div className="text-sm font-medium text-primary truncate">
                                                     {b.companyName} — {p.kind === 'master' ? 'Bulk shipment' : `${p.items.length} batch${p.items.length !== 1 ? 'es' : ''}`}
                                                 </div>
-                                                <div className="text-xs text-gray-500 truncate">
+                                                <div className="text-xs text-gray-500">
                                                     {p.items.join(', ')} · requested by{' '}
                                                     <span className="font-medium text-gray-700">{p.requestedByName}</span>{' '}
                                                     {p.requestedByRole && (
                                                         <span className="text-gray-400">({p.requestedByRole})</span>
                                                     )}{' '}
                                                     {relativeTime(p.requestedAt)}
+                                                </div>
+                                                <div className="mt-3 space-y-2 text-xs text-gray-700">
+                                                    <div>Contact: {offer?.contactPerson || b.contactPerson || 'Not recorded'}</div>
+                                                    {master && <div>Master {master.masterBatchNumber} · {master.totalBatches} lots · {master.totalWeightKg.toLocaleString()} kg · {master.grades || '—'}</div>}
+                                                    {lots.map(lot => (
+                                                        <div key={lot.id} className="rounded-lg bg-gray-50 p-2">
+                                                            <div className="font-semibold">{lot.batchId.split('-').pop()}</div>
+                                                            <div>{lot.productType === 'RCN' ? 'Raw' : 'Packed'} kg: {Number(lot.saleWeightKg ?? lot.packedWeightKg ?? lot.weightKg).toLocaleString()} · Cartons: {lot.cartonCount?.toLocaleString() ?? '—'}</div>
+                                                            <div>Programme grade: {lot.qualityGrade || '—'}</div>
+                                                            <div>Kernel QC: {lot.productType === 'RCN' ? '—' : (lot.kernelQcVerdict || '—')} · Moisture: {lot.kernelMoistureContent ? lot.kernelMoistureContent + '%' : '—'} · {lot.kernelQcDate ? new Date(lot.kernelQcDate).toLocaleDateString() : '—'}</div>
+                                                        </div>
+                                                    ))}
+                                                    {offer ? <>
+                                                        <div>Price: {saleOfferMoney(offer.pricePerKgFcfa)} FCFA/kg · Total: {saleOfferMoney(offer.totalFcfa)} FCFA</div>
+                                                        <div>Payment terms: {offer.paymentTerms || '—'} · Destination: {offer.destination || '—'}</div>
+                                                    </> : <div>No sale offer on record — direct Set Export</div>}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2 flex-shrink-0">
