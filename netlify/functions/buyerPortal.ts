@@ -2411,6 +2411,19 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 });
                 const batchNumbers = batchDocs.map(doc => String(doc.get('batchNumber') || '')).filter(Boolean);
                 const batchAvailability = await getBatchAvailability(fid, batchNumbers);
+                const [partsSnapshot, locationsSnapshot] = await Promise.all([
+                    db.collection('farms').doc(fid).collection('warehouse_parts').get(),
+                    db.collection('farms').doc(fid).collection('warehouse_locations').get(),
+                ]);
+                const finishedCodes = new Set(locationsSnapshot.docs.filter(d => d.get('zone') === 'FINISHED')
+                    .map(d => String(d.get('code') || d.id)));
+                const cartonsByBatch = new Map<string, number>();
+                partsSnapshot.docs.forEach(doc => {
+                    const part = doc.data();
+                    if (!part.confirmed || !(finishedCodes.has(String(part.code)) || String(part.code).startsWith('FIN-'))) return;
+                    const id = String(part.batchId);
+                    cartonsByBatch.set(id, (cartonsByBatch.get(id) || 0) + (Number(part.bags) || 0));
+                });
 
                 const batches = batchDocs
                     .map(doc => {
@@ -2419,8 +2432,12 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         const stageRecords = stageRecordsByBatchId.get(String(data.id ?? doc.id)) || [];
                         const packedStage = stageRecords.find(stage => Number(stage.stage) === 9);
                         const packed = Boolean(packedStage);
+                        const cartonCount = cartonsByBatch.get(String(data.id ?? doc.id)) ?? null;
                         return {
                             id: doc.id,
+                            cartonCount,
+                            saleWeightKg: getSaleWeightKg({packed, packedWeightKg: packed ? Number(packedStage.outputWeightKg) || 0 : null,
+                                productType: data.productType, kernelOutputKg: Number(data.kernelOutputKg) || 0, weightKg: Number(data.weightKg) || 0}),
                             batchId: data.batchNumber,
                             processingDate: data.processingDate,
                             qualityGrade: data.qualityGrade,
