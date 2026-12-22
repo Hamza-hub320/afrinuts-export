@@ -12,8 +12,13 @@ test('only confirmed outbound dispatch triggers email', () => {
     ]) assert.equal(isConfirmedDispatch(move), false);
 });
 test('email contains shipment details and escapes values', () => {
-    const html = renderDispatchEmail({contact:'A&B',lot:'98BA51',kg:1072,cartons:48,grade:'Premium',destination:'Abidjan'});
+    const {html, text, subject} = renderDispatchEmail({contact:'A&B',lot:'98BA51',kg:1072,cartons:48,grade:'Premium',destination:'Abidjan'});
     for (const value of ['Your shipment has been dispatched','98BA51','1,072 kg','48','Premium','Abidjan','A&amp;B','View buyer portal'])
         assert.ok(html.includes(value));
-    assert.doesNotMatch(html, /assigned/i);
+    assert.doesNotMatch(html + text + subject, /assigned/i);
+    assert.equal(subject, 'Your shipment has been dispatched');
+    assert.match(text, /98BA51/);
+    assert.match(text, /portal\?batch=98BA51/);
+    assert.doesNotMatch(text, /FCFA|Payment terms/);
+    assert.match(html, /Dispatched · on its way to Abidjan/);
 });

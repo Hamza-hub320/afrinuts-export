@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
     FaBox, FaShip, FaSearch, FaLeaf, FaSignOutAlt,
@@ -252,6 +252,9 @@ const BuyerDashboard: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const [searchParams] = useSearchParams();
+    const requestedBatch = searchParams.get('batch');
+
     // Selection & Layout State
     const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
     const [selectedMasterBatchNumber, setSelectedMasterBatchNumber] = useState<string | null>(null);
@@ -365,15 +368,17 @@ const BuyerDashboard: React.FC = () => {
     // Auto-select first batch and open first bulk
     useEffect(() => {
         if (allBatchesForKpis.length > 0 && !selectedBatchId) {
-            setSelectedBatchId(allBatchesForKpis[0].id);
+            const requested = allBatchesForKpis.find(b => b.batchId === requestedBatch || b.id === requestedBatch);
+            setSelectedBatchId((requested || allBatchesForKpis[0]).id);
         }
         if (masterGroups.length > 0 && !selectedMasterBatchNumber && !selectedBatchId) {
             setSelectedMasterBatchNumber(masterGroups[0].master.masterBatchNumber);
         }
         if (masterGroups.length > 0 && openBulkIds.size === 0) {
-            setOpenBulkIds(new Set([masterGroups[0].master.masterBatchNumber]));
+            const group = masterGroups.find(g => g.batches.some(b => b.batchId === requestedBatch || b.id === requestedBatch)) || masterGroups[0];
+            setOpenBulkIds(new Set([group.master.masterBatchNumber]));
         }
-    }, [allBatchesForKpis, masterGroups]);
+    }, [allBatchesForKpis, masterGroups, requestedBatch]);
 
     // Filter logic for search
     const filteredMasters = masterGroups.filter(g =>

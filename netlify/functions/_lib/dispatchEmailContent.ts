@@ -1,23 +1,27 @@
+import { emailCard, emailGreeting, emailHeading, emailNumber, escapeEmail as esc, renderBuyerEmail } from './buyerEmailShell.ts';
+
 export function isConfirmedDispatch(m: any): boolean {
     return typeof m?.fromCode === 'string' && m.fromCode.startsWith('DSP-') && !m.toCode
         && typeof m.reason === 'string' && m.reason.startsWith('Dispatch → out · ');
 }
-const escape = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[c] || c));
-
 export function renderDispatchEmail(p: {
     contact: unknown; lot: unknown; kg: number; cartons: unknown; grade: unknown; destination: unknown;
-}): string {
-    const rows = [
-        ['Lot', p.lot], ['Weight', p.kg ? `${p.kg.toLocaleString('en-US')} kg` : null],
-        ['Cartons', p.cartons], ['Grade', p.grade], ['Destination', p.destination],
-    ].filter(([, value]) => value != null && value !== '');
-    return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#26372f">
-        <h2 style="color:#0e6b3c">Your shipment has been dispatched</h2>
-        <p>Hello ${escape(p.contact)},</p>
-        <p>Your shipment has been dispatched and is on its way.</p>
-        <table style="width:100%">${rows.map(([label, value]) => `<tr><th style="text-align:left;padding:8px">${escape(label)}</th><td>${escape(value)}</td></tr>`).join('')}</table>
-        <p><a href="https://www.afrinutsexport.com/portal" style="background:#0e6b3c;color:white;padding:12px 20px;border-radius:24px;display:inline-block;text-decoration:none">View buyer portal</a></p>
-        <p>AfriNuts Export</p></div>`;
+}) {
+    const title = 'Your shipment has been dispatched';
+    const destination = String(p.destination || '').trim();
+    const grade = String(p.grade || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+    const rows: [string,string][] = [
+        ['Lot', String(p.lot || '—')], ['Weight', p.kg ? emailNumber(p.kg) + ' kg' : '—'],
+        ['Cartons', p.cartons == null ? '—' : String(p.cartons)],
+        ['Grade', grade || '—'], ['Destination', destination || '—'],
+    ];
+    const banner = 'Dispatched · on its way' + (destination ? ' to ' + destination : '');
+    const bannerHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;background-color:#E4EDD3;border:1px solid #B9CC8F;border-radius:16px"><tr><td style="padding:16px;color:#3F5A0E;font-size:16px;font-weight:bold;line-height:1.4"><span aria-hidden="true" style="font-size:20px">🚚</span> &nbsp;${esc(banner)}</td></tr></table>`;
+    const details = emailCard(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${rows.map(([k,v], i) => `<tr><td valign="top" style="padding:12px 0;font-size:16px;font-weight:bold;color:#211D18;${i < rows.length-1 ? 'border-bottom:1px solid #EFE8DB' : ''}">${k}</td><td align="right" valign="top" style="padding:12px 0 12px 10px;font-size:16px;word-break:break-word;${i === 0 ? 'font-weight:bold;color:#5C7A12;' : 'color:#4A443B;'}${i < rows.length-1 ? 'border-bottom:1px solid #EFE8DB' : ''}">${esc(v)}</td></tr>`).join('')}</table>`);
+    return renderBuyerEmail({
+        subject: title, preheader: destination ? `Your shipment is on its way to ${destination}.` : 'Your shipment is on its way.',
+        bodyHtml: emailHeading(title) + emailGreeting(p.contact, ', your shipment has been dispatched and is on its way.') + bannerHtml + details,
+        bodyText: [title, `Hello ${p.contact}, your shipment has been dispatched and is on its way.`, banner, ...rows.map(([k,v]) => k + ': ' + v)].join('\n'),
+        button: 'View buyer portal', url: 'https://www.afrinutsexport.com/portal?batch=' + encodeURIComponent(String(p.lot || '')),
+    });
 }

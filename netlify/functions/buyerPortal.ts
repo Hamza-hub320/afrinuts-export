@@ -1,3 +1,4 @@
+import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
 import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
@@ -701,63 +702,30 @@ async function sendSaleOfferEmail(params: {
     if (params.emailBounced) return { ok: false, error: 'email_bounced' };
     if (!RESEND_API_KEY) return { ok: false, error: 'no_api_key' };
 
-    let magicLink = 'https://www.afrinutsexport.com/portal/login';
+    let magicLink: string;
     try {
         const { getAuth } = await import('firebase-admin/auth');
         const continueUrl = new URL('https://www.afrinutsexport.com/portal/auth/callback');
         continueUrl.searchParams.set('redirect', `/portal/offer/${params.offerId}`);
         continueUrl.searchParams.set('email', params.to);
         magicLink = await getAuth().generateSignInWithEmailLink(params.to, {
-            url: continueUrl.toString(),
-            handleCodeInApp: true,
+            url: continueUrl.toString(), handleCodeInApp: true,
         });
-    } catch (err) {
-        console.warn('Sale offer magic-link generation failed, falling back to /portal/login', err);
+    } catch {
+        return { ok: false, error: 'secure_link_failed' };
     }
-
-    const batchRows = params.batches.map(batch => `
-        <tr>
-          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;font-family:ui-monospace,SFMono-Regular,monospace;color:#5A7411;word-break:break-all;overflow-wrap:break-word;">${escapeHtml(batch.batchId)}</td>
-          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.qualityGrade || '—')}</td>
-          <td style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${batch.korGPerKg == null ? '—' : escapeHtml(batch.korGPerKg)} g/kg</td>
-          <td align="right" style="padding:10px 6px;border-bottom:1px solid #DEDAD4;">${escapeHtml(batch.saleWeightKg)} kg</td>
-        </tr>`).join('');
-    const money = (value: number) => new Intl.NumberFormat('fr-FR').format(value);
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-      <body style="margin:0;padding:0;background:#F5F5F5;font-family:'Inter',system-ui,-apple-system,sans-serif;color:#292524;">
-        <div style="padding:40px 20px;background:linear-gradient(145deg,#F5F5F5 0%,#DEDAD4 100%);">
-        <div style="max-width:540px;margin:0 auto;background:linear-gradient(135deg,rgba(90,116,17,0.05) 0%,rgba(224,78,0,0.05) 100%);border-radius:24px;border:2px solid rgba(90,116,17,0.2);overflow:hidden;box-shadow:0 20px 40px rgba(90,77,71,0.15);">
-          <div style="background:rgba(255,255,255,0.4);padding:32px 24px 24px;text-align:center;border-bottom:1px solid rgba(90,116,17,0.1);">
-            <img src="https://www.afrinutsexport.com/logo-email.webp" alt="AfriNuts Export" width="64" style="display:inline-block;width:64px;height:auto;margin-bottom:12px;border-radius:8px;" />
-            <h1 style="color:#5A7411;font-size:24px;font-weight:700;margin:0;letter-spacing:-0.5px;font-family:'Playfair Display',serif;">AfriNuts Export</h1>
-            <p style="color:#E04E00;font-size:11px;font-weight:700;margin:6px 0 0;text-transform:uppercase;letter-spacing:2px;">Buyer Portal</p>
-          </div>
-          <div style="padding:32px 24px;">
-            <h1 style="font-size:24px;margin:0 0 12px;color:#292524;">Sale offer from AfriNuts Export</h1>
-            <p style="line-height:1.6;color:#5A4D47;">Hello ${escapeHtml(params.buyerName)}, please review the agreed batches and terms below.</p>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;background:#fff;border-radius:12px;overflow:hidden;font-size:13px;">
-              <colgroup><col style="width:38%"><col style="width:20%"><col style="width:20%"><col style="width:22%"></colgroup>
-              <thead><tr style="color:#5A4D47;text-align:left;"><th style="padding:10px 8px;">Batch</th><th style="padding:10px 8px;">Grade</th><th style="padding:10px 8px;">KOR</th><th style="padding:10px 8px;text-align:right;">Weight</th></tr></thead>
-              <tbody>${batchRows}</tbody>
-            </table>
-            <div style="margin-top:18px;padding:18px;background:#fff;border:1px solid #DEDAD4;border-radius:12px;line-height:1.8;">
-              <div>Agreed price: <strong>${money(params.pricePerKgFcfa)} FCFA/kg</strong></div>
-              <div>Total weight: <strong>${money(params.totalWeightKg)} kg</strong></div>
-              <div>Derived total: <strong>${money(params.totalFcfa)} FCFA</strong></div>
-              <div style="margin-top:8px;">Payment terms: ${escapeHtml(params.paymentTerms)}</div>
-            </div>
-            <div style="margin-top:28px;text-align:center;"><a href="${escapeHtml(magicLink)}" style="display:inline-block;background:linear-gradient(90deg,#5A7411,#E04E00);color:#fff;text-decoration:none;padding:14px 32px;border-radius:100px;font-weight:700;">Review your offer →</a></div>
-            <p style="color:#8A7C74;font-size:12px;text-align:center;margin-top:24px;line-height:1.6;">This secure link is one-time use and expires in <strong>1 hour</strong>.</p>
-          </div>
-          <div style="background:rgba(255,255,255,0.4);padding:24px;text-align:center;border-top:1px solid rgba(90,116,17,0.1);color:#5A4D47;font-size:12px;">AfriNuts Export · Odienné, Côte d'Ivoire<br/><a href="https://www.afrinutsexport.com" style="color:#5A7411;text-decoration:none;font-weight:700;">www.afrinutsexport.com</a></div>
-        </div></div>
-      </body></html>`;
+    let message: ReturnType<typeof renderSaleOfferEmail>;
+    try {
+        message = renderSaleOfferEmail({ ...params, url: magicLink });
+    } catch {
+        return { ok: false, error: 'offer_total_mismatch' };
+    }
 
     try {
         const res = await fetch('https://api.resend.com/emails', {
             method: 'POST',
             headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, subject: 'Sale offer from AfriNuts Export', html }),
+            body: JSON.stringify({ from: FROM_EMAIL, to: params.to, ...message }),
         });
         if (!res.ok) {
             console.warn('Resend sale offer email error:', res.status, await res.text());
@@ -1430,8 +1398,14 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
                 const createdAt = new Date().toISOString();
                 const offerId = `OFFER-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+                const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
+                const totalFcfa = pricePerKgFcfa * totalWeightKg;
+                try { checkedOfferTotal(batchDetails, pricePerKgFcfa, totalWeightKg, totalFcfa); }
+                catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'offer_total_mismatch' }) }; }
                 const offer = {
                     offerId,
+                    totalWeightKg,
+                    totalFcfa,
                     buyerId,
                     buyerName,
                     buyerEmail: normalizedEmail,
@@ -1450,16 +1424,15 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 };
                 await db.collection('farms').doc(fid).collection('sale_offers').doc(offerId).set(offer);
 
-                const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
                 const emailResult = await sendSaleOfferEmail({
                     to: normalizedEmail,
                     emailBounced,
-                    buyerName,
+                    buyerName: existingBuyerSnapshot.docs[0]?.data().companyName || buyerName,
                     offerId,
                     batches: batchDetails,
                     pricePerKgFcfa,
                     totalWeightKg,
-                    totalFcfa: pricePerKgFcfa * totalWeightKg,
+                    totalFcfa,
                     paymentTerms,
                 });
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, offerId, emailSent: emailResult.ok }) };
