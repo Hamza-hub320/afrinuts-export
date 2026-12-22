@@ -12,7 +12,7 @@ test('only confirmed outbound dispatch triggers email', () => {
     ]) assert.equal(isConfirmedDispatch(move), false);
 });
 test('email contains shipment details and escapes values', () => {
-    const {html, text, subject} = renderDispatchEmail({contact:'A&B',lot:'98BA51',kg:1072,cartons:48,grade:'Premium',destination:'Abidjan'});
+    const {html, text, subject} = renderDispatchEmail({contact:'A&B',lot:'98BA51',kg:1072,cartons:48,grade:'Premium',destination:'Abidjan',productType:'RCN',packed:true});
     for (const value of ['Your shipment has been dispatched','98BA51','1,072 kg','48','Premium','Abidjan','A&amp;B','View buyer portal'])
         assert.ok(html.includes(value));
     assert.doesNotMatch(html + text + subject, /assigned/i);
@@ -23,4 +23,20 @@ test('email contains shipment details and escapes values', () => {
     assert.match(html, /Dispatched · on its way to Abidjan/);
     assert.match(html, /email-icons\/fa-truck\.png/);
     assert.doesNotMatch(html, /🚚/);
+});
+
+test('dispatch packaging follows lot state in HTML and plain text', () => {
+    const base = {contact:'Buyer',lot:'RCN-1',kg:2000,cartons:null,grade:'Premium',destination:'Abidjan',productType:'RCN',packed:false};
+    const rcn = renderDispatchEmail(base);
+    assert.match(rcn.html, />Bags</);
+    assert.match(rcn.text, /Bags: 25/);
+    assert.doesNotMatch(rcn.html + rcn.text, /Cartons|assigned/i);
+    const recorded = renderDispatchEmail({...base, bagCount:24});
+    assert.match(recorded.text, /Bags: 24/);
+    const unknown = renderDispatchEmail({...base, kg:2001});
+    assert.doesNotMatch(unknown.html + unknown.text, /Bags|Cartons|assigned/i);
+    const kernel = renderDispatchEmail({...base, packed:true, cartons:48});
+    assert.match(kernel.html, />Cartons</);
+    assert.match(kernel.text, /Cartons: 48/);
+    assert.doesNotMatch(kernel.html + kernel.text, /Bags|assigned/i);
 });
