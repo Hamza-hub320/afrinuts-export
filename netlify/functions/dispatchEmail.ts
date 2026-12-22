@@ -35,9 +35,10 @@ export const handler: Handler = async event => {
         const move = (await farm.collection('location_moves').doc(moveId).get()).data();
         if (!isConfirmedDispatch(move)) return reply(200);
         let batch: any;
+        let batchCollection = '';
         for (const collection of ['rcn_quality_batches', 'kernel_quality_batches', 'quality_batches']) {
             const snap = await farm.collection(collection).doc(String(move!.batchId)).get();
-            if (snap.exists) { batch = snap.data(); break; }
+            if (snap.exists) { batch = snap.data(); batchCollection = collection; break; }
         }
         if (!batch?.batchNumber) return reply(503, 'batch_not_ready');
         const offers = await farm.collection('sale_offers').where('status', '==', 'ACCEPTED').get();
@@ -75,6 +76,9 @@ export const handler: Handler = async event => {
             const message = renderDispatchEmail({
                 contact: buyer.companyName || offer.buyerName, lot: batch.batchNumber,
                 kg, cartons, grade: batch.qualityGrade, destination: offer.destination,
+                packed: Boolean(packed), bagCount: batch.bagCount,
+                productType: batch.productType || (batchCollection === 'kernel_quality_batches' ? 'KERNEL'
+                    : batchCollection === 'rcn_quality_batches' ? 'RCN' : null),
             });
             const res = await fetch('https://api.resend.com/emails', {
                 method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
