@@ -21,4 +21,6 @@ test('email contains shipment details and escapes values', () => {
     assert.match(text, /portal\?batch=98BA51/);
     assert.doesNotMatch(text, /FCFA|Payment terms/);
     assert.match(html, /Dispatched · on its way to Abidjan/);
+    assert.match(html, /email-icons\/fa-truck\.png/);
+    assert.doesNotMatch(html, /🚚/);
 });
