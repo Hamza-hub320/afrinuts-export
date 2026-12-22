@@ -73,7 +73,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
     useEffect(() => setBulkReceivedAt(master?.receivedAt || null), [master?.masterBatchNumber, master?.receivedAt]);
 
     const status = batch.status || 'PENDING';
-    const isKernel = batch.productType === 'KERNEL';
+    const isKernel = batch.packed === true || Boolean(batch.packedAt) || Number(batch.packedWeightKg) > 0 || batch.productType === 'KERNEL' || batch.kernelQcVerdict === 'PASS';
     const displayMoisture = isKernel ? (batch.kernelMoistureContent ?? batch.moistureContent) : batch.moistureContent;
     const displayNutCount = isKernel ? (batch.kernelNutCountPerKg ?? batch.nutCount) : batch.nutCount;
     const displayDefective = isKernel ? (batch.kernelDefectiveRate ?? batch.defectiveRate) : batch.defectiveRate;

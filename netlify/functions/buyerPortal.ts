@@ -351,9 +351,9 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[], include
             weightKg,
             kernelOutputKg,
             productType: data.productType ?? null,
+            packed,
             saleWeightKg,
             ...(includeEligibilityDetails ? {
-                packed,
                 packedWeightKg,
                 inProcess,
                 kernelQcVerdict,
@@ -686,178 +686,6 @@ async function buyerComplianceProgramme(fid: string, certificationDoc: FirebaseF
 // ── Email helper (Resend) ─────────────────────────────────
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = process.env.FROM_EMAIL || 'AfriNuts Export <noreply@afrinutsexport.com>';
-
-async function sendBuyerNotification(params: {
-    emailBounced: boolean;
-    to: string;
-    companyName: string;
-    contactPerson?: string;
-    kind: 'batch' | 'master';
-    ids: string[];
-    masterSummary?: string;
-}): Promise<{ ok: boolean; error?: string }> {
-    if (params.emailBounced) {
-        console.warn(`Skipping email to bounced buyer: ${params.to}`);
-        return { ok: false, error: 'email_bounced' };
-    }
-    if (!RESEND_API_KEY) {
-        console.warn('RESEND_API_KEY missing — skipping buyer notification');
-        return { ok: false, error: 'no_api_key' };
-    }
-
-    // Generate a sign-in link server-side
-    let magicLink = 'https://www.afrinutsexport.com/portal/login';
-    try {
-        const { getAuth } = await import('firebase-admin/auth');
-        magicLink = await getAuth().generateSignInWithEmailLink(params.to, {
-            url: 'https://www.afrinutsexport.com/portal/auth/callback?redirect=%2Fportal',
-            handleCodeInApp: true,
-        });
-    } catch (err) {
-        console.warn('generateSignInWithEmailLink failed, falling back to /portal/login', err);
-    }
-
-    const headline = params.kind === 'master'
-        ? `Bulk shipment ${params.masterSummary || params.ids[0]} is now available`
-        : `${params.ids.length} new batch${params.ids.length !== 1 ? 'es' : ''} assigned`;
-
-    // Batch chips styled like mini InfoCards
-    const idListHtml = params.kind === 'master'
-        ? `<div style="margin-top:16px;padding:16px;background:#ffffff;border-radius:12px;border:2px solid #5A7411;text-align:center;box-shadow:0 4px 12px rgba(90,116,17,0.1);">
-             <p style="margin:0;color:#5A4D47;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;">Bulk Shipment</p>
-             <p style="margin:6px 0 0;color:#5A7411;font-family:ui-monospace,SFMono-Regular,monospace;font-size:15px;font-weight:700;">${params.masterSummary || params.ids[0]}</p>
-           </div>`
-        : params.ids.map(id => `
-            <div style="margin-top:12px;padding:12px 16px;background:#ffffff;border-radius:12px;border:1px solid #DEDAD4;box-shadow:0 2px 8px rgba(90,77,71,0.05);">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td align="left" style="font-family:ui-monospace,SFMono-Regular,monospace;font-size:13px;color:#5A7411;font-weight:600;">
-                    <span style="color:#E04E00;margin-right:8px;">▸</span>${id}
-                  </td>
-                  <td align="right" style="font-size:11px;font-weight:800;color:#E04E00;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;">
-                    Assigned
-                  </td>
-                </tr>
-              </table>
-            </div>
-          `).join('');
-
-    const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <style>
-                body { margin: 0; padding: 0; background-color: #F5F5F5; }
-                @media (max-width: 600px) {
-                    .email-container { padding: 16px !important; }
-                    .email-card { border-radius: 16px !important; }
-                }
-            </style>
-        </head>
-        <body style="margin:0;padding:0;background-color:#F5F5F5;">
-            <!-- Background matching your body gradient -->
-            <div class="email-container" style="background: linear-gradient(145deg, #F5F5F5 0%, #DEDAD4 100%); padding:40px 20px;font-family:'Inter',system-ui,-apple-system,sans-serif;">
-                
-                <!-- Main InfoCard Wrapper -->
-                <div class="email-card" style="max-width:540px;margin:0 auto;background: linear-gradient(135deg, rgba(90,116,17,0.05) 0%, rgba(224,78,0,0.05) 100%); border-radius:24px; border:2px solid rgba(90,116,17,0.2); overflow:hidden; box-shadow:0 20px 40px rgba(90,77,71,0.15);">
-
-                     <!-- Header -->
-                    <div style="background: rgba(255,255,255,0.4); padding:32px 24px 24px; text-align:center; border-bottom:1px solid rgba(90,116,17,0.1);">
-                        
-                        <!-- Replaced 'A' with live logo URL -->
-                        <img src="https://www.afrinutsexport.com/logo-email.webp" 
-                             alt="AfriNuts Export" 
-                             width="64" 
-                             style="display:inline-block; width:64px; height:auto; margin-bottom:12px; border-radius:8px;" />
-                             
-                        <h1 style="color:#5A7411;font-size:24px;font-weight:700;margin:0;letter-spacing:-0.5px;font-family:'Playfair Display',serif;">AfriNuts Export</h1>
-                        <p style="color:#E04E00;font-size:11px;font-weight:700;margin:6px 0 0;text-transform:uppercase;letter-spacing:2px;">Buyer Portal</p>
-                    </div>
-
-                    <!-- Body -->
-                    <div style="padding:32px 24px;">
-                        <p style="color:#5A4D47;font-size:16px;margin:0 0 20px; font-weight: 500;">
-                            Hello <strong style="color:#5A7411;">${params.contactPerson || params.companyName}</strong>,
-                        </p>
-
-                        <!-- Status banner (Accent styled) -->
-                        <div style="background-color:rgba(224,78,0,0.08); border:1px solid rgba(224,78,0,0.2); border-radius:12px; padding:14px 16px; margin-bottom:20px; box-shadow:inset 0 2px 4px rgba(255,255,255,0.5);">
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                                <tr>
-                                    <td width="24" valign="middle" style="font-size:16px;color:#E04E00;">✦</td>
-                                    <td style="padding-left:10px;color:#9C3D10;font-size:14px;font-weight:700;line-height:1.4;">
-                                        ${headline}
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-
-                        <p style="color:#5A4D47;font-size:14px;line-height:1.6;margin:0 0 12px;">
-                            Assigned to <strong style="color:#5A7411;">${params.companyName}</strong> in your buyer portal.
-                        </p>
-
-                        <!-- Batch / bulk chips -->
-                        ${idListHtml}
-
-                        <!-- CTA button (Primary gradient) -->
-                        <div style="margin-top:32px;text-align:center;">
-                            <a href="${magicLink}"
-                               style="display:inline-block; background: linear-gradient(90deg, #5A7411, #E04E00); color:#ffffff; text-decoration:none; padding:14px 32px; border-radius:100px; font-weight:700; font-size:15px; box-shadow:0 8px 20px rgba(224,78,0,0.3); letter-spacing:0.5px;">
-                                Open Buyer Portal →
-                            </a>
-                        </div>
-
-                        <p style="color:#8A7C74;font-size:12px;text-align:center;margin-top:28px;line-height:1.6;">
-                            This secure link is one-time use and expires in <strong style="color:#5A4D47;">1 hour</strong>.<br/>
-                            If you didn't request this, you can safely ignore this email.
-                        </p>
-                    </div>
-
-                    <!-- Footer -->
-                    <div style="background: rgba(255,255,255,0.4); padding:24px; text-align:center; border-top:1px solid rgba(90,116,17,0.1);">
-                        <p style="color:#5A4D47;font-size:12px;margin:0 0 8px; font-weight:500;">
-                            AfriNuts Export · Odienné, Côte d'Ivoire
-                        </p>
-                        <p style="margin:0;">
-                            <a href="https://www.afrinutsexport.com" style="color:#5A7411;text-decoration:none;font-size:12px;font-weight:700;">www.afrinutsexport.com</a>
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </body>
-        </html>
-    `;
-
-    try {
-        const res = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${RESEND_API_KEY}`,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                from: FROM_EMAIL,
-                to: params.to,
-                subject: params.kind === 'master'
-                    ? `✦ Bulk shipment available: ${params.masterSummary?.split('·')[0]?.trim() || params.ids[0]}`
-                    : `✦ ${params.ids.length} new batch${params.ids.length !== 1 ? 'es' : ''} assigned to ${params.companyName}`,
-                html,
-            }),
-        });
-
-        if (!res.ok) {
-            const text = await res.text();
-            console.warn('Resend error:', res.status, text);
-            return { ok: false, error: `resend_${res.status}` };
-        }
-        return { ok: true };
-    } catch (err: any) {
-        console.warn('sendBuyerNotification failed:', err?.message);
-        return { ok: false, error: err?.message || 'unknown' };
-    }
-}
 
 async function sendSaleOfferEmail(params: {
     to: string;
@@ -1221,6 +1049,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             korGPerKg: inspected ? b.korGPerKg ?? null : null,
             nutCount: inspected ? b.nutCountPerKg : null,
             productType: b.productType || null,
+            packed: Boolean(packedStage),
             kernelMoistureContent: inspected ? b.kernelMoistureContent ?? null : null,
             kernelNutCountPerKg: inspected ? b.kernelNutCountPerKg ?? null : null,
             kernelDefectiveRate: inspected ? b.kernelDefectiveRate ?? null : null,
@@ -1434,38 +1263,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     }),
                 });
 
-                // ── Send email — only about items the buyer didn't already have ──
-                const currentSet = new Set(current);
-                const newlyAssigned = (pending.items as string[]).filter((id: string) => !currentSet.has(id));
-
-                let notified = false;
-                if (newlyAssigned.length > 0 && buyer.email && buyer.emailBounced !== true) {
-                    try {
-                        let masterSummary: string | undefined;
-                        if (pending.kind === 'master') {
-                            const mSnap = await db.collection('farms').doc(fid)
-                                .collection('master_traceability')
-                                .where('masterBatchNumber', '==', newlyAssigned[0])
-                                .limit(1).get();
-                            if (!mSnap.empty) {
-                                const m = mSnap.docs[0].data();
-                                masterSummary = `${m.masterBatchNumber} · ${m.totalBatches} batches · ${((m.totalWeightKg||0)/1000).toFixed(1)}T${m.destination ? ` · ${m.destination}` : ''}`;
-                            }
-                        }
-                        const result = await sendBuyerNotification({
-                            emailBounced: false,
-                            to: buyer.email,
-                            companyName: buyer.companyName || 'Buyer',
-                            contactPerson: buyer.contactPerson,
-                            kind: pending.kind,
-                            ids: newlyAssigned,
-                            masterSummary,
-                        });
-                        notified = result.ok;
-                    } catch (err) {
-                        console.warn('Notification after approval failed (non-fatal):', err);
-                    }
-                }
+                // Buyer shipment notification is sent after confirmed dispatch.
+                const notified = false;
 
                 // ── R12: email the requester ──
                 try {
@@ -2250,80 +2049,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
                 await buyerRef.update({ [field]: next });
 
-                // Notify buyer of newly assigned shipments (best-effort, non-blocking)
-                if (mode === 'add') {
-                    const buyerData = buyerDoc.data() || {};
-                    const alreadyHad: string[] = buyerData?.[field] || [];
-                    const newlyAssigned = (batchIds as string[]).filter(id => !alreadyHad.includes(id));
-
-                    if (newlyAssigned.length > 0 && buyerData.email) {
-                        try {
-                            let masterSummary: string | undefined;
-                            if (kind === 'master') {
-                                // Fetch the master doc for a nicer summary
-                                const mSnap = await db.collection('farms').doc(fid)
-                                    .collection('master_traceability')
-                                    .where('masterBatchNumber', '==', newlyAssigned[0])
-                                    .limit(1).get();
-                                if (!mSnap.empty) {
-                                    const m = mSnap.docs[0].data();
-                                    masterSummary = `${m.masterBatchNumber} · ${m.totalBatches} batches · ${((m.totalWeightKg||0)/1000).toFixed(1)}T${m.destination ? ` · ${m.destination}` : ''}`;
-                                }
-                            }
-                            await sendBuyerNotification({
-                                emailBounced: buyerData.emailBounced === true,
-                                to: buyerData.email,
-                                companyName: buyerData.companyName || 'Buyer',
-                                contactPerson: buyerData.contactPerson,
-                                kind,
-                                ids: newlyAssigned,
-                                masterSummary,
-                            });
-                        } catch (notifyErr) {
-                            // Never fail the assignment because of email
-                            console.warn('Buyer notification failed (non-fatal):', notifyErr);
-                        }
-                    }
-                }
-
+                // Assignment never sends a shipment notification.
                 const fresh = (await buyerRef.get()).data() || {};
-
-                let notified = false;
-                if (mode === 'add') {
-                    const buyerData = buyerDoc.data() || {};
-                    const alreadyHad: string[] = buyerData?.[field] || [];
-                    const newlyAssigned = (batchIds as string[]).filter(id => !alreadyHad.includes(id));
-
-                    if (newlyAssigned.length > 0 && buyerData.email) {
-                        try {
-                            let masterSummary: string | undefined;
-                            if (kind === 'master') {
-                                const mSnap = await db.collection('farms').doc(fid)
-                                    .collection('master_traceability')
-                                    .where('masterBatchNumber', '==', newlyAssigned[0])
-                                    .limit(1).get();
-                                if (!mSnap.empty) {
-                                    const m = mSnap.docs[0].data();
-                                    masterSummary = `${m.masterBatchNumber} · ${m.totalBatches} batches · ${((m.totalWeightKg||0)/1000).toFixed(1)}T${m.destination ? ` · ${m.destination}` : ''}`;
-                                }
-                            }
-
-                            // This is the only place we call sendBuyerNotification
-                            const result = await sendBuyerNotification({
-                                emailBounced: buyerData.emailBounced === true,
-                                to: buyerData.email,
-                                companyName: buyerData.companyName || 'Buyer',
-                                contactPerson: buyerData.contactPerson,
-                                kind,
-                                ids: newlyAssigned,
-                                masterSummary,
-                            });
-                            notified = result.ok;
-                        } catch (notifyErr) {
-                            console.warn('Buyer notification failed (non-fatal):', notifyErr);
-                        }
-                    }
-                }
+                const notified = false;
 
                 return {
                     statusCode: 200,

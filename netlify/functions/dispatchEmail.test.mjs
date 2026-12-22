@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isConfirmedDispatch, renderDispatchEmail } from './_lib/dispatchEmailContent.ts';
+
+test('only confirmed outbound dispatch triggers email', () => {
+    assert.equal(isConfirmedDispatch({fromCode:'DSP-C01-01-1',toCode:null,reason:'Dispatch → out · Buyer · OFFER-1'}), true);
+    for (const move of [
+        {fromCode:'FIN-A-01-1',toCode:'DSP-C01-01-1',reason:'Pick'},
+        {fromCode:'DSP-C01-01-1',toCode:null,reason:'Approval'},
+        {fromCode:'DSP-C01-01-1',toCode:'FIN-A-01-1',reason:'Dispatch → out · Buyer'},
+        {},
+    ]) assert.equal(isConfirmedDispatch(move), false);
+});
+test('email contains shipment details and escapes values', () => {
+    const html = renderDispatchEmail({contact:'A&B',lot:'98BA51',kg:1072,cartons:48,grade:'Premium',destination:'Abidjan'});
+    for (const value of ['Your shipment has been dispatched','98BA51','1,072 kg','48','Premium','Abidjan','A&amp;B','View buyer portal'])
+        assert.ok(html.includes(value));
+    assert.doesNotMatch(html, /assigned/i);
+});
