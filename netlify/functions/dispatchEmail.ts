@@ -72,15 +72,15 @@ export const handler: Handler = async event => {
             let cartons: unknown = null;
             try { cartons = JSON.parse(packed?.stageDataJson || '{}')['Carton count']; } catch { /* unavailable */ }
             const kg = Number(packed?.outputWeightKg) || Number(batch.kernelOutputKg) || Number(batch.weightKg) || 0;
-            const html = renderDispatchEmail({
-                contact: buyer.contactPerson || buyer.companyName, lot: batch.batchNumber,
+            const message = renderDispatchEmail({
+                contact: buyer.companyName || offer.buyerName, lot: batch.batchNumber,
                 kg, cartons, grade: batch.qualityGrade, destination: offer.destination,
             });
             const res = await fetch('https://api.resend.com/emails', {
                 method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
                     'Content-Type': 'application/json', 'Idempotency-Key': `dispatch-${key}` },
                 body: JSON.stringify({ from: process.env.FROM_EMAIL || 'AfriNuts Export <noreply@afrinutsexport.com>',
-                    to: buyer.email, subject: 'Your shipment has been dispatched', html }),
+                    to: buyer.email, ...message }),
             });
             if (!res.ok) throw new Error(`resend_${res.status}`);
             await receipt.set({ sentAt: Date.now(), leaseUntil: 0 }, { merge: true });

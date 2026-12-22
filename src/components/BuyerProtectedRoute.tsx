@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/services/firebase';
 
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export const BuyerProtectedRoute: React.FC<Props> = ({ children }) => {
+    const location = useLocation();
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -28,7 +29,8 @@ export const BuyerProtectedRoute: React.FC<Props> = ({ children }) => {
     }
 
     if (!user) {
-        return <Navigate to="/portal/login" replace />;
+        const next = location.pathname + location.search;
+        return <Navigate to={'/portal/login?next=' + encodeURIComponent(next)} replace />;
     }
 
     return <>{children}</>;

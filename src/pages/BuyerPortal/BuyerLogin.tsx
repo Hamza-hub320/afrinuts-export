@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
     FaEnvelope, FaArrowLeft, FaCheckCircle, FaShieldAlt,
@@ -12,6 +12,7 @@ import logo from '@/assets/images/afrinuts-export-official-logo.webp';
 const RESEND_COOLDOWN_SECONDS = 60;
 
 const BuyerLogin: React.FC = () => {
+    const [searchParams] = useSearchParams();
     const [email, setEmail] = useState('');
     const [mode, setMode] = useState<'buyer' | 'admin'>('buyer');
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -31,7 +32,9 @@ const BuyerLogin: React.FC = () => {
         try {
             // Redirect target is embedded in the magic-link URL so the
             // callback page knows where to send the user after auth.
-            const redirect = mode === 'admin' ? '/dashboard/buyers' : '/portal';
+            const next = searchParams.get('next') || '';
+            const buyerPath = /^\/portal(?:\?batch=[^#]*|\/offer\/[a-zA-Z0-9_-]+)$/.test(next) ? next : '/portal';
+            const redirect = mode === 'admin' ? '/dashboard/buyers' : buyerPath;
             await sendMagicLink(targetEmail.trim().toLowerCase(), redirect);
             setStatus('sent');
             setCooldown(RESEND_COOLDOWN_SECONDS);
