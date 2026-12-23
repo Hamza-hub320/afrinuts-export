@@ -25,6 +25,7 @@ interface SaleOffer {
     totalWeightKg: number;
     totalFcfa: number;
     paymentTerms: string;
+    balanceDueDays?: number;
     paymentStatus?: { received: number; outstanding: number; upfrontReceived: boolean };
     status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
     createdAt: string;
@@ -199,6 +200,9 @@ const SaleOfferPage: React.FC = () => {
                     <div className="mt-4 rounded-xl border border-white/70 bg-white/60 p-4">
                         <div className="text-sm font-medium text-gray-700">Payment terms</div>
                         <p className="mt-1 whitespace-pre-wrap text-gray-800">{offer.paymentTerms}</p>
+                        <p className="mt-2 text-sm font-medium text-gray-800">
+                            {offer.balanceDueDays === 0 ? 'Balance due on delivery' : `Balance due ${offer.balanceDueDays ?? 5} ${offer.balanceDueDays === 1 ? 'day' : 'days'} after delivery`}
+                        </p>
                         {offer.paymentStatus && offer.status === 'ACCEPTED' && <p className="mt-2 text-sm text-gray-700">
                             Payment status · Received {formatNumber(offer.paymentStatus.received)} FCFA · Outstanding {formatNumber(offer.paymentStatus.outstanding)} FCFA
                         </p>}

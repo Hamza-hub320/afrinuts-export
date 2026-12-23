@@ -24,6 +24,24 @@ export function wholeFcfa(value: number): number {
 export function upfrontPercent(value: unknown): number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100 ? value : 50;
 }
+export function validBalanceDueDays(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365;
+}
+export function balanceDueDays(value: unknown): number {
+    return validBalanceDueDays(value) ? value : 5;
+}
+export function validCalendarDate(value: unknown): value is string {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+export function balanceDueDate(deliveryDate: unknown, days: unknown, explicitDate?: unknown): string | null {
+    if (!validCalendarDate(deliveryDate)) return null;
+    if (validCalendarDate(explicitDate)) return explicitDate;
+    const date = new Date(deliveryDate + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + balanceDueDays(days));
+    return date.toISOString().slice(0, 10);
+}
 export function paymentSummary(total: number, percent: unknown, events: any[], waiver?: any) {
     const totalFcfa = wholeFcfa(total);
     const percentValue = upfrontPercent(percent);

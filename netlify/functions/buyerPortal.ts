@@ -2,7 +2,7 @@ import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
-import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary } from './_lib/finance';
+import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
 import { isCancelledBatch } from './_lib/cancelledBatch';
@@ -1470,6 +1470,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (body.upfrontPercent !== undefined && (typeof body.upfrontPercent !== 'number' ||
                     !Number.isInteger(body.upfrontPercent) || body.upfrontPercent < 0 || body.upfrontPercent > 100))
                     return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_upfront_percent' }) };
+                if (body.balanceDueDays !== undefined && !validBalanceDueDays(body.balanceDueDays))
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_balance_due_days' }) };
                 const createdAt = new Date().toISOString();
                 const offerId = `OFFER-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
                 const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
@@ -1489,6 +1491,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     pricePerKgFcfa,
                     paymentTerms,
                     upfrontPercent: upfrontPercent(body.upfrontPercent),
+                    balanceDueDays: balanceDueDays(body.balanceDueDays),
                     isSimulation: existingBuyerSnapshot.docs[0]?.data().isSimulation === true ||
                         /^SIM(?:\s|[-_]|$)/i.test(buyerName),
                     status: 'PENDING',
@@ -2421,6 +2424,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             batchIds: offer.batchIds || [],
                             pricePerKgFcfa: offer.pricePerKgFcfa,
                             paymentTerms: offer.paymentTerms,
+                            balanceDueDays: balanceDueDays(offer.balanceDueDays),
                             status: offer.status,
                             createdAt: offer.createdAt,
                             decidedAt: offer.decidedAt ?? null,

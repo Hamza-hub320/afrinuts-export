@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { confirmBuyerReceipt, preferredTrace, buyerDelivery } from '../netlify/functions/_lib/buyerReceipt.ts';
+import { balanceDueDays, validBalanceDueDays, balanceDueDate } from '../netlify/functions/_lib/finance.ts';
 import { saleProjection, balanceAgeDays } from '../netlify/functions/_lib/financeProjection.ts';
 
 function fakeDb(seed) {
@@ -87,11 +88,32 @@ test('delivery drives projection and due date; overdue begins next day and rever
   const delivery={id:'d',kind:'DELIVERY',saleId:'s',deliveryDate:'2027-01-02'};
   const project=(events,extra={}) => saleProjection({...offer,...extra},batches,events,[],moves,quality);
   const sale=project([receipt,delivery]);
-  assert.equal(sale.state,'DELIVERED'); assert.equal(sale.outstanding,1500000); assert.equal(sale.balanceDueDate,'2027-01-02');
-  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-02'),0);
-  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-03'),1);
+  assert.equal(sale.state,'DELIVERED'); assert.equal(sale.outstanding,1500000); assert.equal(sale.balanceDueDate,'2027-01-07'); assert.equal(sale.balanceDueDays,5);
+  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-07'),0);
+  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-08'),1);
   assert.equal(project([receipt,delivery],{balanceDueDate:'2027-02-01'}).balanceDueDate,'2027-02-01');
+  assert.equal(project([receipt,delivery],{balanceDueDays:2}).balanceDueDate,'2027-01-04');
+  assert.equal(project([receipt,delivery],{balanceDueDays:0}).balanceDueDate,'2027-01-02');
+  assert.equal(project([receipt]).balanceDueDate,null);
+  const reversed=project([receipt,delivery,{kind:'DELIVERY_REVERSAL',saleId:'s',reversesId:'d'}]);
+  assert.equal(reversed.balanceDueDate,null); assert.equal(reversed.overdueDays,0);
+  assert.equal(project([receipt,delivery,{kind:'DELIVERY_REVERSAL',saleId:'s',reversesId:'d'},
+    {...delivery,id:'d2',deliveryDate:'2027-02-10'}]).balanceDueDate,'2027-02-15');
   assert.equal(project([receipt,delivery,{kind:'DELIVERY_REVERSAL',saleId:'s',reversesId:'d'}]).state,'DISPATCHED');
   assert.equal(project([receipt,delivery,{id:'r2',kind:'RECEIPT',saleId:'s',amountFcfa:1500000}]).state,'BALANCE_RECEIVED');
   assert.equal(balanceAgeDays(0,delivery,'2027-01-02','2027-01-03'),0);
+});
+
+test('balance due days validate strictly and legacy terms use five calendar days', () => {
+  for (const value of [undefined,null,-1,366,1.5,'2',NaN,Infinity]) {
+    assert.equal(validBalanceDueDays(value),false); assert.equal(balanceDueDays(value),5);
+  }
+  for (const value of [0,2,365]) {
+    assert.equal(validBalanceDueDays(value),true); assert.equal(balanceDueDays(value),value);
+  }
+  assert.equal(balanceDueDate('2026-12-23',undefined),'2026-12-28');
+  assert.equal(balanceDueDate('2028-02-27',2),'2028-02-29');
+  assert.equal(balanceDueDate('2026-12-23',5,'2027-01-01'),'2027-01-01');
+  assert.equal(balanceDueDate('2026-12-23',5,'2027-02-30'),'2026-12-28');
+  assert.equal(balanceDueDate(null,5,'2027-01-01'),null);
 });

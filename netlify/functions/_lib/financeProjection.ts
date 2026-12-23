@@ -1,4 +1,4 @@
-import { paymentSummary } from './finance.ts';
+import { paymentSummary, balanceDueDays, balanceDueDate as deriveBalanceDueDate, validCalendarDate } from './finance.ts';
 import { legacyInvoice } from './saleInvoice.ts';
 
 export function isSimulation(record: any): boolean {
@@ -14,7 +14,7 @@ export function isDispatched(batchIds: string[], moves: any[], quality: any[]): 
     });
 }
 
-// A balance due on delivery becomes overdue on the following calendar day.
+// Overdue begins on the calendar day after the agreed due date.
 export function balanceAgeDays(outstanding: number, delivery: any, due: unknown, today = new Date().toISOString().slice(0, 10)): number {
     if (outstanding <= 0 || !delivery || typeof due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(due)) return 0;
     const days = (Date.parse(today + 'T00:00:00Z') - Date.parse(due + 'T00:00:00Z')) / 86400000;
@@ -36,13 +36,15 @@ export function saleProjection(offer: any, batches: any[], records: any[], reven
     const dispatched = isDispatched(batches.map(b => b.batchId), moves, quality);
     const reversedDeliveries = new Set(events.filter(e => e.kind === 'DELIVERY_REVERSAL').map(e => e.reversesId));
     const delivery = events.find(e => e.kind === 'DELIVERY' && !reversedDeliveries.has(e.id));
-    const balanceDueDate = offer.balanceDueDate || delivery?.deliveryDate || null;
+    const dueDays = balanceDueDays(offer.balanceDueDays);
+    const agreedBalanceDueDate = validCalendarDate(offer.balanceDueDate) ? offer.balanceDueDate : null;
+    const balanceDueDate = deriveBalanceDueDate(delivery?.deliveryDate, dueDays, agreedBalanceDueDate);
     const state = invoice && money.totalFcfa > 0 && money.outstanding === 0 ? 'BALANCE_RECEIVED' :
         dispatched && delivery ? 'DELIVERED' : dispatched ? 'DISPATCHED' :
         money.upfrontReceived && invoice ? 'UPFRONT_RECEIVED' : invoice ? 'INVOICED' : 'AGREED';
     return { ...offer, ...money, batches, invoiceNumber, invoiceAt: offer.invoiceAt || legacy?.createdAt || 0,
         dispatchedAt: dispatched ? dispatch?.movedAt || 0 : 0, delivery: delivery || null,
-        balanceDueDate, overdueDays: balanceAgeDays(money.outstanding, delivery, balanceDueDate),
+        balanceDueDays: dueDays, agreedBalanceDueDate, balanceDueDate, overdueDays: balanceAgeDays(money.outstanding, delivery, balanceDueDate),
         state, isSimulation: isSimulation(offer), events };
 }
 

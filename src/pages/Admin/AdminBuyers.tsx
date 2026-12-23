@@ -176,6 +176,7 @@ const AdminBuyers: React.FC = () => {
     const [saleOfferPrice, setSaleOfferPrice] = useState('');
     const [saleOfferTerms, setSaleOfferTerms] = useState('');
     const [saleOfferUpfront, setSaleOfferUpfront] = useState('50');
+    const [saleOfferBalanceDays, setSaleOfferBalanceDays] = useState('5');
     const [financeView, setFinanceView] = useState<{ sales: any[]; audit: any[] } | null>(null);
     const financeChief = user?.role === 'OWNER' || user?.role === 'CEO' ||
         (user?.role === 'MANAGER' && (user.businessRoles || []).includes('CFO'));
@@ -309,6 +310,7 @@ const AdminBuyers: React.FC = () => {
         setSaleOfferPrice('');
         setSaleOfferTerms('');
         setSaleOfferUpfront('50');
+        setSaleOfferBalanceDays('5');
         setSaleOfferError(null);
     };
 
@@ -360,6 +362,11 @@ const AdminBuyers: React.FC = () => {
             return;
         }
 
+        const dueDays = Number(saleOfferBalanceDays);
+        if (!saleOfferBalanceDays.trim() || !Number.isInteger(dueDays) || dueDays < 0 || dueDays > 365) {
+            setSaleOfferError('Balance due days must be an integer from 0 to 365.');
+            return;
+        }
         setSaleOfferSaving(true);
         try {
             const result = await getAdminData('admin_createSaleOffer', {
@@ -371,6 +378,7 @@ const AdminBuyers: React.FC = () => {
                 pricePerKgFcfa: Number(saleOfferPrice),
                 paymentTerms: saleOfferTerms,
                 upfrontPercent: Number(saleOfferUpfront),
+                balanceDueDays: dueDays,
             });
             setSaleOfferOpen(false);
             resetSaleOfferForm();
@@ -1420,6 +1428,14 @@ const AdminBuyers: React.FC = () => {
                                         <input type="number" min="0" max="100" step="1" required value={saleOfferUpfront}
                                             onChange={event => setSaleOfferUpfront(event.target.value)}
                                             className="w-full px-4 py-2 rounded-lg border border-gray-300 text-sm" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Balance due (days after delivery)</label>
+                                        <input type="number" min="0" max="365" step="1" required value={saleOfferBalanceDays}
+                                            onChange={event => setSaleOfferBalanceDays(event.target.value)}
+                                            onInvalid={() => setSaleOfferError('Balance due days must be an integer from 0 to 365.')}
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-300 text-sm" />
+                                        <p className="mt-1 text-sm text-gray-600">Balance is due this many days after delivery. Unpaid balances become overdue after that date.</p>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Payment terms *</label>
