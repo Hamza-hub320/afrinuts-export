@@ -842,7 +842,10 @@ const AdminBuyers: React.FC = () => {
                 )}
                 {((financeChief && financeView) || saleOffers.length > 0) && (
                 <div className={`grid grid-cols-1 gap-4 mb-6 ${financeChief && financeView && saleOffers.length > 0 ? 'lg:grid-cols-2' : ''}`}>
-                {financeChief && financeView && <InfoCard icon={FaWallet} title="Finance · Read-only" variant="primary" className="min-w-0 [overflow-wrap:anywhere]">
+                {financeChief && financeView && <section aria-label="Finance · Read-only" className="relative min-w-0 bg-white/60 backdrop-blur-sm border border-white/40 rounded-2xl shadow-md overflow-hidden [overflow-wrap:anywhere] p-5">
+                    <h3 className="flex items-center gap-2 text-xl font-bold text-primary">
+                        <FaWallet className="text-accent" /> Finance · Read-only
+                    </h3>
                     <details className="mt-3">
                         <summary className="cursor-pointer font-semibold">Overview</summary>
                         {(() => {
@@ -885,9 +888,13 @@ const AdminBuyers: React.FC = () => {
                         {[...(financeView.audit || [])].sort((a,b) => b.createdAt - a.createdAt).map(e =>
                             <p key={e.id} className="text-sm">{e.kind} · {e.saleId} · {e.actorName} ({e.capacity}) · {new Date(e.createdAt).toLocaleString()} · {e.reason}</p>)}
                     </details>
-                </InfoCard>}
+                </section>}
                 {saleOffers.length > 0 && (
-                    <InfoCard icon={FaTags} title="Sale offers" subtitle={`${saleOffers.length} sent`} variant="accent" className="min-w-0 [overflow-wrap:anywhere]">
+                    <section aria-label="Sale offers" className="relative min-w-0 bg-white/60 backdrop-blur-sm border border-white/40 rounded-2xl shadow-md overflow-hidden [overflow-wrap:anywhere] p-5">
+                        <h3 className="flex items-center gap-2 text-xl font-bold text-primary">
+                            <FaTags className="text-accent" /> Sale offers
+                        </h3>
+                        <p className="text-sm text-text-dark mb-3">{saleOffers.length} sent</p>
                         <div className="space-y-3">
                             {saleOffersPageItems.map(offer => (
                                 <div key={offer.offerId} className="relative bg-white/60 backdrop-blur-sm border border-white/40 rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
@@ -925,7 +932,7 @@ const AdminBuyers: React.FC = () => {
                                 >Next</button>
                             </div>
                         )}
-                    </InfoCard>
+                    </section>
                 )}
                 </div>
                 )}
