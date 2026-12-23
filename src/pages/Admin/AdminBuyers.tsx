@@ -174,25 +174,20 @@ const AdminBuyers: React.FC = () => {
     const [saleOfferBatchIds, setSaleOfferBatchIds] = useState<string[]>([]);
     const [saleOfferPrice, setSaleOfferPrice] = useState('');
     const [saleOfferTerms, setSaleOfferTerms] = useState('');
+    const [saleOfferUpfront, setSaleOfferUpfront] = useState('50');
+    const [financeView, setFinanceView] = useState<{ sales: any[]; audit: any[] } | null>(null);
+    const financeChief = user?.role === 'OWNER' || user?.role === 'CEO' ||
+        (user?.role === 'MANAGER' && (user.businessRoles || []).includes('CFO'));
     const [saleOfferError, setSaleOfferError] = useState<string | null>(null);
     const [saleOfferSaving, setSaleOfferSaving] = useState(false);
 
 
     const canActOn = (pending: any): { allowed: boolean; reason?: string } => {
         if (!user) return { allowed: false, reason: 'Not signed in' };
-        if (pending.requestedBy === user.uid) {
-            return { allowed: false, reason: 'Awaiting senior approval' };
-        }
-        if (user.role === 'OWNER') {
-            return { allowed: true }; // OWNER can approve anyone except self
-        }
-        if (user.role === 'CEO') {
-            return { allowed: true }; // CEO can approve anyone except self
-        }
-        if (user.role === 'MANAGER' && pending.requestedByRole === 'MANAGER') {
-            return { allowed: true }; // MANAGER can approve peer requests, but not Owner requests
-        }
-        return { allowed: false, reason: 'Requires OWNER or CEO role, or a peer MANAGER request' };
+        if (pending.requestedBy === user.uid) return { allowed: false, reason: 'You cannot approve your own request' };
+        if (user.role === 'OWNER' || user.role === 'CEO' ||
+            (user.role === 'MANAGER' && (user.businessRoles || []).includes('CFO'))) return { allowed: true };
+        return { allowed: false, reason: 'Only the CFO or the CEO can approve this sale' };
     };
 
     const canWithdraw = (pending: any): { allowed: boolean; reason?: string } => {
@@ -221,6 +216,9 @@ const AdminBuyers: React.FC = () => {
             setMasterOwners(assignmentsRes.masterOwners || {});
             setChildToMaster(assignmentsRes.childToMaster || {});
             setSaleOffers(offersRes.offers || []);
+            if (financeChief) {
+                getAdminData('finance_listSales').then(setFinanceView).catch(() => setFinanceView(null));
+            } else setFinanceView(null);
             setSaleOffersPage(1);
 
             // Sync the open Assign modal (if any) with fresh data
@@ -309,6 +307,7 @@ const AdminBuyers: React.FC = () => {
         setSaleOfferBatchIds([]);
         setSaleOfferPrice('');
         setSaleOfferTerms('');
+        setSaleOfferUpfront('50');
         setSaleOfferError(null);
     };
 
@@ -370,6 +369,7 @@ const AdminBuyers: React.FC = () => {
                 batchIds: saleOfferBatchIds,
                 pricePerKgFcfa: Number(saleOfferPrice),
                 paymentTerms: saleOfferTerms,
+                upfrontPercent: Number(saleOfferUpfront),
             });
             setSaleOfferOpen(false);
             resetSaleOfferForm();
@@ -766,6 +766,15 @@ const AdminBuyers: React.FC = () => {
                                                     )}{' '}
                                                     {relativeTime(p.requestedAt)}
                                                 </div>
+                                                {p.paymentSummary && <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                                                    <strong>Upfront status</strong>
+                                                    <p>{p.paymentSummary.upfrontReceived ? 'Upfront received' :
+                                                        p.paymentSummary.received > 0 ? 'Upfront partially received' : 'Upfront not yet received'}</p>
+                                                    <p>Expected upfront · {Number(p.paymentSummary.expectedUpfront).toLocaleString()} FCFA</p>
+                                                    <p>Received · {Number(p.paymentSummary.received).toLocaleString()} FCFA</p>
+                                                    {(p.paymentSummary.receipts || []).map((r: any) => <p key={r.id}>{r.bankReference} · {r.valueDate}</p>)}
+                                                    {p.paymentSummary.waiver && <p>CEO waiver · {p.paymentSummary.waiver.actorName} · {p.paymentSummary.waiver.reason}</p>}
+                                                </div>}
                                                 <div className="mt-3 space-y-2 text-xs text-gray-700">
                                                     <div>Contact: {offer?.contactPerson || b.contactPerson || 'Not recorded'}</div>
                                                     {master && <div>Master {master.masterBatchNumber} · {master.totalBatches} lots · {master.totalWeightKg.toLocaleString()} kg · {master.grades || '—'}</div>}
@@ -823,6 +832,29 @@ const AdminBuyers: React.FC = () => {
                         </div>
                     </motion.div>
                 )}
+                {financeChief && financeView && <GlassCard>
+                    <h2 className="text-xl font-bold text-gray-900">Finance · Read-only</h2>
+                    <details className="mt-3">
+                        <summary className="cursor-pointer font-semibold">Overview</summary>
+                        {(() => {
+                            const real = (financeView.sales || []).filter(s => !s.isSimulation);
+                            const sum = (key: string) => real.reduce((n, s) => n + Number(s[key] || 0), 0).toLocaleString();
+                            return <p className="mt-2 text-sm">Outstanding · {sum('outstanding')} FCFA · Received · {sum('received')} FCFA</p>;
+                        })()}
+                    </details>
+                    {(financeView.sales || []).map(s => <details key={s.offerId} className="mt-3 rounded-xl bg-white p-3">
+                        <summary className="cursor-pointer font-semibold">{s.buyerName} · {s.offerId} · {s.state}</summary>
+                        <p className="text-sm">Received {Number(s.received).toLocaleString()} FCFA · Outstanding {Number(s.outstanding).toLocaleString()} FCFA</p>
+                        {(s.events || []).filter((e: any) => e.kind === 'RECEIPT' || e.kind === 'RECEIPT_REVERSAL').map((e: any) =>
+                            <p key={e.id} className="text-sm">{e.kind} · {Number(e.amountFcfa || 0).toLocaleString()} FCFA · {e.bankReference} · {e.valueDate} {e.reason}</p>)}
+                        {s.waiver && <p className="text-sm">CEO waiver · {s.waiver.reason}</p>}
+                    </details>)}
+                    <details className="mt-3">
+                        <summary className="cursor-pointer font-semibold">Finance audit</summary>
+                        {[...(financeView.audit || [])].sort((a,b) => b.createdAt - a.createdAt).map(e =>
+                            <p key={e.id} className="text-sm">{e.kind} · {e.saleId} · {e.actorName} ({e.capacity}) · {new Date(e.createdAt).toLocaleString()} · {e.reason}</p>)}
+                    </details>
+                </GlassCard>}
                 {saleOffers.length > 0 && (
                     <GlassCard className="mb-6">
                         <div className="flex items-center justify-between gap-3 mb-4">
@@ -1341,6 +1373,12 @@ const AdminBuyers: React.FC = () => {
                                         <p className="mt-2 text-sm text-gray-600">
                                             Total: {saleOfferPrice || '0'} × {saleOfferMoney(saleOfferTotalWeightKg)} kg = {saleOfferMoney(saleOfferTotalFcfa)} FCFA
                                         </p>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Upfront percentage</label>
+                                        <input type="number" min="0" max="100" step="1" required value={saleOfferUpfront}
+                                            onChange={event => setSaleOfferUpfront(event.target.value)}
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-300 text-sm" />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Payment terms *</label>
