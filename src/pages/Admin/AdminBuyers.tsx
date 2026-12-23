@@ -6,7 +6,7 @@ import {
     FaTrash, FaEdit, FaPlus, FaMinus, FaSearch,
     FaSave, FaTimes, FaUserShield, FaUserClock,
     FaExclamationTriangle, FaLink, FaTrophy,
-    FaEnvelope, FaLock, FaChartLine, FaShip, FaLightbulb, FaClock,
+    FaEnvelope, FaLock, FaChartLine, FaShip, FaLightbulb, FaClock, FaWallet, FaTags,
 } from 'react-icons/fa';
 import { Dialog, Transition } from '@headlessui/react';
 import { Typography } from '@/components/Typography/Typography';
@@ -832,8 +832,9 @@ const AdminBuyers: React.FC = () => {
                         </div>
                     </motion.div>
                 )}
-                {financeChief && financeView && <GlassCard>
-                    <h2 className="text-xl font-bold text-gray-900">Finance · Read-only</h2>
+                {((financeChief && financeView) || saleOffers.length > 0) && (
+                <div className={`grid grid-cols-1 gap-4 mb-6 ${financeChief && financeView && saleOffers.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+                {financeChief && financeView && <InfoCard icon={FaWallet} title="Finance · Read-only" variant="primary" className="min-w-0 [overflow-wrap:anywhere]">
                     <details className="mt-3">
                         <summary className="cursor-pointer font-semibold">Overview</summary>
                         {(() => {
@@ -854,18 +855,14 @@ const AdminBuyers: React.FC = () => {
                         {[...(financeView.audit || [])].sort((a,b) => b.createdAt - a.createdAt).map(e =>
                             <p key={e.id} className="text-sm">{e.kind} · {e.saleId} · {e.actorName} ({e.capacity}) · {new Date(e.createdAt).toLocaleString()} · {e.reason}</p>)}
                     </details>
-                </GlassCard>}
+                </InfoCard>}
                 {saleOffers.length > 0 && (
-                    <GlassCard className="mb-6">
-                        <div className="flex items-center justify-between gap-3 mb-4">
-                            <Typography variant="h4" className="font-semibold text-primary">Sale offers</Typography>
-                            <span className="text-xs text-gray-500">{saleOffers.length} sent</span>
-                        </div>
+                    <InfoCard icon={FaTags} title="Sale offers" subtitle={`${saleOffers.length} sent`} variant="accent" className="min-w-0 [overflow-wrap:anywhere]">
                         <div className="space-y-2">
                             {saleOffersPageItems.map(offer => (
                                 <div key={offer.offerId} className="rounded-xl border border-gray-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                     <div className="min-w-0">
-                                        <div className="text-sm font-semibold text-primary truncate">{offer.buyerName}</div>
+                                        <div className="text-sm font-semibold text-primary">{offer.buyerName}</div>
                                         <div className="text-xs text-gray-600 break-words">{(offer.batchIds || []).join(', ')}</div>
                                         <div className="text-xs text-gray-500 mt-1">{saleOfferMoney(Number(offer.pricePerKgFcfa) || 0)} FCFA/kg · {relativeTime(offer.createdAt)}</div>
                                     </div>
@@ -894,7 +891,9 @@ const AdminBuyers: React.FC = () => {
                                 >Next</button>
                             </div>
                         )}
-                    </GlassCard>
+                    </InfoCard>
+                )}
+                </div>
                 )}
                 {(intel.unassigned > 0 || intel.neverLoggedIn > 0 || (intel.topBuyer && (intel.topBuyer.allowedBatchCount + intel.topBuyer.allowedMasterCount) > 0)) && (
                     <motion.div
