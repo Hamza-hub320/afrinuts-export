@@ -1,4 +1,5 @@
-import { paymentSummary } from './finance';
+import { paymentSummary } from './finance.ts';
+import { legacyInvoice } from './saleInvoice.ts';
 
 export function isSimulation(record: any): boolean {
     return record?.isSimulation === true || record?.simulation === true ||
@@ -11,8 +12,9 @@ export function saleProjection(offer: any, batches: any[], records: any[], reven
     const waiver = events.find(e => e.kind === 'WAIVER');
     const total = Number(offer.totalFcfa ?? Number(offer.pricePerKgFcfa || 0) * batches.reduce((s,b) => s + Number(b.saleWeightKg || 0),0));
     const money = paymentSummary(total, offer.upfrontPercent, events, waiver);
-    const invoice = revenues.find(r => batches.some(b => b.batchId === r.batchNumber) &&
-        String(r.buyer || '').trim().toLowerCase() === String(offer.buyerName || '').trim().toLowerCase() && r.invoiceNumber);
+    const invoiceNumber = String(offer.invoiceNumber || '').trim() || legacyInvoice({ ...offer, batchIds: batches.map(b => b.batchId) }, revenues);
+    const legacy = invoiceNumber && !offer.invoiceNumber ? revenues.find(r => r.invoiceNumber === invoiceNumber) : undefined;
+    const invoice = !!invoiceNumber;
     const batchKeys = new Set(quality.filter(q => batches.some(b => b.batchId === q.batchNumber)).map(q => String(q.id)));
     const dispatch = moves.filter(m => batchKeys.has(String(m.batchId)) && !m.toCode &&
         String(m.reason || '').startsWith('Dispatch → out')).sort((a,b) => b.movedAt - a.movedAt)[0];
@@ -26,7 +28,7 @@ export function saleProjection(offer: any, batches: any[], records: any[], reven
     const state = invoice && money.totalFcfa > 0 && money.outstanding === 0 ? 'BALANCE_RECEIVED' :
         dispatched && delivery ? 'DELIVERED' : dispatched ? 'DISPATCHED' :
         money.upfrontReceived && invoice ? 'UPFRONT_RECEIVED' : invoice ? 'INVOICED' : 'AGREED';
-    return { ...offer, ...money, batches, invoiceNumber: invoice?.invoiceNumber || '', invoiceAt: invoice?.createdAt || 0,
+    return { ...offer, ...money, batches, invoiceNumber, invoiceAt: offer.invoiceAt || legacy?.createdAt || 0,
         dispatchedAt: dispatched ? dispatch?.movedAt || 0 : 0, delivery: delivery || null,
         state, isSimulation: isSimulation(offer), events };
 }

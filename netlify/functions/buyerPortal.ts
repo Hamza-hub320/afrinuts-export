@@ -1,4 +1,5 @@
-import { readFinanceData, saleProjection } from './_lib/financeProjection';
+import { isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
+import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
 import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
@@ -1225,23 +1226,71 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 else auditPayload.mode = 'add'; // legacy entries were always 'add' behavior
                 if (pending.requestedBy !== undefined) auditPayload.requestedBy = pending.requestedBy;
 
-                const approvalWrite = db.batch();
-                approvalWrite.update(buyerRef, {
-                    [field]: next,
-                    pendingAssignments: pendingList.filter((p: any) => p.id !== pendingId),
-                    auditTrail: FieldValue.arrayUnion({
-                        ts: now,
-                        action: 'pending_assign_approved',
-                        actor: viewerUid,
-                        actorName: approver?.name || 'Admin',
-                        actorRole: approver?.role || 'OWNER',
-                        capacity: financeCapacity(approver),
-                        payload: auditPayload,
-                    }),
+                const farmRef = db.collection('farms').doc(fid);
+                const matchingOffers = await farmRef.collection('sale_offers').where('buyerId', '==', buyerId).get();
+                const offerDoc = matchingOffers.docs.find(d => d.data().status === 'ACCEPTED' &&
+                    Array.isArray(pending.items) && pending.items.length > 0 &&
+                    pending.items.every((id: string) => (d.data().batchIds || []).includes(id)));
+                // Serialize the assignment, invoice and audit writes with the shared counter.
+                const result = await db.runTransaction(async tx => {
+                    const freshBuyer = await tx.get(buyerRef);
+                    const freshList: any[] = freshBuyer.data()?.pendingAssignments || [];
+                    const freshPending = freshList.find(p => p.id === pendingId);
+                    if (!freshPending || freshPending.requestedBy !== pending.requestedBy) return false;
+                    const freshOffer = offerDoc ? await tx.get(offerDoc.ref) : null;
+                    const offer = freshOffer?.data();
+                    let invoiceNumber = String(offer?.invoiceNumber || '').trim();
+                    let issue = false;
+                    let counterRef: FirebaseFirestore.DocumentReference | null = null;
+                    let sequence = 0;
+                    if (offer && offer.status === 'ACCEPTED' && !invoiceNumber) {
+                        const revenues = await tx.get(farmRef.collection('revenues'));
+                        const revenueRows = revenues.docs.map(d => d.data());
+                        invoiceNumber = legacyInvoice(offer, revenueRows);
+                        if (!invoiceNumber) {
+                            const year = new Date().toISOString().slice(0, 4);
+                            counterRef = farmRef.collection('finance_counters').doc('invoice-' + year);
+                            const counter = await tx.get(counterRef);
+                            const offers = await tx.get(farmRef.collection('sale_offers'));
+                            const maxExisting = invoiceSequence([...revenueRows.map(r => r.invoiceNumber),
+                                ...offers.docs.map(d => d.data().invoiceNumber)], year);
+                            sequence = Math.max(Number(counter.data()?.sequence || 0), maxExisting) + 1;
+                            invoiceNumber = formatInvoice(year, sequence);
+                            issue = true;
+                        }
+                    }
+                    const current: string[] = freshBuyer.data()?.[field] || [];
+                    const next = freshPending.mode === 'set' ? items : Array.from(new Set([...current, ...items]));
+                    tx.update(buyerRef, {
+                        [field]: next, pendingAssignments: freshList.filter(p => p.id !== pendingId),
+                        auditTrail: FieldValue.arrayUnion({ ts: now, action: 'pending_assign_approved', actor: viewerUid,
+                            actorName: approver?.name || 'Admin', actorRole: approver?.role || 'OWNER',
+                            capacity: financeCapacity(approver), payload: auditPayload }),
+                    });
+                    if (offerDoc && offer && offer.status === 'ACCEPTED') {
+                        if (invoiceNumber && !offer.invoiceNumber) {
+                            tx.update(offerDoc.ref, { invoiceNumber, invoiceAt: Date.now(), invoiceIssuedBy: viewerUid,
+                                invoiceIssuedByName: approver?.name || 'Admin' });
+                        }
+                        const auditId = 'SALE_APPROVED-' + pendingId;
+                        tx.create(farmRef.collection('finance_audit_events').doc(auditId), {
+                            id: auditId, kind: 'SALE_APPROVED', saleId: offer.offerId || offerDoc.id, buyerId,
+                            actorUid: viewerUid, actorName: approver?.name || 'Admin', capacity: financeCapacity(approver),
+                            createdAt: Date.now(), reason: '', pendingId, isSimulation: isSimulation(offer),
+                        });
+                        if (issue && counterRef) {
+                            tx.set(counterRef, { sequence });
+                            const id = 'INVOICE_ISSUED-' + offerDoc.id;
+                            tx.create(farmRef.collection('finance_audit_events').doc(id), {
+                                id, kind: 'INVOICE_ISSUED', saleId: offer.offerId || offerDoc.id, buyerId, invoiceNumber,
+                                actorUid: viewerUid, actorName: approver?.name || 'Admin', capacity: financeCapacity(approver),
+                                createdAt: Date.now(), isSimulation: isSimulation(offer),
+                            });
+                        }
+                    }
+                    return true;
                 });
-
-                await addSaleApprovalAudit(approvalWrite, fid, buyerId, pending, viewerUid, approver, 'SALE_APPROVED');
-                await approvalWrite.commit();
+                if (!result) return { statusCode: 409, headers, body: JSON.stringify({ error: 'pending_changed' }) };
 
                 // Buyer shipment notification is sent after confirmed dispatch.
                 const notified = false;
@@ -1534,6 +1583,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
 
                 const offer = accepted.docs[0].data();
+                let invoiceNumber = String(offer.invoiceNumber || '').trim();
+                if (!invoiceNumber) {
+                    const revenues = await db.collection('farms').doc(fid).collection('revenues').get();
+                    invoiceNumber = legacyInvoice(offer, revenues.docs.map(d => d.data()));
+                }
                 let buyer = { companyName: '', contactPerson: '' };
                 if (offer.buyerId) {
                     const buyerDoc = await db.collection('farms').doc(fid).collection('buyers').doc(offer.buyerId).get();

@@ -871,6 +871,7 @@ const AdminBuyers: React.FC = () => {
                                             <span key={i} className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] rounded-full font-mono break-all">{id}</span>)}
                                     </div>
                                 </summary>
+                                <p className="mt-2 text-sm">{s.invoiceNumber ? 'Invoice ' + s.invoiceNumber : 'Not invoiced yet'}</p>
                                 {(s.events || []).filter((e: any) => e.kind === 'RECEIPT' || e.kind === 'RECEIPT_REVERSAL').map((e: any) =>
                                     <p key={e.id} className="mt-2 text-sm">{e.kind} · {Number(e.amountFcfa || 0).toLocaleString()} FCFA · {e.bankReference} · {e.valueDate} {e.reason}</p>)}
                                 {s.waiver && <p className="mt-2 text-sm">CEO waiver · {s.waiver.reason}</p>}
@@ -886,7 +887,7 @@ const AdminBuyers: React.FC = () => {
                     <details className="mt-3">
                         <summary className="cursor-pointer font-semibold">Finance audit</summary>
                         {[...(financeView.audit || [])].sort((a,b) => b.createdAt - a.createdAt).map(e =>
-                            <p key={e.id} className="text-sm">{e.kind} · {e.saleId} · {e.actorName} ({e.capacity}) · {new Date(e.createdAt).toLocaleString()} · {e.reason}</p>)}
+                            <p key={e.id} className="text-sm">{e.kind} · {e.saleId} {e.invoiceNumber && ' · ' + e.invoiceNumber} · {e.actorName} ({e.capacity}) · {new Date(e.createdAt).toLocaleString()} · {e.reason}</p>)}
                     </details>
                 </section>}
                 {saleOffers.length > 0 && (
