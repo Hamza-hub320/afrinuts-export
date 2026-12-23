@@ -3,6 +3,7 @@ import type { Handler } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { readFinanceData, saleProjection } from './_lib/financeProjection';
 import { approvedReferences } from './_lib/dispatchEligibility';
 
 if (!getApps().length) initializeApp({ credential: cert({
@@ -31,6 +32,19 @@ export const handler: Handler = async event => {
         if (!user || user.isActive === false || !roles.has(user.role) || String(user.farmId ?? '') !== farmId)
             return reply(403, { error: 'not_authorized' });
         const farm = db.collection('farms').doc(farmId);
+        const body = JSON.parse(event.body || '{}');
+        if (body.financeSaleId) {
+            const doc = await farm.collection('sale_offers').doc(String(body.financeSaleId)).get();
+            const offer = doc.data();
+            if (!offer || !Number.isFinite(offer.totalFcfa) || offer.totalFcfa <= 0 || offer.status !== 'ACCEPTED' || !Array.isArray(offer.batchIds) ||
+                !offer.batchIds.includes(body.batchId)) return reply(404, { error: 'sale_not_found' });
+            const finance = await readFinanceData(db, farmId);
+            const summary = saleProjection({ ...offer, offerId: doc.id }, [], finance.records, finance.revenues, finance.moves, finance.quality);
+            return reply(200, { verified: true, expectedUpfront: summary.expectedUpfront,
+                received: summary.received, outstanding: summary.outstanding,
+                isSimulation: summary.isSimulation, shortfall: Math.max(0, summary.expectedUpfront - summary.received),
+                allowed: summary.upfrontReceived || Boolean(summary.waiver), waived: Boolean(summary.waiver) });
+        }
         const offers = await farm.collection('sale_offers').where('status', '==', 'ACCEPTED').get();
         const buyers = new Map<string, any>();
         const dispatches: object[] = [];
@@ -42,7 +56,7 @@ export const handler: Handler = async event => {
             const buyer = buyers.get(offer.buyerId);
             for (const id of approvedReferences(offer, buyer)) dispatches.push({
                 batchId: id, buyerId: offer.buyerId, buyerName: buyer.companyName,
-                offerReference: offer.offerNumber || offer.offerId || doc.id,
+                offerReference: offer.offerNumber || offer.offerId || doc.id, saleId: doc.id,
             });
         }
         return reply(200, { dispatches });

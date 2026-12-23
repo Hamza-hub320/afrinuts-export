@@ -1,3 +1,6 @@
+import { readFinanceData, saleProjection } from './_lib/financeProjection';
+import { approvedReferences } from './_lib/dispatchEligibility';
+import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
 import { isCancelledBatch } from './_lib/cancelledBatch';
@@ -218,7 +221,7 @@ async function isAdmin(uid: string): Promise<boolean> {
 // ── Role hierarchy ──────────────────────────────────────────
 const ROLE_RANK: Record<string, number> = { OWNER: 2, CEO: 2, MANAGER: 1 };
 
-async function getUserProfile(uid: string): Promise<{ role: string; name: string; email?: string } | null> {
+async function getUserProfile(uid: string): Promise<{ role: string; name: string; email?: string; businessRoles?: unknown; isActive?: boolean } | null> {
     const doc = await db.collection('users').doc(uid).get();
     if (!doc.exists) return null;
     const data = doc.data() || {};
@@ -227,6 +230,8 @@ async function getUserProfile(uid: string): Promise<{ role: string; name: string
         role: data.role,
         name: data.name || data.email || 'Admin',
         email: data.email,
+        businessRoles: data.businessRoles,
+        isActive: data.isActive,
     };
 }
 
@@ -246,30 +251,8 @@ async function canApprove(
     approverUid: string,
     requesterUid: string
 ): Promise<{ ok: boolean; reason?: string }> {
-    if (approverUid === requesterUid) {
-        return { ok: false, reason: 'cannot_approve_own_request' };
-    }
     const approver = await getUserProfile(approverUid);
-    const requester = await getUserProfile(requesterUid);
-    if (!approver) return { ok: false, reason: 'approver_not_an_admin' };
-    if (!requester) return { ok: false, reason: 'requester_not_an_admin' };
-
-    const approverRank = ROLE_RANK[approver.role];
-    const requesterRank = ROLE_RANK[requester.role];
-
-    // Strictly higher rank can approve
-    if (approverRank > requesterRank) return { ok: true };
-
-    // Same-rank admins may cross-approve; self-approval is blocked above.
-    if (approverRank === requesterRank && (approver.role === 'OWNER' || approver.role === 'CEO' || approver.role === 'MANAGER')) return { ok: true };
-
-    return {
-        ok: false,
-        reason:
-            approverRank === requesterRank
-                ? 'same_role_cannot_approve'
-                : 'insufficient_role_to_approve',
-    };
+    return saleApprovalGate(approver, approverUid, requesterUid);
 }
 
 async function canWithdraw(
@@ -1068,6 +1051,29 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
     return enriched;
 }
 
+
+async function addSaleApprovalAudit(write: FirebaseFirestore.WriteBatch, farmId: string, buyerId: string,
+    pending: any, actorUid: string, actor: any, kind: string, reason = '') {
+    const farm = db.collection('farms').doc(farmId);
+    const offers = await farm.collection('sale_offers').where('buyerId', '==', buyerId).get();
+    const offer = offers.docs.find(d => Array.isArray(pending.items) && pending.items.length > 0 &&
+        pending.items.every((id: string) => (d.data().batchIds || []).includes(id)));
+    if (!offer) return;
+    const id = kind + '-' + pending.id;
+    write.create(farm.collection('finance_audit_events').doc(id), {
+        id, kind, saleId: offer.id, buyerId, actorUid, actorName: actor?.name || 'Admin',
+        capacity: financeCapacity(actor), createdAt: Date.now(), reason,
+        isSimulation: /^SIM(?:\s|[-_]|$)/i.test(String(offer.data().buyerName || '')) || offer.data().isSimulation === true,
+        pendingId: pending.id,
+    });
+}
+
+function paymentSummaryForOffer(offer: any, finance: { records: any[] }) {
+    return paymentSummary(Number(offer.totalFcfa || 0), offer.upfrontPercent,
+        finance.records.filter(e => e.saleId === offer.offerId),
+        finance.records.find(e => e.saleId === offer.offerId && e.kind === 'WAIVER'));
+}
+
 export const handler: Handler = async (event: HandlerEvent) => {
     const headers = {
         'Access-Control-Allow-Origin': '*',
@@ -1119,6 +1125,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             'admin_createSaleOffer',
             'admin_getAcceptedOfferForBatch',
             'admin_listSaleOffers',
+            'finance_listSales',
             'admin_listPendingApprovals',
         ];
 
@@ -1218,7 +1225,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 else auditPayload.mode = 'add'; // legacy entries were always 'add' behavior
                 if (pending.requestedBy !== undefined) auditPayload.requestedBy = pending.requestedBy;
 
-                await buyerRef.update({
+                const approvalWrite = db.batch();
+                approvalWrite.update(buyerRef, {
                     [field]: next,
                     pendingAssignments: pendingList.filter((p: any) => p.id !== pendingId),
                     auditTrail: FieldValue.arrayUnion({
@@ -1227,9 +1235,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         actor: viewerUid,
                         actorName: approver?.name || 'Admin',
                         actorRole: approver?.role || 'OWNER',
+                        capacity: financeCapacity(approver),
                         payload: auditPayload,
                     }),
                 });
+
+                await addSaleApprovalAudit(approvalWrite, fid, buyerId, pending, viewerUid, approver, 'SALE_APPROVED');
+                await approvalWrite.commit();
 
                 // Buyer shipment notification is sent after confirmed dispatch.
                 const notified = false;
@@ -1300,7 +1312,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
 
                 const rejecter = await getUserProfile(viewerUid);
-                await buyerRef.update({
+                const rejectionWrite = db.batch();
+                rejectionWrite.update(buyerRef, {
                     pendingAssignments: pendingList.filter((p: any) => p.id !== pendingId),
                     auditTrail: FieldValue.arrayUnion({
                         ts: new Date().toISOString(),
@@ -1308,9 +1321,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         actor: viewerUid,
                         actorName: rejecter?.name || 'Admin',
                         actorRole: rejecter?.role || 'OWNER',
+                        capacity: financeCapacity(rejecter),
                         payload: { pendingId, kind: pending.kind, items: pending.items, reason: rejectionReason },
                     }),
                 });
+
+                await addSaleApprovalAudit(rejectionWrite, fid, buyerId, pending, viewerUid, rejecter, 'SALE_REJECTED', rejectionReason);
+                await rejectionWrite.commit();
 
                 try {
                     const requesterEmail = await resolveUserEmail(pending.requestedBy);
@@ -1396,6 +1413,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         console.warn('Could not resolve sale offer creator email:', err);
                     }
                 }
+                if (body.upfrontPercent !== undefined && (typeof body.upfrontPercent !== 'number' ||
+                    !Number.isInteger(body.upfrontPercent) || body.upfrontPercent < 0 || body.upfrontPercent > 100))
+                    return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_upfront_percent' }) };
                 const createdAt = new Date().toISOString();
                 const offerId = `OFFER-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
                 const totalWeightKg = batchDetails.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
@@ -1414,6 +1434,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     batchIds,
                     pricePerKgFcfa,
                     paymentTerms,
+                    upfrontPercent: upfrontPercent(body.upfrontPercent),
+                    isSimulation: existingBuyerSnapshot.docs[0]?.data().isSimulation === true ||
+                        /^SIM(?:\s|[-_]|$)/i.test(buyerName),
                     status: 'PENDING',
                     createdBy: viewerUid,
                     createdByName: creator?.name || 'Admin',
@@ -1438,10 +1461,44 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, offerId, emailSent: emailResult.ok }) };
             }
 
+            if (action === 'finance_listSales') {
+                const capacity = financeCapacity(await getUserProfile(viewerUid));
+                if (!capacity) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+                const user = (await db.collection('users').doc(viewerUid).get()).data();
+                if (String(user?.farmId ?? '') !== fid) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+                const [snapshot, finance] = await Promise.all([
+                    db.collection('farms').doc(fid).collection('sale_offers').where('status', '==', 'ACCEPTED').get(),
+                    readFinanceData(db, fid),
+                ]);
+                const sales = await Promise.all(snapshot.docs
+                    .filter(d => capacity !== 'COMMERCIAL_DIRECTOR' || d.data().createdBy === viewerUid)
+                    .map(async d => {
+                        const offer = { ...d.data(), offerId: d.data().offerId || d.id };
+                        const [batches, buyerDoc] = await Promise.all([
+                            getSaleOfferBatchDetails(fid, offer.batchIds || [], true),
+                            db.collection('farms').doc(fid).collection('buyers').doc(offer.buyerId).get()
+                        ]);
+                        const approved = approvedReferences(offer, buyerDoc.data()).length === (offer.batchIds || []).length && (offer.batchIds || []).length > 0;
+                        const result = saleProjection({ ...offer, approved }, batches, finance.records, finance.revenues, finance.moves, finance.quality);
+                        if (capacity === 'COMMERCIAL_DIRECTOR') {
+                            const { events, receipts, waiver, ...own } = result;
+                            return { ...own, receipts: [], waiver: null, events: events.map(e => ({
+                                id: e.id, kind: e.kind, amountFcfa: e.amountFcfa, reversesId: e.reversesId,
+                                ...(e.kind === 'DELIVERY' ? { deliveryDate: e.deliveryDate } : {})
+                            })) };
+                        }
+                        return result;
+                    }));
+                const audit = capacity === 'COMMERCIAL_DIRECTOR' ? [] : finance.audit;
+                return { statusCode: 200, headers, body: JSON.stringify({ sales, audit }) };
+            }
+
             if (action === 'admin_listSaleOffers') {
+                const profile = await getUserProfile(viewerUid);
+                const capacity = financeCapacity(profile);
                 const snapshot = await db.collection('farms').doc(fid).collection('sale_offers')
                     .orderBy('createdAt', 'desc').get();
-                const offers = await Promise.all(snapshot.docs.map(async doc => {
+                const offers = await Promise.all(snapshot.docs.filter(doc => capacity !== 'COMMERCIAL_DIRECTOR' || doc.data().createdBy === viewerUid).map(async doc => {
                     const offer = doc.data();
                     const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
                     const totalWeightKg = batches.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
@@ -1547,12 +1604,19 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
             if (action === 'admin_listPendingApprovals') {
                 const snapshot = await db.collection('farms').doc(fid).collection('buyers').get();
+                const profile = await getUserProfile(viewerUid);
+                const capacity = financeCapacity(profile);
+                const finance = await readFinanceData(db, fid);
+                const offerSnap = await db.collection('farms').doc(fid).collection('sale_offers').get();
+                const offers = offerSnap.docs.map(d => ({ ...d.data(), offerId: d.data().offerId || d.id }));
                 const pending: any[] = [];
                 snapshot.docs.forEach(doc => {
                     const d = doc.data();
                     (d.pendingAssignments || []).forEach((p: any) => {
-                        if (p.status === 'pending') {
+                        if (p.status === 'pending' && (capacity === 'CEO' || capacity === 'CFO' || p.requestedBy === viewerUid)) {
+                            const offer = offers.find((o: any) => o.buyerId === doc.id && Array.isArray(p.items) && p.items.every((id: string) => o.batchIds?.includes(id)));
                             pending.push({
+                                paymentSummary: offer && (capacity === 'CEO' || capacity === 'CFO') ? paymentSummaryForOffer(offer, finance) : null,
                                 buyerId: doc.id,
                                 buyerName: d.companyName || 'Buyer',
                                 ...p,
@@ -1572,6 +1636,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .orderBy('createdAt', 'desc')
                     .get();
 
+                const profile = await getUserProfile(viewerUid);
+                const capacity = financeCapacity(profile);
+                const finance = capacity === 'CEO' || capacity === 'CFO' ? await readFinanceData(db, fid) : null;
+                const offerSnapshot = finance ? await db.collection('farms').doc(fid).collection('sale_offers').get() : null;
+                const offers = offerSnapshot?.docs.map(d => ({ ...d.data(), offerId: d.data().offerId || d.id })) || [];
                 const buyers = snapshot.docs.map(doc => {
                     const data = doc.data();
                     const masterIds: string[] = data.allowedMasterBatchIds || [];
@@ -1593,7 +1662,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         emailBounceType: data.emailBounceType || null,
                         lastBounceAt: data.lastBounceAt || null,
                         pendingCount: pendingList.length,
-                        pendingAssignments: pendingList,
+                        pendingAssignments: pendingList.filter((p: any) => capacity === 'CEO' || capacity === 'CFO' || p.requestedBy === viewerUid)
+                            .map((p: any) => {
+                                const offer: any = offers.find((o: any) => o.buyerId === doc.id && Array.isArray(p.items) && p.items.every((id: string) => o.batchIds?.includes(id)));
+                                return { ...p, paymentSummary: offer && finance ? paymentSummaryForOffer(offer, finance) : null };
+                            }),
                         auditTrail: (data.auditTrail || []).slice(-20),
                     };
                 });
@@ -2277,6 +2350,12 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     headers,
                     body: JSON.stringify({
                         offer: {
+                            paymentStatus: await (async () => {
+                                const finance = await readFinanceData(db, fid);
+                                const summary = paymentSummary(Number(offer.totalFcfa || 0), offer.upfrontPercent,
+                                    finance.records.filter(e => e.saleId === (offer.offerId || offerDoc.id)));
+                                return { received: summary.received, outstanding: summary.outstanding, upfrontReceived: summary.upfrontReceived };
+                            })(),
                             offerId: offer.offerId || offerDoc.id,
                             buyerName: offer.buyerName,
                             buyerEmail: offer.buyerEmail,

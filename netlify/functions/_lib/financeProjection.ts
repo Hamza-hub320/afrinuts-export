@@ -1,0 +1,46 @@
+import { paymentSummary } from './finance';
+
+export function isSimulation(record: any): boolean {
+    return record?.isSimulation === true || record?.simulation === true ||
+        String(record?.environment || '').toUpperCase() === 'SIMULATION' ||
+        /^SIM(?:\s|[-_]|$)/i.test(String(record?.buyerName || ''));
+}
+export function saleProjection(offer: any, batches: any[], records: any[], revenues: any[], moves: any[], quality: any[]) {
+    const id = offer.offerId;
+    const events = records.filter(e => e.saleId === id);
+    const waiver = events.find(e => e.kind === 'WAIVER');
+    const total = Number(offer.totalFcfa ?? Number(offer.pricePerKgFcfa || 0) * batches.reduce((s,b) => s + Number(b.saleWeightKg || 0),0));
+    const money = paymentSummary(total, offer.upfrontPercent, events, waiver);
+    const invoice = revenues.find(r => batches.some(b => b.batchId === r.batchNumber) &&
+        String(r.buyer || '').trim().toLowerCase() === String(offer.buyerName || '').trim().toLowerCase() && r.invoiceNumber);
+    const batchKeys = new Set(quality.filter(q => batches.some(b => b.batchId === q.batchNumber)).map(q => String(q.id)));
+    const dispatch = moves.filter(m => batchKeys.has(String(m.batchId)) && !m.toCode &&
+        String(m.reason || '').startsWith('Dispatch → out')).sort((a,b) => b.movedAt - a.movedAt)[0];
+    // A multi-lot offer is dispatched only after every batch has an outbound confirmation.
+    const dispatched = batches.length > 0 && batches.every(b => {
+        const q = quality.find(x => x.batchNumber === b.batchId);
+        return q && moves.some(m => String(m.batchId) === String(q.id) && !m.toCode && String(m.reason || '').startsWith('Dispatch → out'));
+    });
+    const reversedDeliveries = new Set(events.filter(e => e.kind === 'DELIVERY_REVERSAL').map(e => e.reversesId));
+    const delivery = events.find(e => e.kind === 'DELIVERY' && !reversedDeliveries.has(e.id));
+    const state = invoice && money.totalFcfa > 0 && money.outstanding === 0 ? 'BALANCE_RECEIVED' :
+        dispatched && delivery ? 'DELIVERED' : dispatched ? 'DISPATCHED' :
+        money.upfrontReceived && invoice ? 'UPFRONT_RECEIVED' : invoice ? 'INVOICED' : 'AGREED';
+    return { ...offer, ...money, batches, invoiceNumber: invoice?.invoiceNumber || '', invoiceAt: invoice?.createdAt || 0,
+        dispatchedAt: dispatched ? dispatch?.movedAt || 0 : 0, delivery: delivery || null,
+        state, isSimulation: isSimulation(offer), events };
+}
+
+export async function readFinanceData(db: any, farmId: string) {
+    const farm = db.collection('farms').doc(farmId);
+    const names = ['payment_receipts','gate_waivers','sale_deliveries','finance_audit_events'];
+    const [receipts, waivers, deliveries, audit, revenues, moves, quality] = await Promise.all([
+        ...names.map(n => farm.collection(n).get()),
+        farm.collection('revenues').get(), farm.collection('location_moves').get(), Promise.all([
+            farm.collection('rcn_quality_batches').get(), farm.collection('kernel_quality_batches').get()
+        ])
+    ]);
+    const unpack = (s: any) => s.docs.map((d: any) => ({ ...d.data(), id: d.id }));
+    return { records: [...unpack(receipts), ...unpack(waivers), ...unpack(deliveries)], audit: unpack(audit),
+        revenues: unpack(revenues), moves: unpack(moves), quality: quality.flatMap(unpack) };
+}
