@@ -142,6 +142,7 @@ const AdminBuyers: React.FC = () => {
     const [allMasters, setAllMasters] = useState<MasterBatchSummary[]>([]);
     const [saleOffers, setSaleOffers] = useState<SaleOfferSummary[]>([]);
     const [saleOffersPage, setSaleOffersPage] = useState(1);
+    const [financePage, setFinancePage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -550,6 +551,13 @@ const AdminBuyers: React.FC = () => {
         return { total, active, totalAssignments, totalBulk, unassigned, neverLoggedIn, avgAssignments, topBuyer, bounced, totalPending };
     }, [buyers]);
 
+    const financeSales = financeView?.sales || [];
+    const financeTotalPages = Math.max(1, Math.ceil(financeSales.length / SALE_OFFERS_PER_PAGE));
+    const financePageClamped = Math.min(financePage, financeTotalPages);
+    const financePageItems = financeSales.slice(
+        (financePageClamped - 1) * SALE_OFFERS_PER_PAGE,
+        financePageClamped * SALE_OFFERS_PER_PAGE,
+    );
     const saleOffersTotalPages = Math.max(1, Math.ceil(saleOffers.length / SALE_OFFERS_PER_PAGE));
     const saleOffersPageClamped = Math.min(saleOffersPage, saleOffersTotalPages);
     const saleOffersPageItems = saleOffers.slice(
@@ -843,13 +851,35 @@ const AdminBuyers: React.FC = () => {
                             return <p className="mt-2 text-sm">Outstanding · {sum('outstanding')} FCFA · Received · {sum('received')} FCFA</p>;
                         })()}
                     </details>
-                    {(financeView.sales || []).map(s => <details key={s.offerId} className="mt-3 rounded-xl bg-white p-3">
-                        <summary className="cursor-pointer font-semibold">{s.buyerName} · {s.offerId} · {s.state}</summary>
-                        <p className="text-sm">Received {Number(s.received).toLocaleString()} FCFA · Outstanding {Number(s.outstanding).toLocaleString()} FCFA</p>
-                        {(s.events || []).filter((e: any) => e.kind === 'RECEIPT' || e.kind === 'RECEIPT_REVERSAL').map((e: any) =>
-                            <p key={e.id} className="text-sm">{e.kind} · {Number(e.amountFcfa || 0).toLocaleString()} FCFA · {e.bankReference} · {e.valueDate} {e.reason}</p>)}
-                        {s.waiver && <p className="text-sm">CEO waiver · {s.waiver.reason}</p>}
-                    </details>)}
+                    <div className="mt-3 space-y-3">
+                        {financePageItems.map(s => <details key={s.offerId} className="relative bg-white/60 backdrop-blur-sm border border-white/40 rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition-shadow p-5 pl-6">
+                            <summary className="cursor-pointer list-none">
+                            <span className={`absolute left-0 top-0 bottom-0 w-1 ${s.state === 'RECONCILED' ? 'bg-green-500' : 'bg-amber-400'}`} />
+                                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                        <span className="font-semibold text-primary text-lg">{s.buyerName}</span>
+                                        <span className={`px-2 py-0.5 text-xs rounded-full ${s.state === 'RECONCILED' || s.state === 'UPFRONT_RECEIVED' || s.state === 'BALANCE_RECEIVED' ? 'bg-green-100 text-green-700' : s.state === 'AGREED' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-800'}`}>{s.state}</span>
+                                    </div>
+                                    <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
+                                        <span className="inline-flex items-center gap-1"><FaWallet className="text-[10px]" /> Received <strong>{Number(s.received).toLocaleString()}</strong> FCFA</span>
+                                        <span>Outstanding <strong>{Number(s.outstanding).toLocaleString()}</strong> FCFA</span>
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        {[s.offerId, ...(s.batchIds || [])].filter(Boolean).map((id, i) =>
+                                            <span key={i} className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] rounded-full font-mono break-all">{id}</span>)}
+                                    </div>
+                                </summary>
+                                {(s.events || []).filter((e: any) => e.kind === 'RECEIPT' || e.kind === 'RECEIPT_REVERSAL').map((e: any) =>
+                                    <p key={e.id} className="mt-2 text-sm">{e.kind} · {Number(e.amountFcfa || 0).toLocaleString()} FCFA · {e.bankReference} · {e.valueDate} {e.reason}</p>)}
+                                {s.waiver && <p className="mt-2 text-sm">CEO waiver · {s.waiver.reason}</p>}
+                        </details>)}
+                    </div>
+                    {financeTotalPages > 1 && <div className="mt-4 flex items-center justify-between gap-3">
+                        <button type="button" onClick={() => setFinancePage(p => Math.max(1, p - 1))} disabled={financePageClamped <= 1}
+                            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+                        <span className="text-xs text-gray-500">Page {financePageClamped} of {financeTotalPages}</span>
+                        <button type="button" onClick={() => setFinancePage(p => Math.min(financeTotalPages, p + 1))} disabled={financePageClamped >= financeTotalPages}
+                            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+                    </div>}
                     <details className="mt-3">
                         <summary className="cursor-pointer font-semibold">Finance audit</summary>
                         {[...(financeView.audit || [])].sort((a,b) => b.createdAt - a.createdAt).map(e =>
@@ -858,19 +888,23 @@ const AdminBuyers: React.FC = () => {
                 </InfoCard>}
                 {saleOffers.length > 0 && (
                     <InfoCard icon={FaTags} title="Sale offers" subtitle={`${saleOffers.length} sent`} variant="accent" className="min-w-0 [overflow-wrap:anywhere]">
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                             {saleOffersPageItems.map(offer => (
-                                <div key={offer.offerId} className="rounded-xl border border-gray-200 bg-white/80 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                    <div className="min-w-0">
-                                        <div className="text-sm font-semibold text-primary">{offer.buyerName}</div>
-                                        <div className="text-xs text-gray-600 break-words">{(offer.batchIds || []).join(', ')}</div>
-                                        <div className="text-xs text-gray-500 mt-1">{saleOfferMoney(Number(offer.pricePerKgFcfa) || 0)} FCFA/kg · {relativeTime(offer.createdAt)}</div>
+                                <div key={offer.offerId} className="relative bg-white/60 backdrop-blur-sm border border-white/40 rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${offer.status === 'ACCEPTED' ? 'bg-green-500' : offer.status === 'REJECTED' ? 'bg-red-500' : 'bg-amber-400'}`} />
+                                    <div className="p-5 pl-6">
+                                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                            <span className="font-semibold text-primary text-lg">{offer.buyerName}</span>
+                                            <span className={`px-2 py-0.5 rounded-full text-xs ${offer.status === 'ACCEPTED' ? 'bg-green-100 text-green-700' : offer.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>{offer.status}</span>
+                                        </div>
+                                        <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
+                                            <span className="inline-flex items-center gap-1"><FaTags className="text-[10px]" /> {saleOfferMoney(Number(offer.pricePerKgFcfa) || 0)} FCFA/kg</span>
+                                            <span className="inline-flex items-center gap-1"><FaClock className="text-[10px]" /> {relativeTime(offer.createdAt)}</span>
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                            {(offer.batchIds || []).map(id => <span key={id} className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] rounded-full font-mono break-all">{id}</span>)}
+                                        </div>
                                     </div>
-                                    <span className={`w-fit px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide ${
-                                        offer.status === 'ACCEPTED' ? 'bg-green-100 text-green-700' : offer.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
-                                    }`}>
-                                        {offer.status}
-                                    </span>
                                 </div>
                             ))}
                         </div>
