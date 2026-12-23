@@ -6,6 +6,20 @@ export function isSimulation(record: any): boolean {
         String(record?.environment || '').toUpperCase() === 'SIMULATION' ||
         /^SIM(?:\s|[-_]|$)/i.test(String(record?.buyerName || ''));
 }
+export function isDispatched(batchIds: string[], moves: any[], quality: any[]): boolean {
+    return batchIds.length > 0 && batchIds.every(id => {
+        const q = quality.find(x => x.batchNumber === id);
+        return q && moves.some(m => String(m.batchId) === String(q.id) &&
+            !m.toCode && String(m.reason || '').startsWith('Dispatch → out'));
+    });
+}
+
+// A balance due on delivery becomes overdue on the following calendar day.
+export function balanceAgeDays(outstanding: number, delivery: any, due: unknown, today = new Date().toISOString().slice(0, 10)): number {
+    if (outstanding <= 0 || !delivery || typeof due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(due)) return 0;
+    const days = (Date.parse(today + 'T00:00:00Z') - Date.parse(due + 'T00:00:00Z')) / 86400000;
+    return Number.isFinite(days) ? Math.max(0, Math.floor(days)) : 0;
+}
 export function saleProjection(offer: any, batches: any[], records: any[], revenues: any[], moves: any[], quality: any[]) {
     const id = offer.offerId;
     const events = records.filter(e => e.saleId === id);
@@ -19,17 +33,16 @@ export function saleProjection(offer: any, batches: any[], records: any[], reven
     const dispatch = moves.filter(m => batchKeys.has(String(m.batchId)) && !m.toCode &&
         String(m.reason || '').startsWith('Dispatch → out')).sort((a,b) => b.movedAt - a.movedAt)[0];
     // A multi-lot offer is dispatched only after every batch has an outbound confirmation.
-    const dispatched = batches.length > 0 && batches.every(b => {
-        const q = quality.find(x => x.batchNumber === b.batchId);
-        return q && moves.some(m => String(m.batchId) === String(q.id) && !m.toCode && String(m.reason || '').startsWith('Dispatch → out'));
-    });
+    const dispatched = isDispatched(batches.map(b => b.batchId), moves, quality);
     const reversedDeliveries = new Set(events.filter(e => e.kind === 'DELIVERY_REVERSAL').map(e => e.reversesId));
     const delivery = events.find(e => e.kind === 'DELIVERY' && !reversedDeliveries.has(e.id));
+    const balanceDueDate = offer.balanceDueDate || delivery?.deliveryDate || null;
     const state = invoice && money.totalFcfa > 0 && money.outstanding === 0 ? 'BALANCE_RECEIVED' :
         dispatched && delivery ? 'DELIVERED' : dispatched ? 'DISPATCHED' :
         money.upfrontReceived && invoice ? 'UPFRONT_RECEIVED' : invoice ? 'INVOICED' : 'AGREED';
     return { ...offer, ...money, batches, invoiceNumber, invoiceAt: offer.invoiceAt || legacy?.createdAt || 0,
         dispatchedAt: dispatched ? dispatch?.movedAt || 0 : 0, delivery: delivery || null,
+        balanceDueDate, overdueDays: balanceAgeDays(money.outstanding, delivery, balanceDueDate),
         state, isSimulation: isSimulation(offer), events };
 }
 

@@ -150,7 +150,9 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
         setBulkReceiptMessage('');
         try {
             const result = await getBuyerPortalData('confirmReceipt', { masterBatchNumber: master.masterBatchNumber });
-            setBulkReceivedAt(Number(result.receivedAt) || Date.now());
+            const stamp = Number(result.receivedAt);
+            if (!Number.isFinite(stamp) || stamp <= 0) throw new Error('Receipt confirmation was not returned.');
+            setBulkReceivedAt(stamp);
             setBulkReceiptMessage('Receipt confirmed.');
             await onBulkReceiptConfirmed?.();
         } catch (error) {
@@ -165,7 +167,9 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
         setReceiptMessage('');
         try {
             const result = await getBuyerPortalData('confirmReceipt', { batchNumber: batch.batchId });
-            setBatchReceivedAt(result.receivedAt ? new Date(result.receivedAt).toISOString() : new Date().toISOString());
+            const stamp = Number(result.receivedAt);
+            if (!Number.isFinite(stamp) || stamp <= 0) throw new Error('Receipt confirmation was not returned.');
+            setBatchReceivedAt(new Date(stamp).toISOString());
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
             setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');

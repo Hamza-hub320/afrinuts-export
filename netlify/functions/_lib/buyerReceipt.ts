@@ -1,0 +1,118 @@
+import { isSimulation, isDispatched } from './financeProjection.ts';
+
+export function receivedTimestamp(trace: any): number {
+    const value = Number(trace?.receivedAt);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+// Prefer the earliest durable receipt when duplicate trace documents exist.
+export function preferredTrace(a: any, b: any): any {
+    const at = receivedTimestamp(a), bt = receivedTimestamp(b);
+    if (at && bt && at !== bt) return at < bt ? a : b;
+    if (at !== bt) return at ? a : b;
+    return String(a.id).localeCompare(String(b.id)) <= 0 ? a : b;
+}
+
+export function buyerDelivery(offer: any, saleId: string, events: any[], buyer: any, uid: string, receivedAt: number) {
+    const reversed = new Set(events.filter(e => e.kind === 'DELIVERY_REVERSAL').map(e => e.reversesId));
+    const id = 'BUYER_DELIVERY-' + saleId;
+    if (events.some(e => e.kind === 'DELIVERY' && (!reversed.has(e.id) || e.id === id))) return null;
+    const delivery = {
+        id, kind: 'DELIVERY', saleId, buyerId: buyer.id, receivedBy: buyer.id,
+        deliveryDate: new Date(receivedAt).toISOString().slice(0, 10),
+        evidenceType: 'BUYER_CONFIRMATION', evidenceNote: 'Buyer confirmation via buyer portal',
+        source: 'BUYER_PORTAL', actorUid: uid, actorName: buyer.contactPerson || buyer.companyName || 'Buyer',
+        capacity: 'BUYER', createdAt: receivedAt, isSimulation: isSimulation(offer),
+    };
+    return delivery;
+}
+
+export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, uid: string,
+    batchNumber: string, masterBatchNumber: string, parseChildren: (raw: any) => string[]) {
+    const farm = db.collection('farms').doc(farmId);
+    return db.runTransaction(async (tx: any) => {
+        let children = batchNumber ? [batchNumber] : [];
+        let masterDocs: any[] = [];
+        if (batchNumber && !(buyer.allowedBatchIds || []).includes(batchNumber)) return { forbidden: true };
+        if (masterBatchNumber) {
+            const masters = await tx.get(farm.collection('master_traceability').where('masterBatchNumber', '==', masterBatchNumber));
+            masterDocs = masters.docs;
+            if (!masterDocs.length) return { forbidden: true };
+            children = [...new Set<string>(masterDocs.flatMap((d: any) => parseChildren(d.data().batchNumbers)))];
+            const assigned = (buyer.allowedMasterBatchIds || []).includes(masterBatchNumber) ||
+                (children.length > 0 && children.every(id => (buyer.allowedBatchIds || []).includes(id)));
+            if (!assigned) return { forbidden: true };
+        }
+        const traceSnaps = await Promise.all(children.map(id =>
+            tx.get(farm.collection('batch_traceability').where('batchNumber', '==', id))));
+        if (batchNumber && traceSnaps[0].empty) return { missing: true };
+        const primary = masterBatchNumber ? masterDocs : traceSnaps[0].docs;
+        const oldStamp = primary.map((d: any) => receivedTimestamp(d.data())).filter(Boolean);
+        const receivedAt = oldStamp.length ? Math.min(...oldStamp) : Date.now();
+        const original = primary.find((d: any) => receivedTimestamp(d.data()) === receivedAt);
+        const receivedBy = original?.data().receivedBy || buyer.id;
+        const traceStamp = (docs: any[]) => {
+            const stamped = docs.filter(d => receivedTimestamp(d.data())).sort((a, b) =>
+                receivedTimestamp(a.data()) - receivedTimestamp(b.data()));
+            return stamped.length ? { receivedAt: receivedTimestamp(stamped[0].data()),
+                receivedBy: stamped[0].data().receivedBy || buyer.id } : { receivedAt, receivedBy };
+        };
+        const childStamps = new Map(children.map((id, i) => [id, traceStamp(traceSnaps[i].docs)]));
+
+        const offersSnap = await tx.get(farm.collection('sale_offers').where('buyerId', '==', buyer.id));
+        const offers = offersSnap.docs.filter((d: any) => d.data().status === 'ACCEPTED' &&
+            Array.isArray(d.data().batchIds) && d.data().batchIds.some((id: string) => children.includes(id)));
+        const planned: any[] = [];
+        if (offers.length) {
+            const unpack = (snap: any) => snap.docs.map((d: any) => ({ ...d.data(), id: d.id }));
+            const batchIds = [...new Set<string>(offers.flatMap((d: any) => d.data().batchIds))];
+            const chunks = <T,>(items: T[], size: number): T[][] =>
+                Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+            const qualitySnaps = await Promise.all(chunks(batchIds, 10).flatMap(ids =>
+                ['rcn_quality_batches', 'kernel_quality_batches'].map(name =>
+                    tx.get(farm.collection(name).where('batchNumber', 'in', ids)))));
+            const quality = qualitySnaps.flatMap(unpack);
+            const qualityIds = [...new Set<string | number>(quality.flatMap((q: any) => {
+                const n = Number(q.id);
+                return Number.isSafeInteger(n) && String(n) === q.id ? [q.id, n] : [q.id];
+            }))];
+            const moveSnaps = await Promise.all(chunks(qualityIds, 10).map(ids =>
+                tx.get(farm.collection('location_moves').where('batchId', 'in', ids))));
+            const moves = moveSnaps.flatMap(unpack);
+            for (const doc of offers) {
+                const offer = doc.data(), saleId = offer.offerId || doc.id;
+                if (!isDispatched(offer.batchIds, moves, quality)) continue;
+                const existing = await tx.get(farm.collection('sale_deliveries').where('saleId', '==', saleId));
+                const events = existing.docs.map((d: any) => ({ ...d.data(), id: d.id }));
+                const matching = offer.batchIds.filter((id: string) => childStamps.has(id));
+                const confirmedAt = Math.max(...matching.map((id: string) => childStamps.get(id)!.receivedAt));
+                const delivery = buyerDelivery(offer, saleId, events, buyer, uid, confirmedAt);
+                if (delivery) planned.push(delivery);
+            }
+        }
+        // Firestore transactions require every read before the first write.
+        let changed = false;
+        for (const doc of masterDocs) {
+            if (!receivedTimestamp(doc.data())) {
+                tx.update(doc.ref, { receivedAt, receivedBy });
+                changed = true;
+            }
+        }
+        for (let i = 0; i < traceSnaps.length; i++) {
+            for (const doc of traceSnaps[i].docs) {
+                if (!receivedTimestamp(doc.data())) {
+                    tx.update(doc.ref, childStamps.get(children[i]));
+                    changed = true;
+                }
+            }
+        }
+        for (const delivery of planned) {
+            tx.create(farm.collection('sale_deliveries').doc(delivery.id), delivery);
+            const id = 'DELIVERY_RECORDED-' + delivery.id;
+            tx.create(farm.collection('finance_audit_events').doc(id), {
+                ...delivery, id, kind: 'DELIVERY_RECORDED', sourceId: delivery.id,
+            });
+        }
+        return { receivedAt, unchanged: !changed && planned.length === 0 };
+    });
+}

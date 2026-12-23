@@ -1,3 +1,4 @@
+import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
@@ -922,7 +923,11 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
         });
     }
 
-    const traceByBatch = new Map(rawTraces.map(t => [t.batchNumber, t]));
+    const traceByBatch = new Map<string, any>();
+    for (const trace of rawTraces) {
+        const previous = traceByBatch.get(trace.batchNumber);
+        traceByBatch.set(trace.batchNumber, previous ? preferredTrace(previous, trace) : trace);
+    }
     const revenueByBatch = new Map(rawRevenues.map(r => [r.batchNumber, r]));
 
     const enriched = rawBatches.map(b => {
@@ -2477,79 +2482,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 return { statusCode: 400, headers, body: JSON.stringify({ error: 'exactly_one_shipment_identifier_required' }) };
             }
 
-            if (batchNumber) {
-                if (!(buyer.allowedBatchIds || []).includes(batchNumber)) {
-                    return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
-                }
-
-                const traceSnapshot = await db.collection('farms').doc(fid).collection('batch_traceability')
-                    .where('batchNumber', '==', batchNumber)
-                    .limit(1)
-                    .get();
-                if (traceSnapshot.empty) {
-                    return { statusCode: 404, headers, body: JSON.stringify({ error: 'batch_not_shipped' }) };
-                }
-
-                const traceRef = traceSnapshot.docs[0].ref;
-                const receipt = await db.runTransaction(async transaction => {
-                    const traceDoc = await transaction.get(traceRef);
-                    if (!traceDoc.exists) return { notFound: true as const };
-                    const traceData = traceDoc.data() || {};
-                    if (Number(traceData.receivedAt ?? 0) > 0) return { unchanged: true as const };
-
-                    const stampedAt = Date.now();
-                    transaction.update(traceRef, { receivedAt: stampedAt, receivedBy: buyer.id });
-                    return { unchanged: false as const, receivedAt: stampedAt };
-                });
-
-                if ('notFound' in receipt) {
-                    return { statusCode: 404, headers, body: JSON.stringify({ error: 'batch_not_shipped' }) };
-                }
-                return {
-                    statusCode: 200,
-                    headers,
-                    body: JSON.stringify(receipt.unchanged
-                        ? { success: true, unchanged: true }
-                        : { success: true, receivedAt: receipt.receivedAt }),
-                };
-            }
-
-            const masterSnapshot = await db.collection('farms').doc(fid).collection('master_traceability')
-                .where('masterBatchNumber', '==', masterBatchNumber)
-                .limit(1)
-                .get();
-            if (masterSnapshot.empty) {
-                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
-            }
-
-            const masterRef = masterSnapshot.docs[0].ref;
-            const receipt = await db.runTransaction(async transaction => {
-                const masterDoc = await transaction.get(masterRef);
-                if (!masterDoc.exists) return { notAuthorized: true as const };
-                const masterData = masterDoc.data() || {};
-                const masterChildren = parseMasterBatchNumbers(masterData.batchNumbers);
-                const assignedToBuyer = (buyer.allowedMasterBatchIds || []).includes(masterBatchNumber)
-                    || masterChildren.some((childNumber: string) => (buyer.allowedBatchIds || []).includes(childNumber));
-                if (!assignedToBuyer) return { notAuthorized: true as const };
-
-                const receivedAt = Number(masterData.receivedAt ?? 0);
-                if (receivedAt > 0) return { unchanged: true as const };
-
-                const stampedAt = Date.now();
-                transaction.update(masterRef, { receivedAt: stampedAt, receivedBy: buyer.id });
-                return { unchanged: false as const, receivedAt: stampedAt };
-            });
-
-            if ('notAuthorized' in receipt) {
-                return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
-            }
-            return {
-                statusCode: 200,
-                headers,
-                body: JSON.stringify(receipt.unchanged
-                    ? { success: true, unchanged: true }
-                    : { success: true, receivedAt: receipt.receivedAt }),
-            };
+            const receipt = await confirmBuyerReceipt(db, fid, buyer, viewerUid, batchNumber, masterBatchNumber, parseMasterBatchNumbers);
+            if ('forbidden' in receipt) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            if ('missing' in receipt) return { statusCode: 404, headers, body: JSON.stringify({ error: 'batch_not_shipped' }) };
+            return { statusCode: 200, headers, body: JSON.stringify({ success: true, ...receipt }) };
         }
 
         if (action === 'complianceProgrammes') {
@@ -2597,14 +2533,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
             // ── Resolve any assigned masters ──
             const masters: any[] = [];
             for (const masterNumber of allowedMasterBatchIds) {
-                const masterSnap = await db
-                    .collection('farms').doc(fid)
-                    .collection('master_traceability')
-                    .where('masterBatchNumber', '==', masterNumber)
-                    .limit(1)
-                    .get();
+                const masterSnap = await db.collection('farms').doc(fid).collection('master_traceability')
+                    .where('masterBatchNumber', '==', masterNumber).get();
                 if (masterSnap.empty) continue;
-                const m = masterSnap.docs[0].data();
+                const selected = masterSnap.docs.map(d => ({ ...d.data(), id: d.id })).reduce(preferredTrace);
+                const m: any = selected;
                 masters.push({
                     masterBatchNumber: m.masterBatchNumber,
                     shipmentName: m.shipmentName || null,
@@ -2627,14 +2560,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
             // ── Enrich master children (each master becomes a group) ──
             const mastersWithChildren: any[] = [];
             for (const master of masters) {
-                const masterSnap = await db
-                    .collection('farms').doc(fid)
-                    .collection('master_traceability')
-                    .where('masterBatchNumber', '==', master.masterBatchNumber)
-                    .limit(1)
-                    .get();
+                const masterSnap = await db.collection('farms').doc(fid).collection('master_traceability')
+                    .where('masterBatchNumber', '==', master.masterBatchNumber).get();
                 if (masterSnap.empty) continue;
-                const childBatchNumbers = parseMasterBatchNumbers(masterSnap.docs[0].data().batchNumbers);
+                const masterData = masterSnap.docs.map(d => ({ ...d.data(), id: d.id })).reduce(preferredTrace);
+                const childBatchNumbers = parseMasterBatchNumbers(masterData.batchNumbers);
                 const children = await enrichBatches(fid, childBatchNumbers);
                 mastersWithChildren.push({ ...master, batches: children });
             }

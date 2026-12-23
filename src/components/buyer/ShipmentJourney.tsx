@@ -51,7 +51,9 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
         setReceiptMessage('');
         try {
             const result = await getBuyerPortalData('confirmReceipt', { masterBatchNumber: master.masterBatchNumber });
-            setReceivedAt(eventTime(result.receivedAt) || Date.now());
+            const stamp = eventTime(result.receivedAt);
+            if (stamp <= 0) throw new Error('Receipt confirmation was not returned.');
+            setReceivedAt(stamp);
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
             setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');

@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { confirmBuyerReceipt, preferredTrace, buyerDelivery } from '../netlify/functions/_lib/buyerReceipt.ts';
+import { saleProjection, balanceAgeDays } from '../netlify/functions/_lib/financeProjection.ts';
+
+function fakeDb(seed) {
+  const data = structuredClone(seed);
+  const ref = (collection, id) => ({ collection, id });
+  const query = (collection, field, value) => ({
+    collection, field, value,
+    where: (f, op, v) => { assert.ok(['==','in'].includes(op)); return { ...query(collection, f, v), op }; }
+  });
+  const farm = { collection: name => ({ ...query(name), doc: id => ref(name, id) }) };
+  const db = {
+    collection: () => ({ doc: () => farm }),
+    async runTransaction(fn) {
+      const writes = [];
+      const tx = {
+        async get(q) {
+          assert.equal(writes.length, 0, 'all reads precede writes');
+          const docs = Object.entries(data[q.collection] || {}).filter(([, d]) => !q.field || (q.op === 'in' ? q.value.includes(d[q.field]) : d[q.field] === q.value))
+            .map(([id, d]) => ({ id, ref: ref(q.collection, id), data: () => structuredClone(d) }));
+          return { docs, empty: docs.length === 0 };
+        },
+        update: (r, d) => writes.push(['update', r, d]),
+        create: (r, d) => writes.push(['create', r, d])
+      };
+      const result = await fn(tx);
+      for (const [kind, r, d] of writes) {
+        data[r.collection] ||= {};
+        if (kind === 'create') assert.equal(data[r.collection][r.id], undefined);
+        data[r.collection][r.id] = { ...data[r.collection][r.id], ...d };
+      }
+      return result;
+    }
+  };
+  return { db, data };
+}
+const buyer = { id: 'b', companyName: 'Buyer', allowedBatchIds: ['L1','L2'], allowedMasterBatchIds: ['M'] };
+const seed = () => ({
+  batch_traceability: { a: { batchNumber:'L1', receivedAt: 12345, receivedBy:'b' }, z: { batchNumber:'L1' }, c: { batchNumber:'L2' } },
+  master_traceability: { m: { masterBatchNumber:'M', batchNumbers:['L1','L2'] } },
+  sale_offers: { s: { offerId:'s', buyerId:'b', status:'ACCEPTED', batchIds:['L1'], totalFcfa:3000000, invoiceNumber:'INV', isSimulation:true },
+    t: { offerId:'t', buyerId:'b', status:'ACCEPTED', batchIds:['L2'], totalFcfa:200, invoiceNumber:'INV2' } },
+  location_moves: { a: { batchId:'q1', reason:'Dispatch → out', movedAt:100 }, b: { batchId:'q2', reason:'Dispatch → out', movedAt:100 } },
+  rcn_quality_batches: { q1: { batchNumber:'L1' }, q2: { batchNumber:'L2' } }
+});
+const confirm = (db, b, batch, master) => confirmBuyerReceipt(db,'farm',b,'uid',batch,master,x => x);
+test('duplicate traces retain original timestamp and delivery is written once with audit', async () => {
+  const {db,data} = fakeDb(seed());
+  const first = await confirm(db,buyer,'L1','');
+  assert.equal(first.receivedAt,12345);
+  assert.equal(data.batch_traceability.z.receivedAt,12345);
+  const delivery = data.sale_deliveries['BUYER_DELIVERY-s'];
+  assert.equal(delivery.kind,'DELIVERY'); assert.equal(delivery.receivedBy,'b');
+  assert.equal(delivery.isSimulation,true);
+  assert.equal(data.finance_audit_events['DELIVERY_RECORDED-BUYER_DELIVERY-s'].sourceId,delivery.id);
+  assert.deepEqual(await confirm(db,buyer,'L1',''),{receivedAt:12345,unchanged:true});
+  assert.equal(preferredTrace({id:'z'},{id:'a',receivedAt:12345}).id,'a');
+});
+test('bulk stamps children and master; single then bulk does not duplicate', async () => {
+  const {db,data} = fakeDb(seed());
+  await confirm(db,buyer,'L1','');
+  const result = await confirm(db,buyer,'','M');
+  assert.ok(result.receivedAt > 0);
+  assert.ok(data.master_traceability.m.receivedAt);
+  assert.ok(data.batch_traceability.c.receivedAt);
+  assert.equal(Object.keys(data.sale_deliveries).length,2);
+  assert.equal((await confirm(db,buyer,'','M')).unchanged,true);
+});
+test('no dispatched sale creates no delivery, unauthorized creates no writes', async () => {
+  const s=seed(); s.location_moves={};
+  const {db,data}=fakeDb(s);
+  assert.deepEqual(await confirm(db,{...buyer,allowedBatchIds:[]},'L1',''),{forbidden:true});
+  assert.equal((await confirm(db,buyer,'L1','')).receivedAt,12345);
+  assert.equal(data.sale_deliveries,undefined);
+});
+test('existing app delivery and reversed buyer delivery are not duplicated', () => {
+  assert.equal(buyerDelivery({},'s',[{id:'app',kind:'DELIVERY'}],buyer,'uid',12345),null);
+  assert.equal(buyerDelivery({},'s',[{id:'BUYER_DELIVERY-s',kind:'DELIVERY'},
+    {kind:'DELIVERY_REVERSAL',reversesId:'BUYER_DELIVERY-s'}],buyer,'uid',12345),null);
+});
+test('delivery drives projection and due date; overdue begins next day and reversal clears it', () => {
+  const offer={offerId:'s',totalFcfa:3000000,invoiceNumber:'INV'};
+  const batches=[{batchId:'L1'}], moves=[{batchId:'q1',reason:'Dispatch → out',movedAt:100}], quality=[{id:'q1',batchNumber:'L1'}];
+  const receipt={id:'r',kind:'RECEIPT',saleId:'s',amountFcfa:1500000};
+  const delivery={id:'d',kind:'DELIVERY',saleId:'s',deliveryDate:'2027-01-02'};
+  const project=(events,extra={}) => saleProjection({...offer,...extra},batches,events,[],moves,quality);
+  const sale=project([receipt,delivery]);
+  assert.equal(sale.state,'DELIVERED'); assert.equal(sale.outstanding,1500000); assert.equal(sale.balanceDueDate,'2027-01-02');
+  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-02'),0);
+  assert.equal(balanceAgeDays(sale.outstanding,delivery,sale.balanceDueDate,'2027-01-03'),1);
+  assert.equal(project([receipt,delivery],{balanceDueDate:'2027-02-01'}).balanceDueDate,'2027-02-01');
+  assert.equal(project([receipt,delivery,{kind:'DELIVERY_REVERSAL',saleId:'s',reversesId:'d'}]).state,'DISPATCHED');
+  assert.equal(project([receipt,delivery,{id:'r2',kind:'RECEIPT',saleId:'s',amountFcfa:1500000}]).state,'BALANCE_RECEIVED');
+  assert.equal(balanceAgeDays(0,delivery,'2027-01-02','2027-01-03'),0);
+});
