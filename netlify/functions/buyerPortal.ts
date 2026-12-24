@@ -1603,15 +1603,25 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         const approved = approvedReferences(offer, buyerDoc.data()).length === (offer.batchIds || []).length && (offer.batchIds || []).length > 0;
                         const result = saleProjection({ ...offer, approved }, batches, finance.records, finance.revenues, finance.moves, finance.quality);
                         if (capacity === 'COMMERCIAL_DIRECTOR') {
-                            const { events, receipts, waiver, ...own } = result;
-                            return { ...own, receipts: [], waiver: null, events: events.map(e => ({
-                                id: e.id, kind: e.kind, amountFcfa: e.amountFcfa, reversesId: e.reversesId,
-                                ...(e.kind === 'DELIVERY' ? { deliveryDate: e.deliveryDate } : {})
-                            })) };
+                            const withoutAttachmentLocators = (value: any) => {
+                                if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+                                const { attachmentId, attachmentLocalPath, attachmentName, ...visible } = value;
+                                return visible;
+                            };
+                            return {
+                                ...result,
+                                receipts: Array.isArray(result.receipts) ? result.receipts.map(withoutAttachmentLocators) : [],
+                                waiver: withoutAttachmentLocators(result.waiver),
+                                delivery: withoutAttachmentLocators(result.delivery),
+                                events: result.events.map(withoutAttachmentLocators),
+                            };
                         }
                         return result;
                     }));
-                const audit = capacity === 'COMMERCIAL_DIRECTOR' ? [] : finance.audit;
+                const ownOfferIds = new Set(sales.map(sale => String(sale.offerId || '')));
+                const audit = capacity === 'COMMERCIAL_DIRECTOR'
+                    ? finance.audit.filter(event => ownOfferIds.has(String(event.saleId || '')))
+                    : finance.audit;
                 return { statusCode: 200, headers, body: JSON.stringify({ sales, audit }) };
             }
 
