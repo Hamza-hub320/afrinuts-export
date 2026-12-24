@@ -16,7 +16,7 @@ import { BatchFarmerCard } from '@/components/batch/BatchFarmerCard';
 import { BatchSustainabilityCard } from '@/components/batch/BatchSustainabilityCard';
 import { BatchSignatureCard } from '@/components/batch/BatchSignatureCard';
 import BatchLocationMap from '@/components/BatchLocationMap/BatchLocationMap';
-import type { MasterBatch, MyBatch } from '@/pages/BuyerPortal/BuyerDashboard';
+import type { MasterBatch, MyBatch, MyBatchesResponse } from '@/pages/BuyerPortal/BuyerDashboard';
 import { JourneyRoute, type JourneyRouteState, type JourneyRouteStep } from '@/components/buyer/JourneyRoute';
 
 type BuyerJourneyBatch = MyBatch & {
@@ -32,7 +32,7 @@ interface BatchDossierProps {
     batch: BuyerJourneyBatch;
     master?: MasterBatch | null;
     bulkSteps?: JourneyRouteStep[];
-    onBulkReceiptConfirmed?: () => Promise<void>;
+    onReceiptConfirmed: () => Promise<MyBatchesResponse>;
     onViewShipmentJourney?: () => void;
 }
 
@@ -57,7 +57,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
     </motion.div>
 );
 
-export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkSteps, onBulkReceiptConfirmed, onViewShipmentJourney }) => {
+export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkSteps, onReceiptConfirmed, onViewShipmentJourney }) => {
     const [activeTab, setActiveTab] = useState<Tab>('overview');
     const [showShareMenu, setShowShareMenu] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -153,8 +153,13 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
             const stamp = Number(result.receivedAt);
             if (!Number.isFinite(stamp) || stamp <= 0) throw new Error('Receipt confirmation was not returned.');
             setBulkReceivedAt(stamp);
+            const refreshed = await onReceiptConfirmed();
+            const persisted = refreshed.masters?.find(item => item.masterBatchNumber === master.masterBatchNumber)
+                || (refreshed.masterBatch?.masterBatchNumber === master.masterBatchNumber ? refreshed.masterBatch : null);
+            const persistedAt = Number(persisted?.receivedAt);
+            if (!Number.isFinite(persistedAt) || persistedAt <= 0) throw new Error('Receipt was sent, but the server refresh did not confirm it. Refresh and check again.');
+            setBulkReceivedAt(persistedAt);
             setBulkReceiptMessage('Receipt confirmed.');
-            await onBulkReceiptConfirmed?.();
         } catch (error) {
             setBulkReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');
         } finally {
@@ -170,6 +175,11 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
             const stamp = Number(result.receivedAt);
             if (!Number.isFinite(stamp) || stamp <= 0) throw new Error('Receipt confirmation was not returned.');
             setBatchReceivedAt(new Date(stamp).toISOString());
+            const refreshed = await onReceiptConfirmed();
+            const persisted = refreshed.batches?.find(item => item.batchId === batch.batchId);
+            const persistedAt = Number(persisted?.receivedAt) || new Date(persisted?.receivedAt || '').getTime();
+            if (!Number.isFinite(persistedAt) || persistedAt <= 0) throw new Error('Receipt was sent, but the server refresh did not confirm it. Refresh and check again.');
+            setBatchReceivedAt(persisted?.receivedAt || new Date(persistedAt).toISOString());
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
             setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');

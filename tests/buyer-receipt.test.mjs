@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { confirmBuyerReceipt, preferredTrace, buyerDelivery } from '../netlify/functions/_lib/buyerReceipt.ts';
 import { balanceDueDays, validBalanceDueDays, balanceDueDate } from '../netlify/functions/_lib/finance.ts';
-import { saleProjection, balanceAgeDays } from '../netlify/functions/_lib/financeProjection.ts';
+import { dispatchMoveForBatch, isDispatched, isReceivedAfterDispatch, saleProjection, balanceAgeDays } from '../netlify/functions/_lib/financeProjection.ts';
 
 function fakeDb(seed) {
   const data = structuredClone(seed);
@@ -69,12 +69,39 @@ test('bulk stamps children and master; single then bulk does not duplicate', asy
   assert.equal(Object.keys(data.sale_deliveries).length,2);
   assert.equal((await confirm(db,buyer,'','M')).unchanged,true);
 });
-test('no dispatched sale creates no delivery, unauthorized creates no writes', async () => {
+test('undispatched receipt is refused without writing any stamp or delivery; unauthorized remains refused', async () => {
   const s=seed(); s.location_moves={};
   const {db,data}=fakeDb(s);
   assert.deepEqual(await confirm(db,{...buyer,allowedBatchIds:[]},'L1',''),{forbidden:true});
-  assert.equal((await confirm(db,buyer,'L1','')).receivedAt,12345);
+  assert.deepEqual(await confirm(db,buyer,'L1',''),{notDispatched:true});
+  assert.equal(data.batch_traceability.a.receivedAt,12345);
   assert.equal(data.sale_deliveries,undefined);
+});
+test('dispatch requires the exact outbound move and every child lot', () => {
+  const quality=[{id:'q1',batchNumber:'L1'},{id:'q2',batchNumber:'L2'}];
+  const moves=[
+    {batchId:'q1',toCode:'DSP-1',reason:'Dispatch → out',movedAt:100},
+    {batchId:'q1',toCode:'',reason:'Dispatch → staging',movedAt:200},
+    {batchId:'q1',toCode:'',reason:'Dispatch → out via truck',movedAt:300},
+  ];
+  assert.equal(dispatchMoveForBatch('L1',moves,quality).movedAt,300);
+  assert.equal(isDispatched(['L1','L2'],moves,quality),false);
+  moves.push({batchId:'q2',toCode:'',reason:'Dispatch → out',movedAt:400});
+  assert.equal(isDispatched(['L1','L2'],moves,quality),true);
+  assert.equal(isReceivedAfterDispatch(299,300),false);
+  assert.equal(isReceivedAfterDispatch(300,300),true);
+});
+test('stale pre-dispatch receipt is ignored and replaced by a post-dispatch confirmation', async () => {
+  const s=seed();
+  s.location_moves.a.movedAt=20000;
+  const {db,data}=fakeDb(s);
+  const first=await confirm(db,buyer,'L1','');
+  assert.ok(first.receivedAt>=20000);
+  assert.equal(data.batch_traceability.a.receivedAt,first.receivedAt);
+  assert.equal(data.batch_traceability.z.receivedAt,first.receivedAt);
+  assert.equal(data.sale_deliveries['BUYER_DELIVERY-s'].createdAt,first.receivedAt);
+  assert.deepEqual(await confirm(db,buyer,'L1',''),{receivedAt:first.receivedAt,unchanged:true});
+  assert.equal(Object.keys(data.sale_deliveries).length,1);
 });
 test('existing app delivery and reversed buyer delivery are not duplicated', () => {
   assert.equal(buyerDelivery({},'s',[{id:'app',kind:'DELIVERY'}],buyer,'uid',12345),null);

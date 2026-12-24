@@ -1,5 +1,5 @@
 import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
-import { isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
+import { dispatchMoveForBatch, eventTimestamp, isDispatched, isReceivedAfterDispatch, isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
 import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays } from './_lib/finance';
@@ -414,7 +414,7 @@ function getSaleWeightKg(batch: any): number {
     return Number(batch.weightKg) || 0;
 }
 
-async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean; isReceived: boolean; isActiveOffer: boolean }>> {
+async function getBatchAvailability(fid: string, batchNumbers: string[]): Promise<Record<string, { isTraced: boolean; isAssigned: boolean; isSold: boolean; isReceived: boolean; isDispatched: boolean; dispatchedAt: number; isActiveOffer: boolean }>> {
     const ids = [...new Set(batchNumbers.filter(Boolean))];
     if (ids.length === 0) return {};
 
@@ -427,6 +427,29 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
     const individualTraceSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
         farmRef.collection('batch_traceability').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
     ));
+    const availabilityQualitySnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
+        ['rcn_quality_batches', 'kernel_quality_batches'].map(name =>
+            farmRef.collection(name).where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get())
+    ).flat());
+    const availabilityQuality = availabilityQualitySnapshots.flatMap(snapshot => snapshot.docs
+        .filter(doc => !isCancelledBatch(doc.data())).map(doc => ({ id: doc.id, ...doc.data() })));
+    const movementIds = [...new Map(availabilityQuality.flatMap(item => {
+        const numeric = Number(item.id);
+        return Number.isSafeInteger(numeric) && String(numeric) === String(item.id)
+            ? [[String(item.id), item.id], [`number:${item.id}`, numeric]]
+            : [[String(item.id), item.id]];
+    })).values()];
+    const availabilityMoveSnapshots = await Promise.all(Array.from({ length: Math.ceil(movementIds.length / 10) }, (_, index) =>
+        farmRef.collection('location_moves').where('batchId', 'in', movementIds.slice(index * 10, index * 10 + 10)).get()
+    ));
+    const availabilityMoves = availabilityMoveSnapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    const dispatchAtByBatch = new Map<string, number>();
+    for (const batchNumber of ids) {
+        if (!isDispatched([batchNumber], availabilityMoves, availabilityQuality)) continue;
+        const move = dispatchMoveForBatch(batchNumber, availabilityMoves, availabilityQuality);
+        const movedAt = eventTimestamp(move?.movedAt);
+        if (movedAt > 0) dispatchAtByBatch.set(batchNumber, movedAt);
+    }
 
     const assignedBatchIds = new Set<string>();
     const assignedMasterIds = new Set<string>();
@@ -446,12 +469,14 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
     const tracedBatchIds = new Set<string>();
     const receivedBatchIds = new Set<string>();
     const parentMastersByBatch = new Map<string, string[]>();
+    const masterReceiptCandidates: Array<{ batchIds: string[]; receivedAt: unknown }> = [];
     mastersSnapshot.docs.forEach(doc => {
         const master = doc.data();
         const masterId = String(master.masterBatchNumber || '');
-        parseMasterBatchNumbers(master.batchNumbers).forEach(batchId => {
+        const childIds = parseMasterBatchNumbers(master.batchNumbers);
+        masterReceiptCandidates.push({ batchIds: childIds, receivedAt: master.receivedAt });
+        childIds.forEach(batchId => {
             tracedBatchIds.add(batchId);
-            if (Number(master.receivedAt ?? 0) > 0) receivedBatchIds.add(batchId);
             const parents = parentMastersByBatch.get(batchId) || [];
             if (masterId) parents.push(masterId);
             parentMastersByBatch.set(batchId, parents);
@@ -462,9 +487,16 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
         const batchId = trace.batchNumber;
         if (typeof batchId === 'string') {
             tracedBatchIds.add(batchId);
-            if (Number(trace.receivedAt ?? 0) > 0) receivedBatchIds.add(batchId);
+            if (isReceivedAfterDispatch(trace.receivedAt, dispatchAtByBatch.get(batchId))) receivedBatchIds.add(batchId);
         }
     }));
+    masterReceiptCandidates.forEach(({ batchIds, receivedAt }) => {
+        const dispatchTimes = batchIds.map(batchId => dispatchAtByBatch.get(batchId) || 0);
+        if (batchIds.length > 0 && dispatchTimes.every(time => time > 0) &&
+            isReceivedAfterDispatch(receivedAt, Math.max(...dispatchTimes))) {
+            batchIds.forEach(batchId => receivedBatchIds.add(batchId));
+        }
+    });
 
     const revenueSnapshots = await Promise.all(Array.from({ length: Math.ceil(ids.length / 10) }, (_, index) =>
         farmRef.collection('revenues').where('batchNumber', 'in', ids.slice(index * 10, index * 10 + 10)).get()
@@ -491,6 +523,8 @@ async function getBatchAvailability(fid: string, batchNumbers: string[]): Promis
             isAssigned: assignedBatchIds.has(batchId) || pendingBatchIds.has(batchId) || assignedThroughMaster,
             isSold: soldBatchIds.has(batchId),
             isReceived: receivedBatchIds.has(batchId),
+            isDispatched: dispatchAtByBatch.has(batchId),
+            dispatchedAt: dispatchAtByBatch.get(batchId) || 0,
             isActiveOffer: activeOfferBatchIds.has(batchId),
         }];
     }));
@@ -864,6 +898,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
     const rawTraces: any[] = [];
     const rawRevenues: any[] = [];
     const rawStageRecords: any[] = [];
+    const rawMoves: any[] = [];
 
     for (const chunk of chunks) {
         const [rcnBatchSnap, kernelBatchSnap, tSnap, rSnap] = await Promise.all([
@@ -877,6 +912,26 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             .forEach(doc => rawBatches.push({ id: doc.id, ...doc.data() }));
         tSnap.docs.forEach(doc => rawTraces.push({ id: doc.id, ...doc.data() }));
         rSnap.docs.forEach(doc => rawRevenues.push({ id: doc.id, ...doc.data() }));
+    }
+
+    const moveBatchIds = [...new Map(rawBatches.flatMap(batch => {
+        const id = String(batch.id);
+        const numeric = Number(id);
+        return Number.isSafeInteger(numeric) && String(numeric) === id
+            ? [[id, id], [`number:${id}`, numeric]]
+            : [[id, id]];
+    })).values()];
+    for (let i = 0; i < moveBatchIds.length; i += 10) {
+        const moveSnap = await db.collection('farms').doc(fid).collection('location_moves')
+            .where('batchId', 'in', moveBatchIds.slice(i, i + 10)).get();
+        moveSnap.docs.forEach(doc => rawMoves.push({ id: doc.id, ...doc.data() }));
+    }
+    const dispatchedMoves = new Map<string, any>();
+    for (const batch of rawBatches) {
+        const batchNumber = String(batch.batchNumber || '');
+        if (!batchNumber || !isDispatched([batchNumber], rawMoves, rawBatches)) continue;
+        const move = dispatchMoveForBatch(batchNumber, rawMoves, rawBatches);
+        if (move) dispatchedMoves.set(batchNumber, move);
     }
 
     const numericBatchIds = [...new Set(rawBatches.map(batch => String(batch.id)).filter(Boolean))];
@@ -925,13 +980,22 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
 
     const traceByBatch = new Map<string, any>();
     for (const trace of rawTraces) {
-        const previous = traceByBatch.get(trace.batchNumber);
-        traceByBatch.set(trace.batchNumber, previous ? preferredTrace(previous, trace) : trace);
+        const key = String(trace.batchNumber || '');
+        const previous = traceByBatch.get(key);
+        const dispatchAt = eventTimestamp(dispatchedMoves.get(key)?.movedAt);
+        const previousIsReceived = isReceivedAfterDispatch(previous?.receivedAt, dispatchAt);
+        const traceIsReceived = isReceivedAfterDispatch(trace.receivedAt, dispatchAt);
+        if (!previous || (traceIsReceived && !previousIsReceived) ||
+            (traceIsReceived === previousIsReceived && preferredTrace(previous, trace) === trace)) {
+            traceByBatch.set(key, trace);
+        }
     }
     const revenueByBatch = new Map(rawRevenues.map(r => [r.batchNumber, r]));
 
-    const enriched = rawBatches.map(b => {
-        const trace = traceByBatch.get(b.batchNumber);
+    const enriched = rawBatches.filter(b => dispatchedMoves.has(String(b.batchNumber || ''))).map(b => {
+        const trace = traceByBatch.get(String(b.batchNumber || ''));
+        const dispatchMove = dispatchedMoves.get(String(b.batchNumber || ''));
+        const hasValidReceipt = isReceivedAfterDispatch(trace?.receivedAt, dispatchMove?.movedAt);
         const revenue = revenueByBatch.get(b.batchNumber);
         const supplier = supplierMap.get(b.supplierId);
         const testResults = parseTestResults(b);
@@ -964,8 +1028,9 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             harvestDate: b.sourceType === 'OWN_FARM'
                 ? (blockHarvestDateById.get(String(b.blockId)) || null)
                 : (toIsoDateOrNull(b.harvestDate) ?? toIsoDateOrNull(b.createdAt)),
-            shippedAt: toIsoDateOrNull(trace?.createdAt),
-            receivedAt: toIsoDateOrNull(trace?.receivedAt),
+            shippedAt: toIsoDateOrNull(dispatchMove?.movedAt),
+            receivedAt: hasValidReceipt ? toIsoDateOrNull(trace?.receivedAt) : null,
+            receivedBy: hasValidReceipt ? trace?.receivedBy || null : null,
             qualityGrade: b.qualityGrade,
             intakeGrade: inspected ? b.intakeGrade ?? null : null,
             intakeRcnQualityScore: inspected ? b.intakeRcnQualityScore ?? null : null,
@@ -976,7 +1041,7 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
             regradeNote: inspected ? b.regradeNote ?? null : null,
             sourceType: b.sourceType,
             isInspected: inspected,
-            status: trace ? 'SHIPPED' : (inspected ? 'QUALITY_VERIFIED' : 'RECEIVED'),
+            status: 'SHIPPED',
             packedAt: packedStage ? toIsoDateOrNull(packedStage.date) : null,
             packedWeightKg: packedStage ? Number(packedStage.outputWeightKg) || null : null,
             currentStage: packedStage ? null : latestStage ? `Stage ${latestStage.stage} of 9 — ${stageNames[Number(latestStage.stage)] || 'Processing'}` : null,
@@ -2008,8 +2073,15 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             db.collection('farms').doc(fid).collection('master_traceability')
                                 .where('masterBatchNumber', 'in', (batchIds as string[]).slice(index * 10, index * 10 + 10)).get()
                         ));
-                        const receivedMaster = masterSnapshots.flatMap(snapshot => snapshot.docs)
-                            .find(doc => Number(doc.data().receivedAt ?? 0) > 0);
+                        const assignedMasters = masterSnapshots.flatMap(snapshot => snapshot.docs);
+                        const childIds = [...new Set(assignedMasters.flatMap(doc => parseMasterBatchNumbers(doc.data().batchNumbers)))];
+                        const availability = await getBatchAvailability(fid, childIds);
+                        const receivedMaster = assignedMasters.find(doc => {
+                            const children = parseMasterBatchNumbers(doc.data().batchNumbers);
+                            const dispatchTimes = children.map(id => availability[id]?.dispatchedAt || 0);
+                            return children.length > 0 && dispatchTimes.every(time => time > 0) &&
+                                isReceivedAfterDispatch(doc.data().receivedAt, Math.max(...dispatchTimes));
+                        });
                         if (receivedMaster) {
                             return {
                                 statusCode: 409,
@@ -2321,22 +2393,29 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .limit(100)
                     .get();
 
+                const allChildIds = [...new Set(snapshot.docs.flatMap(doc =>
+                    parseMasterBatchNumbers(doc.data().batchNumbers)))];
+                const availability = await getBatchAvailability(fid, allChildIds);
+
                 const masters = snapshot.docs.map(doc => {
                     const d = doc.data();
                     const childBatchNumbers = parseMasterBatchNumbers(d.batchNumbers);
+                    const dispatchTimes = childBatchNumbers.map(id => availability[id]?.dispatchedAt || 0);
+                    const fullyDispatched = childBatchNumbers.length > 0 && dispatchTimes.every(time => time > 0);
+                    const dispatchedAt = fullyDispatched ? Math.max(...dispatchTimes) : 0;
                     return {
                         id: doc.id,
                         masterBatchNumber: d.masterBatchNumber,
                         shipmentName: d.shipmentName || null,
                         buyer: d.buyer || null,
                         destination: d.destination || null,
-                        exportDate: d.exportDate || null,
+                        exportDate: dispatchedAt || null,
                         totalBatches: d.totalBatches || childBatchNumbers.length,
                         totalWeightKg: d.totalWeightKg || 0,
                         grades: d.grades || null,
                         batchNumbers: childBatchNumbers,
                         traceabilityUrl: d.traceabilityUrl || null,
-                        isReceived: Number(d.receivedAt ?? 0) > 0,
+                        isReceived: fullyDispatched && isReceivedAfterDispatch(d.receivedAt, dispatchedAt),
                     };
                 });
 
@@ -2489,6 +2568,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const receipt = await confirmBuyerReceipt(db, fid, buyer, viewerUid, batchNumber, masterBatchNumber, parseMasterBatchNumbers);
             if ('forbidden' in receipt) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             if ('missing' in receipt) return { statusCode: 404, headers, body: JSON.stringify({ error: 'batch_not_shipped' }) };
+            if ('notDispatched' in receipt) return { statusCode: 409, headers, body: JSON.stringify({ error: 'not_dispatched' }) };
             return { statusCode: 200, headers, body: JSON.stringify({ success: true, ...receipt }) };
         }
 
@@ -2567,10 +2647,24 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const masterSnap = await db.collection('farms').doc(fid).collection('master_traceability')
                     .where('masterBatchNumber', '==', master.masterBatchNumber).get();
                 if (masterSnap.empty) continue;
-                const masterData = masterSnap.docs.map(d => ({ ...d.data(), id: d.id })).reduce(preferredTrace);
+                const masterCandidates = masterSnap.docs.map(d => ({ ...d.data(), id: d.id }));
+                const masterData = masterCandidates.reduce(preferredTrace);
                 const childBatchNumbers = parseMasterBatchNumbers(masterData.batchNumbers);
                 const children = await enrichBatches(fid, childBatchNumbers);
-                mastersWithChildren.push({ ...master, batches: children });
+                if (!childBatchNumbers.length || children.length !== childBatchNumbers.length) continue;
+                const dispatchTimes = children.map(child => new Date(child.shippedAt || '').getTime());
+                if (dispatchTimes.some(time => !Number.isFinite(time) || time <= 0)) continue;
+                const fullyDispatchedAt = Math.max(...dispatchTimes);
+                const persistedMasterReceipt = masterCandidates
+                    .filter(candidate => isReceivedAfterDispatch(candidate.receivedAt, fullyDispatchedAt))
+                    .reduce<any | null>((best, candidate) => !best || preferredTrace(best, candidate) === candidate ? candidate : best, null);
+                mastersWithChildren.push({
+                    ...master,
+                    exportDate: fullyDispatchedAt,
+                    receivedAt: persistedMasterReceipt?.receivedAt || null,
+                    receivedBy: persistedMasterReceipt?.receivedBy || null,
+                    batches: children,
+                });
             }
 
             return {
@@ -2582,8 +2676,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     batches: enrichedBatches,
                     masters: mastersWithChildren,
                     // ── Legacy flags for backward compat with the current buyer dashboard ──
-                    isBulk: masters.length > 0 && enrichedBatches.length === 0,
-                    masterBatch: masters.length > 0 ? masters[0] : null,
+                    isBulk: mastersWithChildren.length > 0 && enrichedBatches.length === 0,
+                    masterBatch: mastersWithChildren.length > 0 ? mastersWithChildren[0] : null,
                 }),
             };
         }

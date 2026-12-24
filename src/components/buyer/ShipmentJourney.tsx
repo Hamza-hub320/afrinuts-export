@@ -5,11 +5,12 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { JourneyRoute } from '@/components/buyer/JourneyRoute';
 import { buildBulkRouteSteps } from '@/components/buyer/buildBulkRouteSteps';
 import { getBuyerPortalData } from '@/services/api';
-import type { MasterBatch, MyBatch } from '@/pages/BuyerPortal/BuyerDashboard';
+import type { MasterBatch, MyBatch, MyBatchesResponse } from '@/pages/BuyerPortal/BuyerDashboard';
 
 interface ShipmentJourneyProps {
     master: MasterBatch;
     batches: MyBatch[];
+    onReceiptConfirmed: () => Promise<MyBatchesResponse>;
 }
 
 function eventTime(value: number | string | null | undefined): number {
@@ -26,7 +27,7 @@ function formatDate(value: number | string | null | undefined): string {
 }
 
 
-export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batches }) => {
+export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batches, onReceiptConfirmed }) => {
     const [receivedAt, setReceivedAt] = useState<number | null>(master.receivedAt || null);
     const [savingReceipt, setSavingReceipt] = useState(false);
     const [receiptMessage, setReceiptMessage] = useState('');
@@ -54,6 +55,12 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
             const stamp = eventTime(result.receivedAt);
             if (stamp <= 0) throw new Error('Receipt confirmation was not returned.');
             setReceivedAt(stamp);
+            const refreshed = await onReceiptConfirmed();
+            const persisted = refreshed.masters?.find(item => item.masterBatchNumber === master.masterBatchNumber)
+                || (refreshed.masterBatch?.masterBatchNumber === master.masterBatchNumber ? refreshed.masterBatch : null);
+            const persistedAt = eventTime(persisted?.receivedAt);
+            if (persistedAt <= 0) throw new Error('Receipt was sent, but the server refresh did not confirm it. Refresh and check again.');
+            setReceivedAt(persistedAt);
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
             setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');

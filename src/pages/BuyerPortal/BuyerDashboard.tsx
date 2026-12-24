@@ -40,6 +40,9 @@ export interface GatedFarmer {
 export interface MyBatch {
     id: string;
     batchId: string;
+    shippedAt?: string | null;
+    receivedAt?: string | null;
+    receivedBy?: string | null;
     harvestDate: string | null;
     processingDate?: string | null;
     packedAt?: string | null;
@@ -337,15 +340,12 @@ const BuyerDashboard: React.FC = () => {
         return () => { cancelled = true; };
     }, [selectedComplianceId]);
 
-    const refreshBuyerBatches = async () => {
-        try {
-            const data = await getBuyerPortalData('myBatches');
-            if (data.error) throw new Error(data.error);
-            setBuyerInfo(data.buyer || null);
-            setResponse(data as MyBatchesResponse);
-        } catch (refreshError: any) {
-            setError(refreshError.message || 'Could not refresh shipment data.');
-        }
+    const refreshBuyerBatches = async (): Promise<MyBatchesResponse> => {
+        const data = await getBuyerPortalData('myBatches');
+        if (data.error) throw new Error(data.error);
+        setBuyerInfo(data.buyer || null);
+        setResponse(data as MyBatchesResponse);
+        return data as MyBatchesResponse;
     };
 
     // ── Data Normalization ──
@@ -646,13 +646,13 @@ const BuyerDashboard: React.FC = () => {
                             {/* ── RIGHT DOSSIER ── */}
                             <main className="min-w-0">
                                 {selectedMasterGroup ? (
-                                    <ShipmentJourney master={selectedMasterGroup.master} batches={selectedMasterGroup.batches} />
+                                    <ShipmentJourney master={selectedMasterGroup.master} batches={selectedMasterGroup.batches} onReceiptConfirmed={refreshBuyerBatches} />
                                 ) : selectedBatch ? (
                                     <BatchDossier
                                         batch={selectedBatch}
                                         master={selectedBatchMasterGroup?.master}
                                         bulkSteps={selectedBatchBulkSteps}
-                                        onBulkReceiptConfirmed={refreshBuyerBatches}
+                                        onReceiptConfirmed={refreshBuyerBatches}
                                         onViewShipmentJourney={selectedBatchMasterGroup
                                             ? () => viewShipmentJourney(selectedBatchMasterGroup.master.masterBatchNumber)
                                             : undefined}

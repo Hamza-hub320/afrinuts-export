@@ -1,8 +1,7 @@
-import { isSimulation, isDispatched } from './financeProjection.ts';
+import { dispatchMoveForBatch, eventTimestamp, isSimulation, isDispatched, isReceivedAfterDispatch } from './financeProjection.ts';
 
 export function receivedTimestamp(trace: any): number {
-    const value = Number(trace?.receivedAt);
-    return Number.isFinite(value) && value > 0 ? value : 0;
+    return eventTimestamp(trace?.receivedAt);
 }
 
 // Prefer the earliest durable receipt when duplicate trace documents exist.
@@ -46,39 +45,44 @@ export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, u
         const traceSnaps = await Promise.all(children.map(id =>
             tx.get(farm.collection('batch_traceability').where('batchNumber', '==', id))));
         if (batchNumber && traceSnaps[0].empty) return { missing: true };
+        const chunks = <T,>(items: T[], size: number): T[][] =>
+            Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+        const qualitySnaps = await Promise.all(chunks(children, 10).flatMap(ids =>
+            ['rcn_quality_batches', 'kernel_quality_batches'].map(name =>
+                tx.get(farm.collection(name).where('batchNumber', 'in', ids)))));
+        const unpack = (snap: any) => snap.docs.map((d: any) => ({ ...d.data(), id: d.id }));
+        const quality = qualitySnaps.flatMap(unpack);
+        const qualityIds = [...new Set<string | number>(quality.flatMap((q: any) => {
+            const n = Number(q.id);
+            return Number.isSafeInteger(n) && String(n) === q.id ? [q.id, n] : [q.id];
+        }))];
+        const moveSnaps = await Promise.all(chunks(qualityIds, 10).map(ids =>
+            tx.get(farm.collection('location_moves').where('batchId', 'in', ids))));
+        const moves = moveSnaps.flatMap(unpack);
+        if (!isDispatched(children, moves, quality)) return { notDispatched: true };
+        const dispatchAtByChild = new Map(children.map(id => [id,
+            eventTimestamp(dispatchMoveForBatch(id, moves, quality)?.movedAt)]));
+        const requiredAfter = Math.max(...dispatchAtByChild.values());
         const primary = masterBatchNumber ? masterDocs : traceSnaps[0].docs;
-        const oldStamp = primary.map((d: any) => receivedTimestamp(d.data())).filter(Boolean);
-        const receivedAt = oldStamp.length ? Math.min(...oldStamp) : Date.now();
-        const original = primary.find((d: any) => receivedTimestamp(d.data()) === receivedAt);
+        const oldStamp = primary.map((d: any) => receivedTimestamp(d.data()))
+            .filter((stamp: number) => isReceivedAfterDispatch(stamp, requiredAfter));
+        const receivedAt = oldStamp.length ? Math.min(...oldStamp) : Math.max(Date.now(), requiredAfter);
+        const original = primary.find((d: any) => isReceivedAfterDispatch(receivedTimestamp(d.data()), requiredAfter) &&
+            receivedTimestamp(d.data()) === receivedAt);
         const receivedBy = original?.data().receivedBy || buyer.id;
-        const traceStamp = (docs: any[]) => {
-            const stamped = docs.filter(d => receivedTimestamp(d.data())).sort((a, b) =>
+        const traceStamp = (docs: any[], dispatchedAt: number) => {
+            const stamped = docs.filter(d => isReceivedAfterDispatch(receivedTimestamp(d.data()), dispatchedAt)).sort((a, b) =>
                 receivedTimestamp(a.data()) - receivedTimestamp(b.data()));
             return stamped.length ? { receivedAt: receivedTimestamp(stamped[0].data()),
                 receivedBy: stamped[0].data().receivedBy || buyer.id } : { receivedAt, receivedBy };
         };
-        const childStamps = new Map(children.map((id, i) => [id, traceStamp(traceSnaps[i].docs)]));
+        const childStamps = new Map(children.map((id, i) => [id, traceStamp(traceSnaps[i].docs, dispatchAtByChild.get(id)!)]));
 
         const offersSnap = await tx.get(farm.collection('sale_offers').where('buyerId', '==', buyer.id));
         const offers = offersSnap.docs.filter((d: any) => d.data().status === 'ACCEPTED' &&
             Array.isArray(d.data().batchIds) && d.data().batchIds.some((id: string) => children.includes(id)));
         const planned: any[] = [];
         if (offers.length) {
-            const unpack = (snap: any) => snap.docs.map((d: any) => ({ ...d.data(), id: d.id }));
-            const batchIds = [...new Set<string>(offers.flatMap((d: any) => d.data().batchIds))];
-            const chunks = <T,>(items: T[], size: number): T[][] =>
-                Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
-            const qualitySnaps = await Promise.all(chunks(batchIds, 10).flatMap(ids =>
-                ['rcn_quality_batches', 'kernel_quality_batches'].map(name =>
-                    tx.get(farm.collection(name).where('batchNumber', 'in', ids)))));
-            const quality = qualitySnaps.flatMap(unpack);
-            const qualityIds = [...new Set<string | number>(quality.flatMap((q: any) => {
-                const n = Number(q.id);
-                return Number.isSafeInteger(n) && String(n) === q.id ? [q.id, n] : [q.id];
-            }))];
-            const moveSnaps = await Promise.all(chunks(qualityIds, 10).map(ids =>
-                tx.get(farm.collection('location_moves').where('batchId', 'in', ids))));
-            const moves = moveSnaps.flatMap(unpack);
             for (const doc of offers) {
                 const offer = doc.data(), saleId = offer.offerId || doc.id;
                 if (!isDispatched(offer.batchIds, moves, quality)) continue;
@@ -93,14 +97,14 @@ export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, u
         // Firestore transactions require every read before the first write.
         let changed = false;
         for (const doc of masterDocs) {
-            if (!receivedTimestamp(doc.data())) {
+            if (!isReceivedAfterDispatch(receivedTimestamp(doc.data()), requiredAfter)) {
                 tx.update(doc.ref, { receivedAt, receivedBy });
                 changed = true;
             }
         }
         for (let i = 0; i < traceSnaps.length; i++) {
             for (const doc of traceSnaps[i].docs) {
-                if (!receivedTimestamp(doc.data())) {
+                if (!isReceivedAfterDispatch(receivedTimestamp(doc.data()), dispatchAtByChild.get(children[i])!)) {
                     tx.update(doc.ref, childStamps.get(children[i]));
                     changed = true;
                 }

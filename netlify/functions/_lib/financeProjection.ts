@@ -6,12 +6,30 @@ export function isSimulation(record: any): boolean {
         String(record?.environment || '').toUpperCase() === 'SIMULATION' ||
         /^SIM(?:\s|[-_]|$)/i.test(String(record?.buyerName || ''));
 }
+export function eventTimestamp(value: any): number {
+    if (value == null || value === '') return 0;
+    if (typeof value?.toMillis === 'function') return Number(value.toMillis()) || 0;
+    if (typeof value?.toDate === 'function') return Number(value.toDate()?.getTime()) || 0;
+    if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+    const numeric = Number(value);
+    if (Number.isFinite(numeric)) return numeric > 0 ? numeric : 0;
+    const parsed = Date.parse(String(value));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+export function dispatchMoveForBatch(batchNumber: string, moves: any[], quality: any[]): any | null {
+    const batch = quality.find(item => String(item.batchNumber) === String(batchNumber));
+    if (!batch) return null;
+    return moves
+        .filter(move => String(move.batchId) === String(batch.id) && !move.toCode &&
+            String(move.reason || '').startsWith('Dispatch → out'))
+        .sort((a, b) => eventTimestamp(b.movedAt) - eventTimestamp(a.movedAt))[0] || null;
+}
+export function isReceivedAfterDispatch(receivedAt: any, dispatchedAt: any): boolean {
+    const received = eventTimestamp(receivedAt), dispatched = eventTimestamp(dispatchedAt);
+    return received > 0 && dispatched > 0 && received >= dispatched;
+}
 export function isDispatched(batchIds: string[], moves: any[], quality: any[]): boolean {
-    return batchIds.length > 0 && batchIds.every(id => {
-        const q = quality.find(x => x.batchNumber === id);
-        return q && moves.some(m => String(m.batchId) === String(q.id) &&
-            !m.toCode && String(m.reason || '').startsWith('Dispatch → out'));
-    });
+    return batchIds.length > 0 && batchIds.every(id => Boolean(dispatchMoveForBatch(id, moves, quality)));
 }
 
 // Overdue begins on the calendar day after the agreed due date.
@@ -31,7 +49,7 @@ export function saleProjection(offer: any, batches: any[], records: any[], reven
     const invoice = !!invoiceNumber;
     const batchKeys = new Set(quality.filter(q => batches.some(b => b.batchId === q.batchNumber)).map(q => String(q.id)));
     const dispatch = moves.filter(m => batchKeys.has(String(m.batchId)) && !m.toCode &&
-        String(m.reason || '').startsWith('Dispatch → out')).sort((a,b) => b.movedAt - a.movedAt)[0];
+        String(m.reason || '').startsWith('Dispatch → out')).sort((a,b) => eventTimestamp(b.movedAt) - eventTimestamp(a.movedAt))[0];
     // A multi-lot offer is dispatched only after every batch has an outbound confirmation.
     const dispatched = isDispatched(batches.map(b => b.batchId), moves, quality);
     const reversedDeliveries = new Set(events.filter(e => e.kind === 'DELIVERY_REVERSAL').map(e => e.reversesId));
