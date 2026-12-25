@@ -252,14 +252,27 @@ const Dashboard: React.FC = () => {
                     farmSummary = await getMockData('getFarmSummary');
                     blocksData = await getMockData('getBlocks');
                     tasksData = await getMockData('getTasks');
-                    revenuesData = await getMockData('getRevenueSummary');
-                    expensesData = await getMockData('getExpenseSummary');
+                    if (showFinancials) {
+                        [revenuesData, expensesData] = await Promise.all([
+                            getMockData('getRevenueSummary'), getMockData('getExpenseSummary'),
+                        ]);
+                    } else {
+                        revenuesData = { revenues: [] };
+                        expensesData = { expenses: [] };
+                    }
                 } else {
                     farmSummary = await callApi('farmData', { action: 'getFarmSummary', farmId: '1' });
                     blocksData = await callApi('farmData', { action: 'getBlocks', farmId: '1' });
                     tasksData = await callApi('farmData', { action: 'getTasks', farmId: '1' });
-                    revenuesData = await callApi('farmData', { action: 'getRevenueSummary', farmId: '1' });
-                    expensesData = await callApi('farmData', { action: 'getExpenseSummary', farmId: '1' });
+                    if (showFinancials) {
+                        [revenuesData, expensesData] = await Promise.all([
+                            callApi('farmData', { action: 'getRevenueSummary', farmId: '1' }),
+                            callApi('farmData', { action: 'getExpenseSummary', farmId: '1' }),
+                        ]);
+                    } else {
+                        revenuesData = { revenues: [] };
+                        expensesData = { expenses: [] };
+                    }
                 }
                 setFarmData(farmSummary);
                 setBlocks(blocksData.blocks || []);

@@ -1,6 +1,6 @@
 export type FinanceProfile = { role?: string; businessRoles?: unknown; isActive?: boolean };
-import { normalizeBusinessRoles } from './roles.cjs';
-export { normalizeBusinessRoles };
+import { normalizeBusinessRoles, canReadFinancialSummaries } from './roles.cjs';
+export { normalizeBusinessRoles, canReadFinancialSummaries };
 export function businessRoles(value: unknown): string[] {
     return normalizeBusinessRoles(value);
 }

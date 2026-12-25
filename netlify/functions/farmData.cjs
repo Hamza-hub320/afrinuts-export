@@ -1,4 +1,5 @@
 const admin = require('firebase-admin');
+const { canReadFinancialSummaries } = require('./_lib/roles.cjs');
 
 // Initialize Firebase Admin only once
 if (!admin.apps.length) {
@@ -108,10 +109,7 @@ exports.handler = async (event, context) => {
         const isInternalRole = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER'].includes(userRole);
         const canReadInvestorMonitoring = userRole === 'INVESTOR' && investorTier === 'NDA_SIGNED';
         const canReadInvestorPortalData = isInternalRole || (userRole === 'INVESTOR' && (investorTier === 'NDA_SIGNED' || investorTier === 'INVESTED'));
-        const storedBusinessRoles = Array.isArray(userData.businessRoles) ? userData.businessRoles : typeof userData.businessRoles === 'string' ? userData.businessRoles.split(',') : [];
-        const financeRoles = storedBusinessRoles.map(role => String(role).trim().toUpperCase().replace(/[ -]+/g, '_'));
-        const financeCapacity = ['OWNER', 'CEO'].includes(userRole) ? 'CEO' : userRole === 'MANAGER' && financeRoles.includes('CFO') ? 'CFO' : null;
-        const canReadFinancialSummaries = financeCapacity !== null;
+        const canReadSummaries = canReadFinancialSummaries(userData);
 
         // Farm summary is available to internal roles and NDA-signed or invested investors.
         if (action === 'getFarmSummary' && canReadInvestorPortalData) {
@@ -198,7 +196,7 @@ exports.handler = async (event, context) => {
         }
 
         // Revenue Summary - accessible by internal roles and NDA-signed or invested investors.
-        if (action === 'getRevenueSummary' && canReadFinancialSummaries) {
+        if (action === 'getRevenueSummary' && canReadSummaries) {
             const revenuesSnapshot = await db.collection('farms').doc(actorFarmId).collection('revenues').get();
             const revenues = [];
             revenuesSnapshot.forEach(doc => revenues.push({ id: doc.id, ...doc.data() }));
@@ -213,7 +211,7 @@ exports.handler = async (event, context) => {
         }
 
         // Expense Summary - accessible by internal roles and NDA-signed or invested investors.
-        if (action === 'getExpenseSummary' && canReadFinancialSummaries) {
+        if (action === 'getExpenseSummary' && canReadSummaries) {
             const expensesSnapshot = await db.collection('farms').doc(actorFarmId).collection('expenses').get();
             const expenses = [];
             expensesSnapshot.forEach(doc => expenses.push({ id: doc.id, ...doc.data() }));
