@@ -1,6 +1,7 @@
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { authenticate, hasRole, sameFarm } from './_lib/auth';
 
 if (!getApps().length) {
     initializeApp({
@@ -35,7 +36,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         const { action, farmId, blockId, expenseId, taskId } = params;
-        const fid = farmId || '1';
+        const gate = await authenticate(event);
+        if (gate.ok === false) return { statusCode: gate.statusCode, headers, body: JSON.stringify({ error: gate.error }) };
+        if (!hasRole(gate.actor, ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'])) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+        if (!sameFarm(gate.actor, farmId)) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+        const fid = gate.actor.farmId;
         let allPhotos: any[] = [];
 
         if (action === 'getPhotos') {

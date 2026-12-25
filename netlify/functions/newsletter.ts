@@ -1,6 +1,7 @@
 import type { Handler, HandlerEvent } from '@netlify/functions';
 
 export const handler: Handler = async (event: HandlerEvent) => {
+    // Public door accepts email subscriptions only; duplicate addresses get the same response.
     const headers = {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Headers': 'Content-Type',
@@ -65,9 +66,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
             // Check if already subscribed
             if (response.status === 400 && JSON.stringify(data).includes('already')) {
                 return {
-                    statusCode: 409,
+                    statusCode: 200,
                     headers,
-                    body: JSON.stringify({ error: 'ALREADY_SUBSCRIBED' }),
+                    body: JSON.stringify({ message: 'SUBSCRIBE_SUCCESS' }),
                 };
             }
             return {

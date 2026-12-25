@@ -1,6 +1,7 @@
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { authenticate } from './_lib/auth';
 
 if (!getApps().length) {
     initializeApp({
@@ -28,9 +29,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
     try {
         const { password } = JSON.parse(event.body || '{}');
 
-        const authHeader = event.headers.authorization || '';
-        const token = authHeader.replace('Bearer ', '');
-        const decoded = await auth.verifyIdToken(token);
+        const gate = await authenticate(event);
+        if (!gate.ok) return { statusCode: gate.statusCode, headers, body: JSON.stringify({ error: gate.error }) };
+        const decoded = gate.actor.token;
+        const authTime = Number(decoded.auth_time || 0);
+        if (!authTime || Date.now() / 1000 - authTime > 10 * 60) return { statusCode: 401, headers, body: JSON.stringify({ error: 'recent_auth_required' }) };
 
         if (!password || password.length < 6) {
             return {

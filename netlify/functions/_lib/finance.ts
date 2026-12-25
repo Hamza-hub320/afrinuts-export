@@ -1,7 +1,8 @@
 export type FinanceProfile = { role?: string; businessRoles?: unknown; isActive?: boolean };
+import { normalizeBusinessRoles } from './roles.cjs';
+export { normalizeBusinessRoles };
 export function businessRoles(value: unknown): string[] {
-    const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-    return items.filter((x): x is string => typeof x === 'string').map(x => x.trim().toUpperCase());
+    return normalizeBusinessRoles(value);
 }
 export function financeCapacity(user: FinanceProfile | null | undefined): 'CEO' | 'CFO' | 'COMMERCIAL_DIRECTOR' | null {
     if (!user || user.isActive === false) return null;

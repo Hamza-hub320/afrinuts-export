@@ -20,6 +20,7 @@ const reply = (statusCode: number, error?: string) => ({
     body: JSON.stringify(error ? { error } : { ok: true }),
 });
 export const handler: Handler = async event => {
+    // Service-to-service door: accepts only a verified OIDC identity from the configured dispatch service.
     if (event.httpMethod !== 'POST') return reply(405, 'method');
     try {
         const token = (event.headers.authorization || event.headers.Authorization || '').replace(/^Bearer /, '');

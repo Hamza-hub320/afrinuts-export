@@ -145,7 +145,7 @@ const Integrity: React.FC = () => {
             const response = await fetch('/.netlify/functions/manageUsers', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ action: 'listUsers' }),
+                body: JSON.stringify({ action: 'listEligibleOwners' }),
             });
             const usersData = await response.json();
             if (!response.ok || !Array.isArray(usersData.users)) throw new Error(usersData.error || 'Could not load eligible owners.');

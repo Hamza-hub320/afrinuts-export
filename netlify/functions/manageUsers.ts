@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { authenticate, normalizeBusinessRoles } from './_lib/auth';
 
 // Initialize Firebase Admin (only once)
 if (!getApps().length) {
@@ -19,10 +20,8 @@ const db = getFirestore();
 
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'] as const;
 type InvestorTier = typeof INVESTOR_TIERS[number];
-const normalizeBusinessRoles = (value: unknown): string[] => {
-    const entries = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-    return [...new Set(entries.map((entry: unknown) => String(entry).trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
-};
+const LOGIN_ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER', 'WORKER', 'INVESTOR', 'SUPERVISOR', 'OPERATOR', 'FORKLIFT_OPERATOR'];
+const BUSINESS_ROLES = ['CFO', 'COO', 'NDC_MANAGER', 'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'HR', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR'];
 
 export const handler: Handler = async (event: HandlerEvent) => {
     const headers = {
@@ -38,13 +37,13 @@ export const handler: Handler = async (event: HandlerEvent) => {
     try {
         const {action, uid, role} = JSON.parse(event.body || '{}');
 
-        // Verify auth token
-        const authHeader = event.headers.authorization || '';
-        const token = authHeader.replace('Bearer ', '');
-        const decoded = await auth.verifyIdToken(token);
+        const gate = await authenticate(event);
+        if (gate.ok === false) return { statusCode: gate.statusCode, headers, body: JSON.stringify({ error: gate.error }) };
+        if (gate.actor.farmId !== '1') return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+        const decoded = { uid: gate.actor.uid };
 
-        // listUsers — no role check (route already protected)
         if (action === 'listUsers') {
+            if (gate.actor.role !== 'OWNER') return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             const firestoreSnapshot = await db.collection('users').get();
 
             const firestoreUsers = firestoreSnapshot.docs.map(doc => {
@@ -53,8 +52,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     uid: doc.id,
                     email: data.email || '',
                     displayName: data.name || data.displayName || '',
-                    role: data.role || 'INVESTOR',
-                    businessRoles: Array.isArray(data.businessRoles) ? data.businessRoles : [],
+                    role: data.role || '',
+                    businessRoles: normalizeBusinessRoles(data.businessRoles),
                     investorTier: data.investorTier ?? null,
                     disabled: data.isActive === false,
                     lastSignIn: data.lastLoginAt || null,
@@ -74,11 +73,20 @@ export const handler: Handler = async (event: HandlerEvent) => {
             };
         }
 
+        if (action === 'listEligibleOwners') {
+            const allowed = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER'];
+            if (!['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'].includes(gate.actor.role)) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            const snapshot = await db.collection('users').get();
+            const users = snapshot.docs.filter(doc => allowed.includes(doc.data().role) && doc.data().isActive !== false)
+                .map(doc => ({ uid: doc.id, displayName: doc.data().name || doc.data().displayName || '', role: doc.data().role }));
+            return { statusCode: 200, headers, body: JSON.stringify({ users }) };
+        }
+
         // Protected actions — require OWNER role from Firestore
         const userDoc = await db.collection('users').doc(decoded.uid).get();
         const userRole = userDoc.exists ? userDoc.data()?.role : null;
 
-        if (userRole !== 'OWNER') {
+        if (userRole !== 'OWNER' || gate.actor.role !== 'OWNER') {
             return {statusCode: 403, headers, body: JSON.stringify({error: 'Only owners can manage users'})};
         }
 
@@ -146,9 +154,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'setRole' && uid && role) {
+            if (!LOGIN_ROLES.includes(role)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid role' }) };
+            if (uid === decoded.uid && role !== 'OWNER') return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot demote yourself' }) };
             const targetDoc = await db.collection('users').doc(uid).get();
+            if (!targetDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'User not found' }) };
             const fromRole = targetDoc.exists ? (targetDoc.data()?.role ?? null) : null;
             const targetEmail = targetDoc.exists ? (targetDoc.data()?.email || '') : '';
+            if (fromRole === 'OWNER' && role !== 'OWNER') {
+                const owners = await db.collection('users').where('role', '==', 'OWNER').get();
+                if (owners.docs.filter(doc => doc.data().isActive !== false).length <= 1) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot demote the last active owner' }) };
+            }
 
             await db.collection('users').doc(uid).update({role});
             await recordAdminEvent({
@@ -169,7 +184,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
             }
             const targetData = targetDoc.data() || {};
             const businessRoles = normalizeBusinessRoles(requestBody.businessRoles);
-            const fromBusinessRoles = Array.isArray(targetData.businessRoles) ? targetData.businessRoles : [];
+            if (businessRoles.some(value => !BUSINESS_ROLES.includes(value))) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid business role' }) };
+            const fromBusinessRoles = normalizeBusinessRoles(targetData.businessRoles);
             await db.collection('users').doc(uid).update({businessRoles});
             await recordAdminEvent({
                 type: 'BUSINESS_ROLES_CHANGED',
@@ -183,8 +199,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
         if (action === 'disableUser' && uid) {
             const {reason} = JSON.parse(event.body || '{}');
             const targetDoc = await db.collection('users').doc(uid).get();
+            if (!targetDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'User not found' }) };
+            if (uid === decoded.uid) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot disable yourself' }) };
+            if (targetDoc.data()?.role === 'OWNER') {
+                const owners = await db.collection('users').where('role', '==', 'OWNER').get();
+                if (owners.docs.filter(doc => doc.data().isActive !== false && doc.id !== uid).length === 0) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot disable the last active owner' }) };
+            }
             const targetEmail = targetDoc.exists ? (targetDoc.data()?.email || '') : '';
 
+            await auth.updateUser(uid, { disabled: true });
+            await auth.revokeRefreshTokens(uid);
             await db.collection('users').doc(uid).update({isActive: false});
             await recordAdminEvent({
                 type: 'ACCOUNT_DISABLED',
@@ -197,8 +221,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
         if (action === 'enableUser' && uid) {
             const targetDoc = await db.collection('users').doc(uid).get();
+            if (!targetDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'User not found' }) };
             const targetEmail = targetDoc.exists ? (targetDoc.data()?.email || '') : '';
 
+            await auth.updateUser(uid, { disabled: false });
+            await auth.revokeRefreshTokens(uid);
             await db.collection('users').doc(uid).update({isActive: true});
             await recordAdminEvent({
                 type: 'ACCOUNT_ENABLED',
@@ -211,6 +238,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         if (action === 'createUser') {
             const {email: newEmail, role: newRole, investorTier: requestedInvestorTier, businessRoles: requestedBusinessRoles} = JSON.parse(event.body || '{}');
             const businessRoles = normalizeBusinessRoles(requestedBusinessRoles);
+            if (businessRoles.some(value => !BUSINESS_ROLES.includes(value))) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid business role' }) };
             if (!newEmail || !newRole) {
                 return {statusCode: 400, headers, body: JSON.stringify({error: 'email and role required'})};
             }
@@ -220,8 +248,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const tierToStore: InvestorTier | null = newRole === 'INVESTOR'
                 ? (requestedInvestorTier || 'NDA_SIGNED')
                 : null;
-            const ALLOWED_ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER', 'WORKER', 'INVESTOR'];
-            if (!ALLOWED_ROLES.includes(newRole)) {
+            if (!LOGIN_ROLES.includes(newRole)) {
                 return {statusCode: 400, headers, body: JSON.stringify({error: `Invalid role: ${newRole}`})};
             }
 
@@ -234,52 +261,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
             }
 
-            if (existingUser) {
-                const uidToUse = existingUser.uid;
-                const targetDoc = await db.collection('users').doc(uidToUse).get();
-                const fromRole = targetDoc.exists ? (targetDoc.data()?.role ?? null) : null;
-
-                if (targetDoc.exists && fromRole === newRole && requestedBusinessRoles == null) {
-                    return {
-                        statusCode: 200,
-                        headers,
-                        body: JSON.stringify({
-                            success: true,
-                            uid: uidToUse,
-                            email: newEmail,
-                            role: newRole,
-                            existed: true
-                        }),
-                    };
-                }
-
-                await db.collection('users').doc(uidToUse).set(
-                    {
-                        role: newRole,
-                        isActive: true,
-                        email: newEmail,
-                        farmId: '1',
-                        investorTier: tierToStore,
-                        ...(requestedBusinessRoles != null && {businessRoles}),
-                        ...(targetDoc.exists ? {} : {createdAt: Date.now()}),
-                    },
-                    {merge: true}
-                );
-                if (fromRole !== newRole) {
-                    await recordAdminEvent({
-                        type: 'ROLE_CHANGED',
-                        targetUid: uidToUse,
-                        targetEmail: newEmail,
-                        fromRole,
-                        toRole: newRole,
-                    });
-                }
-                return {
-                    statusCode: 200,
-                    headers,
-                    body: JSON.stringify({success: true, uid: uidToUse, email: newEmail, role: newRole, existed: true}),
-                };
-            }
+            if (existingUser) return { statusCode: 409, headers, body: JSON.stringify({ error: 'Auth account already exists; use enableUser or review the existing record' }) };
 
             const createdUser = await auth.createUser({email: newEmail});
             await db.collection('users').doc(createdUser.uid).set({

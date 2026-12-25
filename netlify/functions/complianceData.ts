@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from '@netlify/functions';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentData, type DocumentSnapshot, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase-admin/firestore';
+import { authenticate, hasRole } from './_lib/auth';
 
 if (!getApps().length) {
     initializeApp({
@@ -245,25 +246,13 @@ async function addValidatorNames<T extends { validatedBy: unknown }>(records: T[
 }
 
 async function authorize(event: HandlerEvent): Promise<AuthResult> {
-    const authorization = event.headers.authorization || event.headers.Authorization || '';
-    const match = authorization.match(/^Bearer\s+(.+)$/i);
-    if (!match) return { ok: false, statusCode: 401, error: 'unauthorized' };
-
-    let actorUid: string;
-    try {
-        const decoded = await auth.verifyIdToken(match[1].trim());
-        actorUid = decoded.uid;
-    } catch {
-        return { ok: false, statusCode: 401, error: 'unauthorized' };
-    }
-
-    const actorDoc = await db.collection('users').doc(actorUid).get();
-    const actorRole = actorDoc.exists ? actorDoc.data()?.role : null;
-    if (typeof actorRole !== 'string' || !INTERNAL_ROLES.has(actorRole)) {
+    const gate = await authenticate(event);
+    if (gate.ok === false) return { ok: false, statusCode: gate.statusCode, error: gate.error };
+    if (gate.actor.farmId !== FARM_ID) return { ok: false, statusCode: 403, error: 'not_authorized' };
+    if (!hasRole(gate.actor, [...INTERNAL_ROLES])) {
         return { ok: false, statusCode: 403, error: 'not_authorized' };
     }
-
-    return { ok: true, actorUid, actorRole };
+    return { ok: true, actorUid: gate.actor.uid, actorRole: gate.actor.role };
 }
 
 function unvalidatedQueueRows(
@@ -312,7 +301,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         const gate = await authorize(event);
-        if (!gate.ok) {
+        if (gate.ok === false) {
             return { statusCode: gate.statusCode, headers, body: JSON.stringify({ error: gate.error }) };
         }
 

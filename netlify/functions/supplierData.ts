@@ -4,6 +4,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { recomputeAndWriteCurrent } from './_lib/currentTrust';
 import { getAuth } from 'firebase-admin/auth';
+import { authenticate, hasRole, sameFarm } from './_lib/auth';
 
 if (!getApps().length) {
     initializeApp({
@@ -119,7 +120,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         const { action, farmId, supplierId } = params;
-        const fid = farmId || '1';
+        const gate = await authenticate(event);
+        if (gate.ok === false) return { statusCode: gate.statusCode, headers, body: JSON.stringify({ error: gate.error }) };
+        if (!sameFarm(gate.actor, farmId)) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+        const fid = gate.actor.farmId;
+        const financeActions = ['getAllRevenues', 'getSupplierFinancials'];
+        const writeActions = ['validateEvidence', 'resolveDispute', 'logSupportAction', 'updateInspectionActionDone', 'updateInspectionActionOwner', 'saveScoreSnapshot', 'updateSupportActionStatus'];
+        const allowed = financeActions.includes(action) ? ['CEO', 'CFO'].includes(gate.actor.capacity || '')
+            : writeActions.includes(action) ? hasRole(gate.actor, ['OWNER', 'CEO', 'MANAGER'])
+                : hasRole(gate.actor, ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
+        if (!allowed) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
 
         // ============================================================
         // Part D (b1) — Manager+ token gate for supplier writes.
@@ -413,17 +423,23 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 ...doc.data(),
             }));
 
+            const mayReadFinance = ['CEO', 'CFO'].includes(gate.actor.capacity || '');
+            const visibleBatch = mayReadFinance ? batch : Object.fromEntries(Object.entries(batch).filter(([key]) => !/(financial|revenue|expense|cost|price|amount|payment|invoice|total)/i.test(key)));
+            const visibleSupplier = supplier && !mayReadFinance
+                ? Object.fromEntries(Object.entries(supplier).filter(([key]) => !/(financial|revenue|expense|cost|price|amount|payment|invoice|total)/i.test(key)))
+                : supplier;
+
             return {
                 statusCode: 200,
                 headers,
-                body: JSON.stringify({ batch, supplier, expenses, revenues, traceability }),
+                body: JSON.stringify({ batch: visibleBatch, supplier: visibleSupplier, expenses: mayReadFinance ? expenses : [], revenues: mayReadFinance ? revenues : [], traceability }),
             };
         }
 
         if (action === 'validateEvidence') {
             // Part D (b1) — token verification + Manager+ gate.
             const gate = await requireManagerPlus();
-            if (!gate.ok) return gate.response;
+            if (gate.ok === false) return gate.response;
 
             const {collection, docId} = params;
             // `userId` from params is no longer trusted — actor is the
@@ -527,7 +543,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     supportType,
                     notes: notes || '',
                     assignedTo: assignedTo || '',
-                    givenBy: givenBy || 'unknown',
+                    givenBy: gate.actor.data.name || gate.actor.data.displayName || gate.actor.uid,
                     givenAt: Date.now(),
                     status: 'OPEN',
                     baselineMetricLabel,
@@ -547,7 +563,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         if (action === 'resolveDispute') {
             // Part D (b1) — token verification + Manager+ gate.
             const gate = await requireManagerPlus();
-            if (!gate.ok) return gate.response;
+            if (gate.ok === false) return gate.response;
 
             const { disputeId, resolution, originalValue, correctedValue } = params;
             // `reviewedBy` from params is no longer trusted — actor is the
@@ -722,7 +738,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             await actionRef.update({
                 status: 'DONE',
                 closedAt: Date.now(),
-                closedBy: closedBy || 'portal-user',
+                closedBy: gate.actor.data.name || gate.actor.data.displayName || gate.actor.uid,
                 reInspectionId,
                 reInspectionNumericId: typeof reInsp.id === 'number' ? reInsp.id : null,
             });
@@ -912,100 +928,6 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     supportActions: allSupportActions,
                 }),
             };
-        }
-
-        // Add to params destructuring: action, farmId, supplierId, supportActionData, supportActionId, newStatus
-
-        if (action === 'logSupportAction') {
-            const { supportActionData } = params;
-
-            if (!supportActionData) {
-                return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing supportActionData' }) };
-            }
-
-            const {
-                supplierId: supId,
-                weakness,
-                supportType,
-                notes,
-                assignedTo,
-                givenBy,
-                baselineMetricLabel,
-                baselineValue,
-                scoringVersion,
-            } = supportActionData;
-
-            // NEW: Guard against out-of-bounds shares
-            if (
-                baselineMetricLabel?.endsWith('share') &&
-                (baselineValue < 0 || baselineValue > 100)
-            ) {
-                return {
-                    statusCode: 400,
-                    headers,
-                    body: JSON.stringify({ error: `Invalid baselineValue for share metric: ${baselineValue}` })
-                };
-            }
-
-            const ref = await db
-                .collection('farms').doc(fid)
-                .collection('supplier_support_actions')
-                .add({
-                    supplierId: supId,
-                    weakness,
-                    supportType,
-                    notes: notes || '',
-                    assignedTo: assignedTo || '',
-                    givenBy: givenBy || 'unknown',
-                    givenAt: Date.now(),
-                    status: 'OPEN',
-                    baselineMetricLabel,
-                    baselineValue,
-                    scoringVersion,
-                    createdAt: Date.now(),
-                    updatedAt: Date.now(),
-                });
-
-            return {
-                statusCode: 200,
-                headers,
-                body: JSON.stringify({ success: true, id: ref.id }),
-            };
-        }
-
-        if (action === 'updateSupportActionStatus') {
-            const { supportActionId, newStatus } = params;
-
-            if (!supportActionId || !['OPEN', 'DONE'].includes(newStatus)) {
-                return {
-                    statusCode: 400,
-                    headers,
-                    body: JSON.stringify({ error: 'Missing supportActionId or invalid newStatus' })
-                };
-            }
-
-            await db
-                .collection('farms').doc(fid)
-                .collection('supplier_support_actions')
-                .doc(supportActionId)
-                .update({
-                    status: newStatus,
-                    updatedAt: Date.now(),
-                });
-
-            return {
-                statusCode: 200,
-                headers,
-                body: JSON.stringify({ success: true }),
-            };
-        }
-
-        if (action === 'updateSupportActionStatus') {
-            await db.collection('farms').doc(fid).collection('supplier_support_actions').doc(supportActionId).update({
-                status: newStatus,
-                updatedAt: Date.now(),
-            });
-            return { statusCode: 200, headers, body: JSON.stringify({ success: true }) };
         }
 
         return {

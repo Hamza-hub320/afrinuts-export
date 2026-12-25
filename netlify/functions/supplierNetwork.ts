@@ -1,6 +1,7 @@
 import { isCancelledBatch } from './_lib/cancelledBatch';
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { db } from './_lib/firebase';
+import { authenticate, hasRole, sameFarm } from './_lib/auth';
 import { detectVisibleOpportunities, SupportAction, computeBatchStats } from './_lib/developmentRules';
 import {
     computeTrustScoreServer,
@@ -30,7 +31,14 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         const {action, farmId} = params;
-        const fid = farmId || '1';
+        const gate = await authenticate(event);
+        if (gate.ok === false) return { statusCode: gate.statusCode, headers: corsHeaders, body: JSON.stringify({ error: gate.error }) };
+        if (!sameFarm(gate.actor, farmId)) return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'not_authorized' }) };
+        const readRoles = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER'];
+        const writeRoles = ['OWNER', 'CEO', 'MANAGER'];
+        if (['exportSuppliers', 'recalculateTrustBatch'].includes(action) ? !hasRole(gate.actor, writeRoles) : !hasRole(gate.actor, readRoles))
+            return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: 'not_authorized' }) };
+        const fid = gate.actor.farmId;
 
         if (action === 'getSupplierNetworkSummary') {
             const summary = await buildNetworkSummary(fid);
@@ -123,7 +131,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             // returns 500 and the client sees no CSV. No unlogged export.
             await db.collection('portal_export_log').add({
                 farmId: fid,
-                exportedBy: String(exportedBy || ''),
+                exportedBy: gate.actor.data.name || gate.actor.data.displayName || gate.actor.uid,
                 exportedAt: Date.now(),
                 filters: {search: String(search), type: String(type), sort: String(sort)},
                 rowCount: rows.length,

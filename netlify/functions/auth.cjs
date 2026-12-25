@@ -1,4 +1,5 @@
 const admin = require('firebase-admin');
+const { normalizeBusinessRoles } = require('./_lib/roles.cjs');
 
 // Initialize Firebase Admin only once
 if (!admin.apps.length) {
@@ -91,7 +92,11 @@ exports.handler = async (event, context) => {
             // Fetch user role from Firestore
             const db = admin.firestore();
             const userDoc = await db.collection('users').doc(decodedToken.uid).get();
+            if (!userDoc.exists) return { statusCode: 401, headers, body: JSON.stringify({ success: false, error: 'Account is not provisioned' }) };
             const userData = userDoc.data() || {};
+            if (typeof userData.role !== 'string' || !userData.role || (userData.role === 'INVESTOR' && !userData.investorTier)) {
+                return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Account is not provisioned' }) };
+            }
 
             // DECISION (a1) — verify is the session-restore check.
             // Return from userData (Firestore doc) + userRecord (Auth user).
@@ -114,7 +119,7 @@ exports.handler = async (event, context) => {
                         uid: userRecord.uid,
                         email: userRecord.email || '',
                         role: userData.role || 'INVESTOR',
-                        businessRoles: Array.isArray(userData.businessRoles) ? userData.businessRoles : [],
+                        businessRoles: normalizeBusinessRoles(userData.businessRoles),
                         investorTier: userData.investorTier || null,
                         name: userData.name || '',
                         lastLoginAt: userData.lastLoginAt || null,
@@ -164,7 +169,11 @@ exports.handler = async (event, context) => {
             const db = admin.firestore();
             const userRef = db.collection('users').doc(data.localId);
             const userDoc = await userRef.get();
+            if (!userDoc.exists) return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Account is not provisioned' }) };
             const userData = userDoc.data() || {};
+            if (typeof userData.role !== 'string' || !userData.role || (userData.role === 'INVESTOR' && !userData.investorTier)) {
+                return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Account is not provisioned' }) };
+            }
 
             // DECISION (a1) — refuse signin for disabled accounts BEFORE
             // the login-tracking write. Do not stamp lastLoginAt on a
@@ -213,8 +222,8 @@ exports.handler = async (event, context) => {
                     user: {
                         uid: data.localId,
                         email: data.email,
-                        role: updatedData.role || 'INVESTOR',
-                        businessRoles: Array.isArray(updatedData.businessRoles) ? updatedData.businessRoles : [],
+                        role: updatedData.role || '',
+                        businessRoles: normalizeBusinessRoles(updatedData.businessRoles),
                         investorTier: updatedData.investorTier || null,
                         name: updatedData.name || '',
                         lastLoginAt: updatedData.lastLoginAt || null,

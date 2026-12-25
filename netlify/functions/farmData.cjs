@@ -27,13 +27,13 @@ exports.handler = async (event, context) => {
         return { statusCode: 204, headers, body: '' };
     }
 
-    // Public data that doesn't require authentication (for LiveFarmStats)
+    // Public homepage door: exposes aggregate farm counts only, never block records.
     const { action, farmId } = JSON.parse(event.body || '{}');
 
     // For public stats (no auth required)
     if (action === 'getPublicFarmStats') {
         try {
-            const blocksSnapshot = await db.collection('farms').doc(farmId || '1').collection('blocks').get();
+            const blocksSnapshot = await db.collection('farms').doc('1').collection('blocks').get();
 
             const blocks = [];
             blocksSnapshot.forEach(doc => blocks.push({ id: doc.id, ...doc.data() }));
@@ -55,7 +55,6 @@ exports.handler = async (event, context) => {
                 headers,
                 body: JSON.stringify({
                     success: true,
-                    blocks: blocks,
                     stats: {
                         totalBlocks: blocks.length,
                         seedlingBlocks: seedlingBlocks,
@@ -96,18 +95,28 @@ exports.handler = async (event, context) => {
     try {
         const decodedToken = await admin.auth().verifyIdToken(idToken);
         const userDoc = await db.collection('users').doc(decodedToken.uid).get();
+        if (!userDoc.exists || userDoc.data()?.isActive === false) {
+            return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'not_authorized' }) };
+        }
         const userData = userDoc.data() || {};
-        const userRole = userData.role || 'INVESTOR';
+        const userRole = userData.role || '';
+        const actorFarmId = String(userData.farmId ?? '1');
+        if (farmId && String(farmId) !== actorFarmId) {
+            return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'not_authorized' }) };
+        }
         const investorTier = userData.investorTier || null;
         const isInternalRole = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER'].includes(userRole);
         const canReadInvestorMonitoring = userRole === 'INVESTOR' && investorTier === 'NDA_SIGNED';
         const canReadInvestorPortalData = isInternalRole || (userRole === 'INVESTOR' && (investorTier === 'NDA_SIGNED' || investorTier === 'INVESTED'));
-        const canReadFinancialSummaries = userRole === 'OWNER' || userRole === 'CEO' || userRole === 'COMPLIANCE_OFFICER' || userRole === 'MANAGER' || (userRole === 'INVESTOR' && (investorTier === 'NDA_SIGNED' || investorTier === 'INVESTED'));
+        const storedBusinessRoles = Array.isArray(userData.businessRoles) ? userData.businessRoles : typeof userData.businessRoles === 'string' ? userData.businessRoles.split(',') : [];
+        const financeRoles = storedBusinessRoles.map(role => String(role).trim().toUpperCase().replace(/[ -]+/g, '_'));
+        const financeCapacity = ['OWNER', 'CEO'].includes(userRole) ? 'CEO' : userRole === 'MANAGER' && financeRoles.includes('CFO') ? 'CFO' : null;
+        const canReadFinancialSummaries = financeCapacity !== null;
 
         // Farm summary is available to internal roles and NDA-signed or invested investors.
         if (action === 'getFarmSummary' && canReadInvestorPortalData) {
-            const farmDoc = await db.collection('farms').doc(farmId || '1').get();
-            const blocksSnapshot = await db.collection('farms').doc(farmId || '1').collection('blocks').get();
+            const farmDoc = await db.collection('farms').doc(actorFarmId).get();
+            const blocksSnapshot = await db.collection('farms').doc(actorFarmId).collection('blocks').get();
 
             const blocks = [];
             blocksSnapshot.forEach(doc => blocks.push({ id: doc.id, ...doc.data() }));
@@ -136,7 +145,7 @@ exports.handler = async (event, context) => {
 
         // Get Tasks - accessible by internal roles and NDA-signed investors only.
         if (action === 'getTasks' && (isInternalRole || canReadInvestorMonitoring)) {
-            const tasksSnapshot = await db.collection('farms').doc(farmId || '1').collection('tasks').get();
+            const tasksSnapshot = await db.collection('farms').doc(actorFarmId).collection('tasks').get();
             const tasks = [];
             tasksSnapshot.forEach(doc => tasks.push({ id: doc.id, ...doc.data() }));
 
@@ -151,7 +160,7 @@ exports.handler = async (event, context) => {
         if (action === 'getAssignments' && (isInternalRole || canReadInvestorMonitoring)) {
             try {
                 const assignmentsSnapshot = await db.collection('farms')
-                    .doc(farmId || '1')
+                    .doc(actorFarmId)
                     .collection('task_assignments')
                     .orderBy('assignedAt', 'desc')
                     .get();
@@ -177,7 +186,7 @@ exports.handler = async (event, context) => {
 
         // Get Blocks - accessible by internal roles and NDA-signed or invested investors.
         if (action === 'getBlocks' && canReadInvestorPortalData) {
-            const blocksSnapshot = await db.collection('farms').doc(farmId || '1').collection('blocks').get();
+            const blocksSnapshot = await db.collection('farms').doc(actorFarmId).collection('blocks').get();
             const blocks = [];
             blocksSnapshot.forEach(doc => blocks.push({ id: doc.id, ...doc.data() }));
 
@@ -190,7 +199,7 @@ exports.handler = async (event, context) => {
 
         // Revenue Summary - accessible by internal roles and NDA-signed or invested investors.
         if (action === 'getRevenueSummary' && canReadFinancialSummaries) {
-            const revenuesSnapshot = await db.collection('farms').doc(farmId || '1').collection('revenues').get();
+            const revenuesSnapshot = await db.collection('farms').doc(actorFarmId).collection('revenues').get();
             const revenues = [];
             revenuesSnapshot.forEach(doc => revenues.push({ id: doc.id, ...doc.data() }));
 
@@ -205,7 +214,7 @@ exports.handler = async (event, context) => {
 
         // Expense Summary - accessible by internal roles and NDA-signed or invested investors.
         if (action === 'getExpenseSummary' && canReadFinancialSummaries) {
-            const expensesSnapshot = await db.collection('farms').doc(farmId || '1').collection('expenses').get();
+            const expensesSnapshot = await db.collection('farms').doc(actorFarmId).collection('expenses').get();
             const expenses = [];
             expensesSnapshot.forEach(doc => expenses.push({ id: doc.id, ...doc.data() }));
 

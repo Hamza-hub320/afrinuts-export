@@ -1,6 +1,7 @@
 import type { Handler, HandlerEvent } from '@netlify/functions';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { authenticate, hasRole, hasBusinessRole, normalizeBusinessRoles } from './_lib/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
 if (!getApps().length) {
@@ -87,8 +88,9 @@ function normalizeLeaveRequest(id: string, data: FirebaseFirestore.DocumentData)
 const normalizeWorkArea = (value: unknown) => value === 'NDC' ? 'NDC' : 'FIELD';
 
 async function findUsersByBusinessRole(role: string): Promise<Array<Record<string, any>>> {
-    const snapshot = await db.collection('users').where('businessRoles', 'array-contains', role).get();
-    return snapshot.docs.filter(doc => doc.data().isActive !== false).map(doc => ({ ...doc.data(), uid: doc.id }));
+    const snapshot = await db.collection('users').get();
+    return snapshot.docs.filter(doc => doc.data().isActive !== false && normalizeBusinessRoles(doc.data().businessRoles).includes(role))
+        .map(doc => ({ ...doc.data(), uid: doc.id, businessRoles: normalizeBusinessRoles(doc.data().businessRoles) }));
 }
 
 async function findUsersByRole(role: string): Promise<Array<Record<string, any>>> {
@@ -216,24 +218,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
     if (event.httpMethod !== 'POST') return response(405, { error: 'method_not_allowed' });
 
     try {
-        const authorization = event.headers.authorization || event.headers.Authorization || '';
-        const match = authorization.match(/^Bearer\s+(.+)$/i);
-        if (!match) return response(401, { error: 'unauthorized' });
-
-        let uid: string;
-        try {
-            uid = (await auth.verifyIdToken(match[1].trim())).uid;
-        } catch {
-            return response(401, { error: 'unauthorized' });
-        }
-
-        const actor = await db.collection('users').doc(uid).get();
-        const role = actor.exists ? actor.data()?.role : null;
-        const actorBusinessRoles = Array.isArray(actor.data()?.businessRoles) ? actor.data()?.businessRoles as string[] : [];
+        const gate = await authenticate(event);
+        if (gate.ok === false) return response(gate.statusCode, { error: gate.error });
+        if (gate.actor.farmId !== String(FARM_ID)) return response(403, { error: 'not_authorized' });
+        const uid = gate.actor.uid;
+        const role = gate.actor.role;
+        const actorBusinessRoles = gate.actor.businessRoles;
         const params = JSON.parse(event.body || '{}') as Record<string, any>;
         const action = params.action;
         const notificationActions = new Set(['getMyNotifications', 'markNotificationRead']);
-        const mayAddLeaveRequest = role === 'CEO' || role === 'OWNER' || actorBusinessRoles.includes('HR');
+        const mayAddLeaveRequest = hasRole(gate.actor, ['CEO', 'OWNER']) || hasBusinessRole(gate.actor, ['HR']);
         if (!notificationActions.has(action)
             && !(action === 'addLeaveRequest' && mayAddLeaveRequest)
             && (typeof role !== 'string' || !ALLOWED_ROLES.has(role))) {
@@ -482,7 +476,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 const requesterWorkArea = requester.workArea === 'NDC' ? 'NDC' : 'FIELD';
                 const requesterIsSeniorTeam = requester.isSeniorTeam === true;
                 const requesterRoleLower = String(requester.role || '').trim().toLocaleLowerCase();
-                const approverBusinessRoles = Array.isArray(actor.data()?.businessRoles) ? actor.data()?.businessRoles as string[] : [];
+                const approverBusinessRoles = normalizeBusinessRoles(gate.actor.data.businessRoles);
                 const workingDays = Math.max(0, Number(request.workingDays) || 0);
                 const seniorApprover = role === 'CEO' || role === 'OWNER';
                 if (requesterRoleLower === 'chief executive officer' && role !== 'OWNER') {

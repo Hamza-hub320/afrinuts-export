@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from '@netlify/functions';
 import { getAuth } from 'firebase-admin/auth';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { db } from './_lib/firebase';
+import { authenticate, hasRole, normalizeBusinessRoles } from './_lib/auth';
 
 const FARM_ID = '1';
 const INTERNAL_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
@@ -33,23 +34,13 @@ function parseHistory(value: unknown): any[] {
 }
 
 async function authorize(event: HandlerEvent): Promise<AuthResult> {
-    const authorization = event.headers.authorization || event.headers.Authorization || '';
-    const match = authorization.match(/^Bearer\s+(.+)$/i);
-    if (!match) return { ok: false, statusCode: 401, error: 'unauthorized' };
-
-    let actorUid: string;
-    try {
-        actorUid = (await getAuth().verifyIdToken(match[1].trim())).uid;
-    } catch {
-        return { ok: false, statusCode: 401, error: 'unauthorized' };
-    }
-
-    const actorDoc = await db.collection('users').doc(actorUid).get();
-    const actorRole = actorDoc.exists ? actorDoc.data()?.role : null;
-    if (typeof actorRole !== 'string' || !INTERNAL_ROLES.has(actorRole)) {
+    const gate = await authenticate(event);
+    if (gate.ok === false) return { ok: false, statusCode: gate.statusCode, error: gate.error };
+    if (gate.actor.farmId !== String(FARM_ID)) return { ok: false, statusCode: 403, error: 'not_authorized' };
+    if (!hasRole(gate.actor, [...INTERNAL_ROLES])) {
         return { ok: false, statusCode: 403, error: 'not_authorized' };
     }
-    return { ok: true, actorUid, actorRole };
+    return { ok: true, actorUid: gate.actor.uid, actorRole: gate.actor.role };
 }
 
 function mapFinding(doc: QueryDocumentSnapshot<DocumentData>): Record<string, any> {
@@ -105,7 +96,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
     try {
         const gate = await authorize(event);
-        if (!gate.ok) return response(gate.statusCode, { error: gate.error });
+        if (gate.ok === false) return response(gate.statusCode, { error: gate.error });
         const findingsRef = db.collection('farms').doc(FARM_ID).collection('integrity_findings');
         const action = params?.action;
 
@@ -151,9 +142,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             }
             const ownerData = ownerDoc.data() || {};
             const ownerName = String(ownerData.displayName || ownerData.name || '');
-            const ownerBusinessRoles = Array.isArray(ownerData.businessRoles)
-                ? ownerData.businessRoles.map((role: unknown) => String(role))
-                : [];
+            const ownerBusinessRoles = normalizeBusinessRoles(ownerData.businessRoles);
             if (!ownerDoc.exists || ownerBusinessRoles.length === 0) {
                 return response(400, { error: 'invalid_owner' });
             }

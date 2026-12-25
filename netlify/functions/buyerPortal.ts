@@ -2,7 +2,7 @@ import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { dispatchMoveForBatch, eventTimestamp, isDispatched, isReceivedAfterDispatch, isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
-import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays } from './_lib/finance';
+import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays, normalizeBusinessRoles } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
 import { isCancelledBatch } from './_lib/cancelledBatch';
@@ -11,6 +11,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
 import { buyerDocuments } from './_lib/traceDocuments';
+import { authenticate } from './_lib/auth';
 
 if (!getApps().length) {
     initializeApp({
@@ -51,6 +52,8 @@ interface BuyerRecord {
 }
 
 async function getBuyerRecord(fid: string, uid: string): Promise<BuyerRecord | null> {
+    const actor = await db.collection('users').doc(uid).get();
+    if (!actor.exists || actor.data()?.isActive === false) return null;
     let snapshot = await db.collection('farms').doc(fid).collection('buyers').where('uid', '==', uid).where('isActive', '==', true).limit(1).get();
 
     if (!snapshot.empty) {
@@ -68,13 +71,19 @@ async function getBuyerRecord(fid: string, uid: string): Promise<BuyerRecord | n
     try {
         const { getAuth } = await import('firebase-admin/auth');
         const userRecord = await getAuth().getUser(uid);
+        if (!userRecord.emailVerified) return null;
         const email = userRecord.email;
 
         if (email) {
-            snapshot = await db.collection('farms').doc(fid).collection('buyers').where('email', '==', email).where('isActive', '==', true).limit(1).get();
-            if (!snapshot.empty) {
-                const buyerDoc = snapshot.docs[0];
-                await buyerDoc.ref.update({ uid, lastLoginAt: new Date().toISOString() });
+            snapshot = await db.collection('farms').doc(fid).collection('buyers').where('email', '==', email).where('isActive', '==', true).get();
+            const claimable = snapshot.docs.filter(doc => !doc.data().uid);
+            if (claimable.length === 1) {
+                const buyerDoc = claimable[0];
+                await db.runTransaction(async tx => {
+                    const fresh = await tx.get(buyerDoc.ref);
+                    if (fresh.data()?.uid || fresh.data()?.isActive !== true) throw new Error('buyer_not_claimable');
+                    tx.update(buyerDoc.ref, { uid, lastLoginAt: new Date().toISOString() });
+                });
                 const data = buyerDoc.data() as any;
                 return {
                     id: buyerDoc.id, uid, email: data.email, companyName: data.companyName,
@@ -222,7 +231,7 @@ async function getUserProfile(uid: string): Promise<{ role: string; name: string
         role: data.role,
         name: data.name || data.email || 'Admin',
         email: data.email,
-        businessRoles: data.businessRoles,
+        businessRoles: normalizeBusinessRoles(data.businessRoles),
         isActive: data.isActive,
     };
 }
@@ -1145,6 +1154,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
     if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
 
     try {
+        // Buyer offers currently live under farm 1; internal actions are checked against this assignment.
         const fid = '1';
         const viewerUid = await getViewerUid(event);
         if (!viewerUid) return { statusCode: 401, headers, body: JSON.stringify({ error: 'unauthenticated' }) };
@@ -1191,6 +1201,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
         ];
 
         if (adminActions.includes(action || '')) {
+            const authGate = await authenticate(event);
+            if (authGate.ok === false) return { statusCode: authGate.statusCode, headers, body: JSON.stringify({ error: authGate.error }) };
+            if (authGate.actor.uid !== viewerUid) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
+            if (authGate.actor.farmId !== fid) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             const profile = await getUserProfile(viewerUid);
             const capacity = financeCapacity(profile);
             const active = !!profile && profile.isActive !== false;
@@ -1251,7 +1265,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
 
                 // ── Re-check exclusivity (state may have drifted since request) ──
-                for (const id of pending.items as string[]) {
+                for (const id of (pending.mode === 'remove' ? [] : pending.items as string[])) {
                     const owner = await findBuyerOwner(fid, id, pending.kind, buyerId);
                     if (owner) {
                         const isSelf = owner.id === buyerId;
@@ -1264,7 +1278,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                                     ? isSelf
                                         ? `Batch ${id} is already part of your bulk shipment ${owner.viaMaster}. It's covered by the bulk — no need to assign it individually.`
                                         : `Batch ${id} is part of bulk ${owner.viaMaster} already assigned to ${owner.companyName}.`
-                                    : kind === 'master'
+                                    : pending.kind === 'master'
                                         ? `Bulk shipment ${id} is already assigned to ${owner.companyName}.`
                                         : `Batch ${id} is already assigned to ${owner.companyName}.`,
                                 batchId: id,
@@ -1283,7 +1297,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 // ── Compute next: 'set' replaces, 'add' appends ──
                 let next: string[];
                 const items = Array.isArray(pending.items) ? pending.items : [];
-                if (pending.mode === 'set') {
+                if (pending.mode === 'remove') {
+                    next = current.filter((id: string) => !items.includes(id));
+                } else if (pending.mode === 'set') {
                     next = items;
                 } else {
                     next = Array.from(new Set([...current, ...items]));
@@ -1311,6 +1327,17 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     const freshList: any[] = freshBuyer.data()?.pendingAssignments || [];
                     const freshPending = freshList.find(p => p.id === pendingId);
                     if (!freshPending || freshPending.requestedBy !== pending.requestedBy) return false;
+                    const freshActor = await tx.get(db.collection('users').doc(viewerUid));
+                    const freshActorData = freshActor.data();
+                    const freshCapacity = financeCapacity(freshActorData || null);
+                    if (!freshActor.exists || freshActorData?.isActive === false || !freshCapacity || (freshCapacity !== 'CEO' && freshCapacity !== 'CFO') || freshPending.requestedBy === viewerUid) return false;
+                    const freshRequester = await tx.get(db.collection('users').doc(String(freshPending.requestedBy || '')));
+                    if (!freshRequester.exists || freshRequester.data()?.isActive === false) return false;
+                    const freshAuditPayload: Record<string, any> = { pendingId };
+                    if (freshPending.kind !== undefined) freshAuditPayload.kind = freshPending.kind;
+                    if (freshPending.items !== undefined) freshAuditPayload.items = freshPending.items;
+                    freshAuditPayload.mode = freshPending.mode || 'add';
+                    if (freshPending.requestedBy !== undefined) freshAuditPayload.requestedBy = freshPending.requestedBy;
                     const freshOffer = offerDoc ? await tx.get(offerDoc.ref) : null;
                     const offer = freshOffer?.data();
                     let invoiceNumber = String(offer?.invoiceNumber || '').trim();
@@ -1333,13 +1360,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             issue = true;
                         }
                     }
-                    const current: string[] = freshBuyer.data()?.[field] || [];
-                    const next = freshPending.mode === 'set' ? items : Array.from(new Set([...current, ...items]));
+                    const freshField = freshPending.kind === 'master' ? 'allowedMasterBatchIds' : 'allowedBatchIds';
+                    const freshItems = Array.isArray(freshPending.items) ? freshPending.items : [];
+                    const current: string[] = freshBuyer.data()?.[freshField] || [];
+                    const next = freshPending.mode === 'remove' ? current.filter((id: string) => !freshItems.includes(id))
+                        : freshPending.mode === 'set' ? freshItems : Array.from(new Set([...current, ...freshItems]));
                     tx.update(buyerRef, {
-                        [field]: next, pendingAssignments: freshList.filter(p => p.id !== pendingId),
+                        [freshField]: next, pendingAssignments: freshList.filter(p => p.id !== pendingId),
                         auditTrail: FieldValue.arrayUnion({ ts: now, action: 'pending_assign_approved', actor: viewerUid,
                             actorName: approver?.name || 'Admin', actorRole: approver?.role || 'OWNER',
-                            capacity: financeCapacity(approver), payload: auditPayload }),
+                            capacity: financeCapacity(approver), payload: freshAuditPayload }),
                     });
                     if (offerDoc && offer && offer.status === 'ACCEPTED') {
                         if (invoiceNumber && !offer.invoiceNumber) {
@@ -1827,6 +1857,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
                 const body = JSON.parse(event.body || '{}');
                 const { email, companyName, contactPerson, allowedBatchIds, allowedMasterBatchIds } = body;
+                if (allowedBatchIds !== undefined || allowedMasterBatchIds !== undefined) return { statusCode: 400, headers, body: JSON.stringify({ error: 'allowed_ids_require_approval' }) };
 
                 if (!email || !companyName) {
                     return {
@@ -1861,8 +1892,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         email: email.trim().toLowerCase(),
                         companyName: companyName.trim(),
                         contactPerson: (contactPerson || '').trim(),
-                        allowedBatchIds: Array.isArray(allowedBatchIds) ? allowedBatchIds : [],
-                        allowedMasterBatchIds: Array.isArray(allowedMasterBatchIds) ? allowedMasterBatchIds : [],
+                        allowedBatchIds: [],
+                        allowedMasterBatchIds: [],
                         isActive: true,
                         createdAt: new Date().toISOString(),
                         lastLoginAt: null,
@@ -1934,6 +1965,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
                 const body = JSON.parse(event.body || '{}');
                 const { buyerId, companyName, contactPerson, isActive, allowedMasterBatchIds, emailBounced, email } = body;
+                if (allowedMasterBatchIds !== undefined) return { statusCode: 400, headers, body: JSON.stringify({ error: 'allowed_ids_require_approval' }) };
+                if (isActive !== undefined && !['OWNER', 'CEO'].includes((await getUserProfile(viewerUid))?.role || '')) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
 
                 if (!buyerId) {
                     return {
@@ -1947,9 +1980,6 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (companyName !== undefined) updates.companyName = companyName.trim();
                 if (contactPerson !== undefined) updates.contactPerson = contactPerson.trim();
                 if (isActive !== undefined) updates.isActive = !!isActive;
-                if (allowedMasterBatchIds !== undefined && Array.isArray(allowedMasterBatchIds)) {
-                    updates.allowedMasterBatchIds = allowedMasterBatchIds;
-                }
 
                 // Handle email change
                 if (email !== undefined) {
@@ -1974,6 +2004,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     }
 
                     updates.email = cleanEmail;
+                    updates.uid = '';
 
                     // Editing the email auto-clears bounce state (unless the caller explicitly sent emailBounced)
                     if (emailBounced === undefined) {
@@ -2033,17 +2064,18 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         body: JSON.stringify({ error: 'buyerId and batchIds[] are required' }),
                     };
                 }
+                if (mode !== 'add' && mode !== 'remove') return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_assignment_mode' }) };
 
-                // ── APPROVAL GATE: mode 'add' creates a pending request, does not apply ──
-                if (mode === 'add') {
+                // ── D12 gate: grants and removals both become pending requests. ──
+                if (mode === 'add' || mode === 'remove') {
                     const buyerRef = db.collection('farms').doc(fid).collection('buyers').doc(buyerId);
                     const buyerDoc = await buyerRef.get();
                     if (!buyerDoc.exists) {
                         return { statusCode: 404, headers, body: JSON.stringify({ error: 'buyer_not_found' }) };
                     }
 
-                    // Early validity checks (fail fast so we don't queue impossible requests)
-                    for (const id of batchIds as string[]) {
+                    // Early exclusivity checks apply only to grants.
+                    for (const id of (mode === 'add' ? batchIds as string[] : [])) {
                         const owner = await findBuyerOwner(fid, id, kind, buyerId);
                         if (owner) {
                             const isSelf = owner.id === buyerId;
@@ -2068,7 +2100,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         }
                     }
 
-                    if (kind === 'batch') {
+                    if (mode === 'add' && kind === 'batch') {
                         const availability = await getBatchAvailability(fid, batchIds as string[]);
                         const receivedBatchId = (batchIds as string[]).find(id => availability[id]?.isReceived === true);
                         if (receivedBatchId) {
@@ -2082,7 +2114,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                                 }),
                             };
                         }
-                    } else {
+                    } else if (mode === 'add') {
                         const masterSnapshots = await Promise.all(Array.from({ length: Math.ceil((batchIds as string[]).length / 10) }, (_, index) =>
                             db.collection('farms').doc(fid).collection('master_traceability')
                                 .where('masterBatchNumber', 'in', (batchIds as string[]).slice(index * 10, index * 10 + 10)).get()
@@ -2152,11 +2184,11 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         }),
                         auditTrail: FieldValue.arrayUnion({
                             ts: now,
-                            action: 'pending_assign_requested',
+                            action: mode === 'remove' ? 'pending_assign_removal_requested' : 'pending_assign_requested',
                             actor: viewerUid,
                             actorName: requester.name,
                             actorRole: requester.role,
-                            payload: { pendingId, kind, items: batchIds },
+                            payload: { pendingId, kind, mode, items: batchIds },
                         }),
                     });
 
@@ -2204,61 +2236,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     return { statusCode: 404, headers, body: JSON.stringify({ error: 'buyer_not_found' }) };
                 }
 
-                // ── Exclusivity: batch/master can only belong to one buyer ──
-                if (mode === 'add') {
-                    for (const id of batchIds as string[]) {
-                        const owner = await findBuyerOwner(fid, id, kind, buyerId);
-                        if (owner) {
-                            return {
-                                statusCode: 409,
-                                headers,
-                                body: JSON.stringify({
-                                    error: 'already_assigned_to_other_buyer',
-                                    hint: owner.viaMaster
-                                        ? `Batch ${id} is part of bulk shipment ${owner.viaMaster} already assigned to ${owner.companyName}.`
-                                        : kind === 'master'
-                                            ? `Bulk shipment ${id} is already assigned to ${owner.companyName}.`
-                                            : `Batch ${id} is already assigned to ${owner.companyName}.`,
-                                    batchId: id,
-                                    ownerBuyerId: owner.id,
-                                    ownerCompanyName: owner.companyName,
-                                    viaMaster: owner.viaMaster || null,
-                                }),
-                            };
-                        }
-                    }
-                }
-
-                const field = kind === 'master' ? 'allowedMasterBatchIds' : 'allowedBatchIds';
-                const current: string[] = buyerDoc.data()?.[field] || [];
-                let next: string[];
-
-                if (mode === 'add') {
-                    next = Array.from(new Set([...current, ...batchIds]));
-                } else if (mode === 'remove') {
-                    next = current.filter(id => !batchIds.includes(id));
-                } else {
-                    next = batchIds;
-                }
-
-                await buyerRef.update({ [field]: next });
-
-                // Assignment never sends a shipment notification.
-                const fresh = (await buyerRef.get()).data() || {};
-                const notified = false;
-
-                return {
-                    statusCode: 200,
-                    headers,
-                    body: JSON.stringify({
-                        success: true,
-                        kind,
-                        allowedBatchIds: fresh.allowedBatchIds || [],
-                        allowedMasterBatchIds: fresh.allowedMasterBatchIds || [],
-                        notified,
-                        emailBounced: fresh.emailBounced === true,
-                    }),
-                };
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_assignment_mode' }) };
             }
 
 

@@ -1,6 +1,8 @@
 import type { Handler, HandlerEvent, HandlerContext } from '@netlify/functions';
+const requestCounts = new Map<string, { count: number; resetAt: number }>();
 
 export const handler: Handler = async (event: HandlerEvent, context: HandlerContext) => {
+    // Public door returns a short forecast; location is public caller input, days is bounded to the site-used range.
     // Add CORS headers
     const headers = {
         'Access-Control-Allow-Origin': '*',
@@ -19,6 +21,12 @@ export const handler: Handler = async (event: HandlerEvent, context: HandlerCont
 
     const location = event.queryStringParameters?.location || "Odienne";
     const days = event.queryStringParameters?.days || "3";
+    if (!/^[1-3]$/.test(days)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'invalid_days' }) };
+    const ip = (event.headers['x-nf-client-connection-ip'] || event.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+    const now = Date.now();
+    const bucket = requestCounts.get(ip);
+    if (bucket && bucket.resetAt > now && bucket.count >= 30) return { statusCode: 429, headers, body: JSON.stringify({ error: 'rate_limited' }) };
+    requestCounts.set(ip, !bucket || bucket.resetAt <= now ? { count: 1, resetAt: now + 60_000 } : { count: bucket.count + 1, resetAt: bucket.resetAt });
     const API_KEY = process.env.WEATHER_API_KEY;
 
     if (!API_KEY) {

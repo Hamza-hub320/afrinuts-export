@@ -1,4 +1,5 @@
 import type { Handler, HandlerEvent } from '@netlify/functions';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -43,12 +44,30 @@ export const handler: Handler = async (event: HandlerEvent) => {
         return { statusCode: 405, headers: baseHeaders, body: JSON.stringify({ error: 'method_not_allowed' }) };
     }
 
+    // Public service door is scoped to Resend's Svix-signed webhook requests.
+    const secret = process.env.RESEND_WEBHOOK_SECRET;
+    const rawBodyForSignature = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body || '';
+    const svixTimestamp = event.headers['svix-timestamp'] || event.headers['Svix-Timestamp'];
+    const svixSignature = event.headers['svix-signature'] || event.headers['Svix-Signature'] || '';
+    let validSignature = false;
+    if (secret && eventId && svixTimestamp && /^\d+$/.test(svixTimestamp) && Math.abs(Date.now() / 1000 - Number(svixTimestamp)) <= 300) {
+        try {
+            const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+            const expected = createHmac('sha256', key).update(`${eventId}.${svixTimestamp}.${rawBodyForSignature}`).digest('base64');
+            validSignature = svixSignature.split(' ').some(entry => {
+                const [version, value] = entry.split(',');
+                if (version !== 'v1' || !value) return false;
+                const a = Buffer.from(value); const b = Buffer.from(expected);
+                return a.length === b.length && timingSafeEqual(a, b);
+            });
+        } catch { validSignature = false; }
+    }
+    if (!validSignature) return { statusCode: 401, headers: baseHeaders, body: JSON.stringify({ error: 'invalid_signature' }) };
+
     // ── Parse the body directly (svix not reliable on Netlify) ──
     let payload: any;
     try {
-        const rawBody = event.isBase64Encoded
-            ? Buffer.from(event.body || '', 'base64').toString('utf8')
-            : event.body || '';
+        const rawBody = rawBodyForSignature;
 
         payload = JSON.parse(rawBody);
     } catch (err: any) {

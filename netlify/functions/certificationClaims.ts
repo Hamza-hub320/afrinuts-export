@@ -60,6 +60,7 @@ function publicStatus(status: string, expiryDate: number | null, now: number, is
 }
 
 export const handler: Handler = async (event: HandlerEvent) => {
+    // Public certification door returns only a published certificate number for an allowlisted programme.
     if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
     if (event.httpMethod !== 'GET') {
         return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };

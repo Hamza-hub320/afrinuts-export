@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from '@netlify/functions';
 import { parseStringPromise } from 'xml2js';
 
 export const handler: Handler = async (event: HandlerEvent) => {
+    // Public door is limited to the site-configured CommodAfrica RSS feed.
     const headers = {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Headers': 'Content-Type',
@@ -15,9 +16,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
     const { url, name } = event.queryStringParameters || {};
 
+    const allowedFeeds = new Set([
+        'https://allafrica.com/tools/headlines/rdf/agriculture/headlines.rdf',
+        'https://www.commodafrica.com/rss.xml',
+        'https://news.abidjan.net/feed/',
+        'https://www.agenceecofin.com/feed/',
+    ]);
     if (!url) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing feed URL' }) };
     }
+    if (!allowedFeeds.has(url)) return { statusCode: 403, headers, body: JSON.stringify({ error: 'feed_not_allowed' }) };
 
     try {
         const response = await fetch(url, {

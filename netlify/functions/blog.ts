@@ -4,6 +4,7 @@ const SPACE_ID = process.env.CONTENTFUL_SPACE_ID;
 const ACCESS_TOKEN = process.env.CONTENTFUL_ACCESS_TOKEN;
 
 export const handler: Handler = async (event) => {
+    // Public door serves only the public blog and news content types rendered by the site.
     const headers = {
         'Access-Control-Allow-Origin': '*',
         'Content-Type': 'application/json',
@@ -13,12 +14,14 @@ export const handler: Handler = async (event) => {
     const slug = query.slug;
     const category = query.category;
     const contentType = query.contentType || 'blogPost';
+    if (!['blogPost', 'newsUpdate', 'testimonial'].includes(contentType)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'content_type_not_allowed' }) };
 
     try {
-        let url = `https://cdn.contentful.com/spaces/${SPACE_ID}/environments/master/entries?access_token=${ACCESS_TOKEN}&content_type=${contentType}`;
+        const params = new URLSearchParams({ access_token: ACCESS_TOKEN || '', content_type: contentType });
+        let url = `https://cdn.contentful.com/spaces/${encodeURIComponent(SPACE_ID || '')}/environments/master/entries?${params}`;
 
-        if (slug) url += `&fields.slug=${slug}&limit=1`;
-        if (category && category !== 'All') url += `&fields.category=${category}`;
+        if (slug) url += `&fields.slug=${encodeURIComponent(slug)}&limit=1`;
+        if (category && category !== 'All') url += `&fields.category=${encodeURIComponent(category)}`;
         if (contentType !== 'testimonial') {url += `&order=-fields.publishedDate`;}
 
         const response = await fetch(url);

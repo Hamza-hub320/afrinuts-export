@@ -379,10 +379,9 @@ async function isViewerAuthorizedForBatch(
     batchNumber: string,
     batchData: any
 ): Promise<boolean> {
-    const buyerIds: string[] = batchData.buyerIds || [];
-    if (buyerIds.includes(viewerUid)) return true;
-
     try {
+        const actor = await db.collection('users').doc(viewerUid).get();
+        if (!actor.exists || actor.data()?.isActive === false) return false;
         const buyerSnapshot = await db
             .collection('farms').doc(fid)
             .collection('buyers')
@@ -394,7 +393,8 @@ async function isViewerAuthorizedForBatch(
         if (!buyerSnapshot.empty) {
             const buyerData = buyerSnapshot.docs[0].data();
             const allowedBatchIds: string[] = buyerData.allowedBatchIds || [];
-            if (allowedBatchIds.includes(batchNumber)) return true;
+            const buyerIds: string[] = batchData.buyerIds || [];
+            if (allowedBatchIds.includes(batchNumber) || buyerIds.includes(viewerUid)) return true;
         }
     } catch (err) {
         log('warn', 'buyer_lookup_failed', { err: String(err) });
@@ -438,6 +438,7 @@ async function isViewerAuthorizedForMaster(
 // ============================================================
 
 export const handler: Handler = async (event: HandlerEvent) => {
+    // Public trace door maps only approved public batch fields; private buyer details require a verified active buyer record.
     const rid = requestId(event);
     const baseHeaders = {
         'Access-Control-Allow-Origin': '*',
