@@ -1,5 +1,12 @@
-export function canReadProcessingQueue(role: unknown): boolean {
-    return typeof role === 'string' && ['OWNER', 'CEO', 'MANAGER', 'SUPERVISOR'].includes(role);
+export function canReadProcessingQueue(role: unknown, businessRoles: unknown = []): boolean {
+    if (typeof role !== 'string') return false;
+    if (role === 'SUPERVISOR') {
+        const roles = Array.isArray(businessRoles) ? businessRoles : typeof businessRoles === 'string' ? businessRoles.split(',') : [];
+        const normalized = roles.filter((value): value is string => typeof value === 'string')
+            .map(value => value.trim().toUpperCase().replace(/[ -]+/g, '_'));
+        return normalized.includes('NDC_SUPERVISOR') && !normalized.includes('FIELD_SUPERVISOR');
+    }
+    return ['OWNER', 'CEO', 'MANAGER'].includes(role);
 }
 
 export function processingQueueStatus(offers: any[], masters: any[], traces: any[], parseChildren: (raw: any) => string[]) {

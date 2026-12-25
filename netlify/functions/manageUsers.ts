@@ -21,7 +21,7 @@ const db = getFirestore();
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'] as const;
 type InvestorTier = typeof INVESTOR_TIERS[number];
 const LOGIN_ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER', 'WORKER', 'INVESTOR', 'SUPERVISOR', 'OPERATOR', 'FORKLIFT_OPERATOR'];
-const BUSINESS_ROLES = ['CFO', 'COO', 'NDC_MANAGER', 'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'HR', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR'];
+const BUSINESS_ROLES = ['CFO', 'COO', 'NDC_MANAGER', 'FARM_DIRECTOR', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'HR', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR', 'FIELD_SUPERVISOR', 'NDC_SUPERVISOR'];
 
 export const handler: Handler = async (event: HandlerEvent) => {
     const headers = {
@@ -165,7 +165,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (owners.docs.filter(doc => doc.data().isActive !== false).length <= 1) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Cannot demote the last active owner' }) };
             }
 
-            await db.collection('users').doc(uid).update({role});
+            const currentBusinessRoles = normalizeBusinessRoles(targetDoc.data()?.businessRoles);
+            const businessRoles = role === 'SUPERVISOR' ? currentBusinessRoles : currentBusinessRoles.filter(value => value !== 'FIELD_SUPERVISOR' && value !== 'NDC_SUPERVISOR');
+            await db.collection('users').doc(uid).update({role, businessRoles});
             await recordAdminEvent({
                 type: 'ROLE_CHANGED',
                 targetUid: uid,
@@ -185,6 +187,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const targetData = targetDoc.data() || {};
             const businessRoles = normalizeBusinessRoles(requestBody.businessRoles);
             if (businessRoles.some(value => !BUSINESS_ROLES.includes(value))) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid business role' }) };
+            const hasField = businessRoles.includes('FIELD_SUPERVISOR');
+            const hasNdc = businessRoles.includes('NDC_SUPERVISOR');
+            if ((hasField || hasNdc) && targetData.role !== 'SUPERVISOR') return { statusCode: 400, headers, body: JSON.stringify({ error: 'Supervisor area roles require the Supervisor login role' }) };
+            if (hasField && hasNdc) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Choose one supervisor area' }) };
             const fromBusinessRoles = normalizeBusinessRoles(targetData.businessRoles);
             await db.collection('users').doc(uid).update({businessRoles});
             await recordAdminEvent({
@@ -239,6 +245,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const {email: newEmail, role: newRole, investorTier: requestedInvestorTier, businessRoles: requestedBusinessRoles} = JSON.parse(event.body || '{}');
             const businessRoles = normalizeBusinessRoles(requestedBusinessRoles);
             if (businessRoles.some(value => !BUSINESS_ROLES.includes(value))) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid business role' }) };
+            if ((businessRoles.includes('FIELD_SUPERVISOR') || businessRoles.includes('NDC_SUPERVISOR')) && newRole !== 'SUPERVISOR')
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'Supervisor area roles require the Supervisor login role' }) };
+            if (businessRoles.includes('FIELD_SUPERVISOR') && businessRoles.includes('NDC_SUPERVISOR'))
+                return { statusCode: 400, headers, body: JSON.stringify({ error: 'Choose one supervisor area' }) };
             if (!newEmail || !newRole) {
                 return {statusCode: 400, headers, body: JSON.stringify({error: 'email and role required'})};
             }

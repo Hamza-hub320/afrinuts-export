@@ -42,7 +42,7 @@ interface UserRecord {
 
 const ROLES = ['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'SUPERVISOR', 'QC_OFFICER', 'FIELD_OFFICER', 'INVESTOR'];
 const INVESTOR_TIERS = ['PROSPECT', 'NDA_SIGNED', 'INVESTED'];
-const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'NDC_MANAGER', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR', 'HR']);
+const KNOWN_BUSINESS_ROLES = new Set(['CFO', 'COO', 'FARM_DIRECTOR', 'NDC_MANAGER', 'COMMERCIAL_DIRECTOR', 'CTO', 'COMPLIANCE_OFFICER', 'OWNER', 'CEO', 'QC_OFFICER', 'SUPERVISOR', 'HR', 'FIELD_SUPERVISOR', 'NDC_SUPERVISOR']);
 const normalizeBusinessRoles = (value: string) => [...new Set(value.split(',').map(role => role.trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
 
 const AdminUsers: React.FC = () => {
@@ -117,7 +117,9 @@ const AdminUsers: React.FC = () => {
                     aria-label={`Business roles for ${user.displayName || user.email}`}
                     className="w-full min-w-[190px] rounded-lg border border-gray-200 bg-white/70 px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                {unknownRoles.length > 0 && <p className="mt-1 text-[10px] text-amber-700">Unknown role(s): {unknownRoles.join(', ')} — check the spelling, or save anyway for a new role.</p>}
+                {unknownRoles.length > 0 && <p className="mt-1 text-[10px] text-amber-700">Unknown role(s): {unknownRoles.join(', ')} — these roles cannot be saved.</p>}
+                {user.role === 'SUPERVISOR' && normalizeBusinessRoles(value).includes('FIELD_SUPERVISOR') && normalizeBusinessRoles(value).includes('NDC_SUPERVISOR') && <p className="mt-1 text-[10px] text-red-700">Conflict: choose Field or NDC, not both.</p>}
+                {user.role !== 'SUPERVISOR' && normalizeBusinessRoles(value).some(role => role === 'FIELD_SUPERVISOR' || role === 'NDC_SUPERVISOR') && <p className="mt-1 text-[10px] text-red-700">Supervisor area roles require the Supervisor login role.</p>}
             </div>
         );
     };

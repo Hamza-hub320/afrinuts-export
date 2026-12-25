@@ -2,7 +2,8 @@ export type PortalRole = string | null | undefined;
 
 export function normalizedBusinessRoles(value: unknown): string[] {
     const roles = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-    return roles.filter((role): role is string => typeof role === 'string').map(role => role.trim().toUpperCase());
+    return [...new Set(roles.filter((role): role is string => typeof role === 'string')
+        .map(role => role.trim().toUpperCase().replace(/[ -]+/g, '_')).filter(Boolean))];
 }
 
 export function portalFinanceCapacity(role: PortalRole, businessRoles: unknown): 'CEO' | 'CFO' | 'COMMERCIAL_DIRECTOR' | null {
@@ -36,6 +37,7 @@ export function canViewPlantManagement(role: PortalRole, businessRoles: unknown)
 }
 
 export function canViewPortalPath(path: string, role: PortalRole, businessRoles: unknown, investorTier?: string | null): boolean {
+    if (role === 'SUPERVISOR') return false;
     if (path === '/dashboard/buyers') return canManageBuyerManagement(role, businessRoles);
     if (path === '/dashboard/financials') return canViewFinancials(role, businessRoles, investorTier);
     if (path === '/investor') return canViewInvestor(role);

@@ -1167,7 +1167,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             if (event.httpMethod !== 'POST')
                 return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
             const user = await db.collection('users').doc(viewerUid).get();
-            if (!user.exists || user.data()?.isActive === false || !canReadProcessingQueue(user.data()?.role))
+            if (!user.exists || user.data()?.isActive === false || !canReadProcessingQueue(user.data()?.role, user.data()?.businessRoles))
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             const farm = db.collection('farms').doc(fid);
             const [offers, masters, traces] = await Promise.all([

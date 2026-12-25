@@ -105,12 +105,25 @@ async function findUserByEmployeeId(employeeId: string): Promise<Record<string, 
 }
 
 async function findSupervisorForArea(workArea: unknown): Promise<Record<string, any> | null> {
-    const supervisors = await findUsersByBusinessRole('SUPERVISOR');
+    const area = normalizeWorkArea(workArea);
+    const assignedRole = area === 'NDC' ? 'NDC_SUPERVISOR' : 'FIELD_SUPERVISOR';
+    const [assigned, legacy] = await Promise.all([
+        findUsersByBusinessRole(assignedRole),
+        findUsersByRole('SUPERVISOR'),
+    ]);
+    const supervisors = assigned.filter(user => user.role === 'SUPERVISOR');
+    const selected = supervisors.find(user => {
+        const roles = normalizeBusinessRoles(user.businessRoles);
+        return roles.includes(assignedRole) && !(roles.includes('FIELD_SUPERVISOR') && roles.includes('NDC_SUPERVISOR'));
+    });
+    if (selected) return selected;
     const employees = db.collection('farms').doc(FARM_ID).collection('employees');
-    for (const supervisor of supervisors) {
+    for (const supervisor of legacy) {
+        const roles = normalizeBusinessRoles(supervisor.businessRoles);
+        if (roles.includes('FIELD_SUPERVISOR') || roles.includes('NDC_SUPERVISOR')) continue;
         if (typeof supervisor.employeeId !== 'string' || !supervisor.employeeId) continue;
         const employee = await employees.doc(supervisor.employeeId).get();
-        if (employee.exists && normalizeWorkArea(employee.data()?.workArea) === normalizeWorkArea(workArea)) return supervisor;
+        if (employee.exists && normalizeWorkArea(employee.data()?.workArea) === area) return supervisor;
     }
     return null;
 }

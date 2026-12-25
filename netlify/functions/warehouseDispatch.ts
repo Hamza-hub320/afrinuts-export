@@ -5,7 +5,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { readFinanceData, saleProjection } from './_lib/financeProjection';
 import { approvedReferences } from './_lib/dispatchEligibility';
-import { financeCapacity } from './_lib/finance';
+import { financeCapacity, normalizeBusinessRoles } from './_lib/finance';
+import { canConfirmWarehouse } from './_lib/warehouseSupervisorAccess';
 
 if (!getApps().length) initializeApp({ credential: cert({
     projectId: process.env.FIREBASE_PROJECT_ID,
@@ -13,7 +14,6 @@ if (!getApps().length) initializeApp({ credential: cert({
     privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
 }) });
 const db = getFirestore();
-const roles = new Set(['OWNER','CEO','MANAGER','SUPERVISOR','OPERATOR','FORKLIFT_OPERATOR']);
 const reply = (statusCode: number, body: unknown) => ({
     statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body),
 });
@@ -30,7 +30,8 @@ export const handler: Handler = async event => {
         const farmId = String(JSON.parse(event.body || '{}').farmId || '');
         if (!/^\d+$/.test(farmId)) return reply(400, { error: 'invalid_farm' });
         const user = (await db.collection('users').doc(uid).get()).data();
-        if (!user || user.isActive === false || !roles.has(user.role) || String(user.farmId ?? '') !== farmId)
+        const businessRoles = normalizeBusinessRoles(user?.businessRoles);
+        if (!user || user.isActive === false || !canConfirmWarehouse(user.role, businessRoles) || String(user.farmId ?? '') !== farmId)
             return reply(403, { error: 'not_authorized' });
         const farm = db.collection('farms').doc(farmId);
         const body = JSON.parse(event.body || '{}');
@@ -73,10 +74,10 @@ export const handler: Handler = async event => {
             for (const id of approvedReferences(offer, buyer)) {
                 dispatches.push({
                     batchId: id,
-                    buyerId: offer.buyerId,
+                    ...(financeVisible ? { buyerId: offer.buyerId } : {}),
                     buyerName: financeVisible ? buyer.companyName : '',
                     offerReference: financeVisible ? offer.offerNumber || offer.offerId || doc.id : '',
-                    saleId: doc.id,
+                    ...(financeVisible ? { saleId: doc.id } : {}),
                 });
             }
         }
