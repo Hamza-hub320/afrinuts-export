@@ -45,6 +45,19 @@ export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, u
         const traceSnaps = await Promise.all(children.map(id =>
             tx.get(farm.collection('batch_traceability').where('batchNumber', '==', id))));
         if (batchNumber && traceSnaps[0].empty) return { missing: true };
+        const traceFinanceRefs = [
+            ...masterDocs.map(doc => ({ kind: 'master', doc, ref: farm.collection('traceability_finance').doc(`master-${doc.id}`) })),
+            ...traceSnaps.flatMap(snap => snap.docs.map((doc: any) => ({
+                kind: 'batch', doc, ref: farm.collection('traceability_finance').doc(`batch-${doc.id}`),
+            }))),
+        ];
+        const traceFinanceSnaps = await Promise.all(traceFinanceRefs.map(entry => tx.get(entry.ref)));
+        const privateReceiptByTrace = new Map<string, any>();
+        traceFinanceRefs.forEach((entry, index) => {
+            privateReceiptByTrace.set(`${entry.kind}:${entry.doc.id}`, traceFinanceSnaps[index].exists
+                ? traceFinanceSnaps[index].data() || {} : {});
+        });
+        const privateReceipt = (doc: any, kind: string) => privateReceiptByTrace.get(`${kind}:${doc.id}`) || {};
         const chunks = <T,>(items: T[], size: number): T[][] =>
             Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
         const qualitySnaps = await Promise.all(chunks(children, 10).flatMap(ids =>
@@ -64,19 +77,20 @@ export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, u
             eventTimestamp(dispatchMoveForBatch(id, moves, quality)?.movedAt)]));
         const requiredAfter = Math.max(...dispatchAtByChild.values());
         const primary = masterBatchNumber ? masterDocs : traceSnaps[0].docs;
+        const primaryKind = masterBatchNumber ? 'master' : 'batch';
         const oldStamp = primary.map((d: any) => receivedTimestamp(d.data()))
             .filter((stamp: number) => isReceivedAfterDispatch(stamp, requiredAfter));
         const receivedAt = oldStamp.length ? Math.min(...oldStamp) : Math.max(Date.now(), requiredAfter);
         const original = primary.find((d: any) => isReceivedAfterDispatch(receivedTimestamp(d.data()), requiredAfter) &&
             receivedTimestamp(d.data()) === receivedAt);
-        const receivedBy = original?.data().receivedBy || buyer.id;
-        const traceStamp = (docs: any[], dispatchedAt: number) => {
+        const receivedBy = original ? privateReceipt(original, primaryKind).receivedBy || buyer.id : buyer.id;
+        const traceStamp = (docs: any[], dispatchedAt: number, kind: string) => {
             const stamped = docs.filter(d => isReceivedAfterDispatch(receivedTimestamp(d.data()), dispatchedAt)).sort((a, b) =>
                 receivedTimestamp(a.data()) - receivedTimestamp(b.data()));
             return stamped.length ? { receivedAt: receivedTimestamp(stamped[0].data()),
-                receivedBy: stamped[0].data().receivedBy || buyer.id } : { receivedAt, receivedBy };
+                receivedBy: privateReceipt(stamped[0], kind).receivedBy || buyer.id } : { receivedAt, receivedBy };
         };
-        const childStamps = new Map(children.map((id, i) => [id, traceStamp(traceSnaps[i].docs, dispatchAtByChild.get(id)!)]));
+        const childStamps = new Map(children.map((id, i) => [id, traceStamp(traceSnaps[i].docs, dispatchAtByChild.get(id)!, 'batch')]));
 
         const offersSnap = await tx.get(farm.collection('sale_offers').where('buyerId', '==', buyer.id));
         const offers = offersSnap.docs.filter((d: any) => d.data().status === 'ACCEPTED' &&
@@ -98,14 +112,23 @@ export async function confirmBuyerReceipt(db: any, farmId: string, buyer: any, u
         let changed = false;
         for (const doc of masterDocs) {
             if (!isReceivedAfterDispatch(receivedTimestamp(doc.data()), requiredAfter)) {
-                tx.update(doc.ref, { receivedAt, receivedBy });
+                tx.update(doc.ref, { receivedAt });
+                tx.set(farm.collection('traceability_finance').doc(`master-${doc.id}`), {
+                    id: `master-${doc.id}`, kind: 'master', farmId, traceId: doc.id,
+                    receivedBy, updatedAt: receivedAt,
+                }, { merge: true });
                 changed = true;
             }
         }
         for (let i = 0; i < traceSnaps.length; i++) {
             for (const doc of traceSnaps[i].docs) {
                 if (!isReceivedAfterDispatch(receivedTimestamp(doc.data()), dispatchAtByChild.get(children[i])!)) {
-                    tx.update(doc.ref, childStamps.get(children[i]));
+                    const stamp = childStamps.get(children[i]);
+                    tx.update(doc.ref, { receivedAt: stamp?.receivedAt });
+                    tx.set(farm.collection('traceability_finance').doc(`batch-${doc.id}`), {
+                        id: `batch-${doc.id}`, kind: 'batch', farmId, traceId: doc.id,
+                        receivedBy: stamp?.receivedBy || buyer.id, updatedAt: stamp?.receivedAt || receivedAt,
+                    }, { merge: true });
                     changed = true;
                 }
             }

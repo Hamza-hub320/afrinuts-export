@@ -159,6 +159,13 @@ function extractCountry(destination: string | undefined | null): string | null {
     return parts.length > 1 ? parts[parts.length - 1] : parts[0];
 }
 
+async function getAuthorizedTraceFinance(farmId: string, kind: 'batch' | 'master', traceId: string) {
+    if (!traceId) return null;
+    const snapshot = await db.collection('farms').doc(farmId).collection('traceability_finance')
+        .doc(`${kind}-${traceId}`).get();
+    return snapshot.exists ? snapshot.data() : null;
+}
+
 function parseDocuments(traceability: any): Record<string, any> {
     if (!traceability?.documents) return {};
     try {
@@ -236,7 +243,7 @@ function mapToPublicBatch(batchData: any, supplier: any, traceability: any) {
         certifications: traceability?.certificationIds
             ? String(traceability.certificationIds).split(',').map((c: string) => c.trim()).filter(Boolean)
             : [],
-        destinationCountry: extractCountry(traceability?.destination),
+        destinationCountry: traceability?.destinationCountry || extractCountry(traceability?.destination),
         status,
         weightClass: batchData.weightKg
             ? `~${Math.round(batchData.weightKg / 1000)}T`
@@ -254,7 +261,8 @@ function mapToPrivateBatch(
     batchData: any,
     supplier: any,
     traceability: any,
-    revenues: any[]
+    revenues: any[],
+    privateFinance: any = null,
 ) {
     const publicData = mapToPublicBatch(batchData, supplier, traceability);
     if (isCancelledBatch(batchData) || !isLiveTraceRecord(batchData) || batchData.kernelQcVerdict === 'FAIL') return publicData;
@@ -267,8 +275,8 @@ function mapToPrivateBatch(
 
     return {
         ...publicData,
-        destination: traceability?.destination || null,
-        buyer: traceability?.buyer || revenues[0]?.buyer || null,
+        destination: privateFinance?.destination || traceability?.destination || null,
+        buyer: privateFinance?.buyer || traceability?.buyer || revenues[0]?.buyer || null,
         farmLocation: supplier?.location || "Odienné, Côte d'Ivoire",
         block: batchData.blockId ? `Block ${batchData.blockId}` : null,
         latitude: supplier?.latitude ?? null,
@@ -514,15 +522,20 @@ export const handler: Handler = async (event: HandlerEvent) => {
             if (viewerUid) {
                 isAuthorized = await isViewerAuthorizedForMaster(fid, viewerUid, batchId);
             }
+            const privateMasterFinance = isAuthorized
+                ? await getAuthorizedTraceFinance(fid, 'master', masterData.id)
+                : null;
 
-            const batches = validDetails.map(d => {
+            const batches = await Promise.all(validDetails.map(async d => {
+                const privateBatchFinance = isAuthorized && d.traceability?.id
+                    ? await getAuthorizedTraceFinance(fid, 'batch', d.traceability.id) : null;
                 const mapped = isAuthorized
-                    ? mapToPrivateBatch(d.batchData, d.supplier, d.traceability, d.revenues)
+                    ? mapToPrivateBatch(d.batchData, d.supplier, d.traceability, d.revenues, privateBatchFinance)
                     : mapToPublicBatch(d.batchData, d.supplier, d.traceability);
                 if (!('weightClass' in mapped)) return mapped;
                 const weight = resolveBulkWeightKg(d.batchData, d.batchData.processingStageRecords || [], d.traceability);
                 return { ...mapped, weightClass: weight > 0 ? `${weight.toLocaleString('en-US')} kg` : null };
-            });
+            }));
 
             const farmers = isAuthorized
                 ? batches
@@ -564,10 +577,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     masterBatch: {
                         id: masterData.id,
                         masterBatchNumber: masterData.masterBatchNumber,
-                        shipmentName: masterData.shipmentName,
-                        buyer: isAuthorized ? masterData.buyer : null,
-                        destination: isAuthorized ? masterData.destination : null,
-                        destinationCountry: extractCountry(masterData.destination),
+                        shipmentName: isAuthorized ? (privateMasterFinance?.shipmentName || masterData.shipmentName) : 'Master shipment',
+                        buyer: isAuthorized ? (privateMasterFinance?.buyer || null) : null,
+                        destination: isAuthorized ? (privateMasterFinance?.destination || null) : null,
+                        destinationCountry: masterData.destinationCountry || extractCountry(masterData.destination),
                         exportDate: masterData.exportDate,
                         totalBatches: validDetails.length,
                         totalWeightKg: validDetails.reduce((sum, d) => sum + resolveBulkWeightKg(
@@ -614,6 +627,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
         });
 
         if (isAuthorized) {
+            const privateFinance = detail.traceability?.id
+                ? await getAuthorizedTraceFinance(fid, 'batch', detail.traceability.id) : null;
             return {
                 statusCode: 200,
                 headers: { ...baseHeaders, 'Cache-Control': 'private, no-store' },
@@ -624,7 +639,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                         detail.batchData,
                         detail.supplier,
                         detail.traceability,
-                        detail.revenues
+                        detail.revenues,
+                        privateFinance
                     ),
                 }),
             };

@@ -19,6 +19,19 @@ if (!getApps().length) {
 const db = getFirestore();
 const auth = getAuth();
 
+const privateTraceFields = ['buyer', 'destination', 'pricePerKg', 'totalAmount', 'revenueId', 'receivedBy', 'shipmentName'];
+async function traceRowForCapacity(fid: string, kind: 'batch' | 'master', doc: any, mayReadFinance: boolean) {
+    const trace = { id: doc.id, ...doc.data() } as any;
+    if (mayReadFinance) {
+        const finance = await db.collection('farms').doc(fid).collection('traceability_finance')
+            .doc(`${kind}-${doc.id}`).get();
+        if (finance.exists) Object.assign(trace, finance.data());
+    } else {
+        for (const field of privateTraceFields) delete trace[field];
+    }
+    return trace;
+}
+
 // ============================================================
 // D5 — shared spawn helper for inspection follow-up tasks.
 // Called from validateEvidence (after stamp + S8 recompute) and
@@ -206,10 +219,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 .orderBy('exportDate', 'desc')
                 .get();
 
-            const traceability = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data(),
-            }));
+            const mayReadTraceFinance = ['CEO', 'CFO'].includes(gate.actor.capacity || '');
+            const traceability = await Promise.all(snapshot.docs.map(doc => traceRowForCapacity(fid, 'batch', doc, mayReadTraceFinance)));
 
             return {
                 statusCode: 200,
@@ -245,10 +256,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 .orderBy('exportDate', 'desc')
                 .get();
 
-            const masterTraceability = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data(),
-            }));
+            const mayReadTraceFinance = ['CEO', 'CFO'].includes(gate.actor.capacity || '');
+            const masterTraceability = await Promise.all(snapshot.docs.map(doc => traceRowForCapacity(fid, 'master', doc, mayReadTraceFinance)));
 
             return {
                 statusCode: 200,
@@ -366,7 +375,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 .get();
 
             const traceability = !traceSnapshot.empty
-                ? { id: traceSnapshot.docs[0].id, ...traceSnapshot.docs[0].data() }
+                ? await traceRowForCapacity(fid, 'batch', traceSnapshot.docs[0], ['CEO', 'CFO'].includes(gate.actor.capacity || ''))
                 : null;
 
             let verificationCode = batchData.verificationCode || null;

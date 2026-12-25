@@ -23,7 +23,7 @@ export function canDeleteBuyer(role: PortalRole): boolean {
 }
 
 export function canViewFinancials(role: PortalRole, businessRoles: unknown, investorTier?: string | null): boolean {
-    return (role === 'INVESTOR' && investorTier === 'NDA_SIGNED') || ['CEO', 'CFO'].includes(portalFinanceCapacity(role, businessRoles) || '');
+    return (role === 'INVESTOR' && ['NDA_SIGNED', 'INVESTED'].includes(investorTier || '')) || ['CEO', 'CFO'].includes(portalFinanceCapacity(role, businessRoles) || '');
 }
 
 export function canViewInvestor(role: PortalRole): boolean {

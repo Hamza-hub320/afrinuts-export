@@ -84,6 +84,7 @@ const Dashboard: React.FC = () => {
     const [tasks, setTasks] = useState<any[]>([]);
     const [revenues, setRevenues] = useState<any[]>([]);
     const [expenses, setExpenses] = useState<any[]>([]);
+    const [investorFinancialSummary, setInvestorFinancialSummary] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [showMobileWeather, setShowMobileWeather] = useState(false);
     const [workforceToday, setWorkforceToday] = useState<WorkforceTodaySummary | null>(null);
@@ -247,13 +248,17 @@ const Dashboard: React.FC = () => {
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                let farmSummary, blocksData, tasksData, revenuesData, expensesData;
+                let farmSummary, blocksData, tasksData, revenuesData, expensesData, investorSummary;
                 if (isDevelopment) {
                     farmSummary = await getMockData('getFarmSummary');
                     blocksData = await getMockData('getBlocks');
                     tasksData = await getMockData('getTasks');
                     if (showFinancials) {
-                        [revenuesData, expensesData] = await Promise.all([
+                        if (user?.role === 'INVESTOR') {
+                            [investorSummary, revenuesData, expensesData] = await Promise.all([
+                                getMockData('getInvestorFinancialSummary'), Promise.resolve({ revenues: [] }), Promise.resolve({ expenses: [] }),
+                            ]);
+                        } else [revenuesData, expensesData] = await Promise.all([
                             getMockData('getRevenueSummary'), getMockData('getExpenseSummary'),
                         ]);
                     } else {
@@ -265,7 +270,12 @@ const Dashboard: React.FC = () => {
                     blocksData = await callApi('farmData', { action: 'getBlocks', farmId: '1' });
                     tasksData = await callApi('farmData', { action: 'getTasks', farmId: '1' });
                     if (showFinancials) {
-                        [revenuesData, expensesData] = await Promise.all([
+                        if (user?.role === 'INVESTOR') {
+                            [investorSummary, revenuesData, expensesData] = await Promise.all([
+                                callApi('farmData', { action: 'getInvestorFinancialSummary', farmId: '1' }),
+                                Promise.resolve({ revenues: [] }), Promise.resolve({ expenses: [] }),
+                            ]);
+                        } else [revenuesData, expensesData] = await Promise.all([
                             callApi('farmData', { action: 'getRevenueSummary', farmId: '1' }),
                             callApi('farmData', { action: 'getExpenseSummary', farmId: '1' }),
                         ]);
@@ -279,6 +289,7 @@ const Dashboard: React.FC = () => {
                 setTasks(tasksData.tasks || []);
                 setRevenues(revenuesData.revenues || []);
                 setExpenses(expensesData.expenses || []);
+                setInvestorFinancialSummary(investorSummary?.summary || null);
             } catch (error) {
                 console.error('Error fetching dashboard data:', error);
             } finally {
@@ -340,10 +351,10 @@ const Dashboard: React.FC = () => {
         navigate('/');
     };
 
-    const totalRevenue = revenues.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
-    const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-    const netProfit = totalRevenue - totalExpenses;
-    const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+    const totalRevenue = investorFinancialSummary?.totalRevenue ?? revenues.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
+    const totalExpenses = investorFinancialSummary?.totalExpenses ?? expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const netProfit = investorFinancialSummary?.netProfit ?? (totalRevenue - totalExpenses);
+    const profitMargin = investorFinancialSummary?.profitMargin ?? (totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0);
     const harvestedBlocks = blocks.filter(b => b.status === 'HARVESTED').length;
     const plantedBlocks = blocks.filter(b => b.status === 'PLANTED').length;
     const seedlingBlocks = blocks.filter(b => b.status === 'SEEDLING').length;
@@ -364,7 +375,9 @@ const Dashboard: React.FC = () => {
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const monthlyMap = new Map<string, { revenue: number; expenses: number }>();
 
-    revenues.forEach(r => {
+    if (investorFinancialSummary?.monthly) {
+        investorFinancialSummary.monthly.forEach((item: any) => monthlyMap.set(item.month, { revenue: item.revenue || 0, expenses: item.expenses || 0 }));
+    } else revenues.forEach(r => {
         const date = new Date(r.harvestDate || r.createdAt);
         const key = monthNames[date.getMonth()];
         if (!monthlyMap.has(key)) {

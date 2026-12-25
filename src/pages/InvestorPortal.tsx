@@ -21,6 +21,7 @@ import {
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
+import { useAuth } from '../contexts/AuthContext';
 
 const isDevelopment = import.meta.env.DEV;
 const COLORS = ['#5A7411', '#E04E00', '#A0C800', '#253746'];
@@ -32,6 +33,7 @@ const GlassCard: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const InvestorPortal: React.FC = () => {
+    const { user } = useAuth();
     const [farmStats, setFarmStats] = useState<any>(null);
     const [financials, setFinancials] = useState<any>({
         totalRevenue: 0, totalExpenses: 0, netProfit: 0, profitMargin: 0
@@ -53,10 +55,34 @@ const InvestorPortal: React.FC = () => {
     const [cycleCompletionPercent, setCycleCompletionPercent] = useState<number>(0);
     const [blocksList, setBlocksList] = useState<any[]>([]);
     const [investorDataLoaded, setInvestorDataLoaded] = useState(false);
+    const [aggregateOnlyData, setAggregateOnlyData] = useState<any>(null);
 
     useEffect(() => {
         const fetchInvestorData = async () => {
             try {
+                if (!isDevelopment) {
+                    const [farmData, blocksData, aggregateResponse] = await Promise.all([
+                        callApi('farmData', { action: 'getFarmSummary', farmId: '1' }),
+                        callApi('farmData', { action: 'getBlocks', farmId: '1' }),
+                        callApi('farmData', { action: 'getInvestorFinancialSummary', farmId: '1' }),
+                    ]);
+                    const summary = aggregateResponse?.summary || {};
+                    setFarmStats(farmData || null);
+                    setBlocksList(Array.isArray(blocksData?.blocks) ? blocksData.blocks : []);
+                    setFinancials({ totalRevenue: summary.totalRevenue || 0, totalExpenses: summary.totalExpenses || 0,
+                        netProfit: summary.netProfit || 0, profitMargin: summary.profitMargin || 0 });
+                    setMonthlyData(Array.isArray(summary.monthly) ? summary.monthly.map((m: any) => ({
+                        month: m.month, revenue: m.revenue || 0,
+                        profit: (m.revenue || 0) - (m.expenses || 0),
+                    })) : []);
+                    const categories = summary.expensesByCategory || {};
+                    setExpensesByCategory(categories);
+                    setPieData(Object.entries(categories).map(([name, value]) => ({ name, value })));
+                    setAggregateOnlyData(summary);
+                    setInvestorDataLoaded(true);
+                    setLastUpdated(new Date());
+                    return;
+                }
                 let farmData, revenueData, expenseData, blocksData;
                 if (isDevelopment) {
                     farmData = await getMockData('getFarmSummary');
@@ -259,6 +285,28 @@ const InvestorPortal: React.FC = () => {
                 </Section>
             </main>
         );
+    }
+
+    if (user?.role === 'INVESTOR') {
+        const summary = aggregateOnlyData || {};
+        const money = (value: unknown) => `${new Intl.NumberFormat('fr-FR').format(Number(value) || 0)} FCFA`;
+        const source = summary.revenueBySource || {};
+        return <div className="min-h-screen relative overflow-hidden pt-[72px]"><DashboardNavbar /><Section className="py-8">
+            <div className="mx-auto max-w-6xl">
+                <h1 className="text-3xl font-bold text-text-dark">Investor summary</h1>
+                <p className="mt-2 text-text-muted">Farm performance totals. Individual revenue and expense records are private.</p>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[['Revenue', summary.totalRevenue], ['Expenses', summary.totalExpenses], ['Net profit', summary.netProfit], ['Profit margin', `${(Number(summary.profitMargin) || 0).toFixed(1)}%`]].map(([label, value]) =>
+                        <div key={String(label)} className="rounded-2xl border border-primary/15 bg-white/80 p-5"><div className="text-sm text-text-muted">{label}</div><b className="mt-2 block text-xl text-text-dark">{typeof value === 'string' ? value : money(value)}</b></div>)}
+                </div>
+                <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                    <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Monthly totals</h2>{(summary.monthly || []).map((row: any) => <div key={row.month} className="mt-3 flex justify-between gap-4 border-b border-primary/10 pb-2"><span>{row.month}</span><span className="text-right">{money(row.revenue)} revenue · {money(row.expenses)} expenses</span></div>)}</div>
+                    <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Revenue sources</h2><div className="mt-3 space-y-2"><p>Own farm · {money(source.ownFarm)}</p><p>Suppliers · {money(source.suppliers)}</p><p>Supplier count · {Number(source.supplierCount) || 0}</p></div></div>
+                    <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Expenses by category</h2>{Object.entries(summary.expensesByCategory || {}).map(([category, amount]) => <div key={category} className="mt-3 flex justify-between border-b border-primary/10 pb-2"><span>{category}</span><b>{money(amount)}</b></div>)}</div>
+                    <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Quality counts</h2>{Object.entries(summary.qualityCounts || {}).map(([quality, count]) => <div key={quality} className="mt-3 flex justify-between border-b border-primary/10 pb-2"><span>{quality}</span><b>{Number(count) || 0}</b></div>)}</div>
+                </div>
+            </div>
+        </Section></div>;
     }
 
     return (

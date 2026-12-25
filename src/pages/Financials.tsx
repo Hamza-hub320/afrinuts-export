@@ -21,6 +21,7 @@ import { callApi } from '../services/api';
 import PhotoGallery from '@/components/PhotoGallery/PhotoGallery';
 import { GiFarmer } from 'react-icons/gi';
 import { getSupplierData } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 
 
 import {
@@ -108,6 +109,7 @@ const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = (
 );
 
 const Financials: React.FC = () => {
+    const { user } = useAuth();
     const [revenues, setRevenues] = useState<RevenueTransaction[]>([]);
     const [expenses, setExpenses] = useState<any[]>([]);
     const [revenueByBlock, setRevenueByBlock] = useState<RevenueByBlock[]>([]);
@@ -126,12 +128,22 @@ const Financials: React.FC = () => {
     const [suppliers, setSuppliers] = useState<any[]>([]);
     const [supplierPage, setSupplierPage] = useState(1);
     const [batchesBySupplier, setBatchesBySupplier] = useState<Record<string, any[]>>({});
+    const [investorSummary, setInvestorSummary] = useState<any>(null);
     const SUPPLIER_ITEMS_PER_PAGE = 10;
 
 
     useEffect(() => {
         const fetchFinancials = async () => {
             try {
+                if (user?.role === 'INVESTOR') {
+                    const summaryResponse = await callApi('farmData', { action: 'getInvestorFinancialSummary', farmId: '1' });
+                    setInvestorSummary(summaryResponse?.summary || {});
+                    setRevenueByBlock([]);
+                    setRevenues([]);
+                    setExpenses([]);
+                    setFinancialDataLoaded(true);
+                    return;
+                }
                 let revenueData, expenseData, blocksData;
                 let suppliersData;
                 let batchesData: Record<string, any[]> = {};
@@ -260,7 +272,7 @@ const Financials: React.FC = () => {
             }
         };
         fetchFinancials();
-    }, []);
+    }, [user?.role]);
 
     const totalRevenue = revenues.reduce((sum: number, r: any) => sum + (r.totalAmount || 0), 0);
     const totalExpenses = expenses.reduce((sum: number, e: any) => sum + (e.amount || 0), 0);
@@ -355,6 +367,22 @@ const Financials: React.FC = () => {
                 </Section>
             </main>
         );
+    }
+
+    if (user?.role === 'INVESTOR') {
+        const money = (value: unknown) => `${new Intl.NumberFormat('fr-FR').format(Number(value) || 0)} FCFA`;
+        const summary = investorSummary || {};
+        return <div className="min-h-screen relative overflow-hidden pt-[72px]"><DashboardNavbar /><Section className="py-8">
+            <h1 className="text-3xl font-bold text-text-dark">Financial summary</h1>
+            <p className="mt-2 text-text-muted">Aggregate farm figures. Individual revenue and expense records are private.</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[['Revenue', summary.totalRevenue], ['Expenses', summary.totalExpenses], ['Net profit', summary.netProfit], ['Profit margin', `${(Number(summary.profitMargin) || 0).toFixed(1)}%`]].map(([label, value]) =>
+                    <div key={String(label)} className="rounded-2xl border border-primary/15 bg-white/80 p-5"><div className="text-sm text-text-muted">{label}</div><b className="mt-2 block text-xl text-text-dark">{typeof value === 'string' ? value : money(value)}</b></div>)}</div>
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Monthly totals</h2>{(summary.monthly || []).map((row: any) => <div key={row.month} className="mt-3 flex justify-between border-b border-primary/10 pb-2"><span>{row.month}</span><span>{money(row.revenue)} revenue · {money(row.expenses)} expenses</span></div>)}</div>
+                <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Expenses by category</h2>{Object.entries(summary.expensesByCategory || {}).map(([category, amount]) => <div key={category} className="mt-3 flex justify-between border-b border-primary/10 pb-2"><span>{category}</span><b>{money(amount)}</b></div>)}</div>
+            </div>
+        </Section></div>;
     }
 
     return (

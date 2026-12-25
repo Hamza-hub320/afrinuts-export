@@ -8,7 +8,7 @@ import { InfoCard } from './InfoCard/InfoCard';
 import { Typography } from './Typography/Typography';
 import { FaUserShield } from 'react-icons/fa';
 
-type RoleAccessCheck = (role: string, businessRoles: unknown) => boolean;
+type RoleAccessCheck = (role: string, businessRoles: unknown, investorTier?: string | null) => boolean;
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
@@ -39,7 +39,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
         return <Navigate to={investorTierRedirects?.[tierKey] ?? '/login'} replace />;
     }
 
-    if ((allowedRoles && !allowedRoles.includes(user.role)) || (accessCheck && !accessCheck(user.role, user.businessRoles))) {
+    if ((allowedRoles && !allowedRoles.includes(user.role)) || (accessCheck && !accessCheck(user.role, user.businessRoles, user.investorTier))) {
         return (
             <div className="min-h-screen relative overflow-hidden pt-[72px]">
                 <DashboardNavbar />

@@ -913,6 +913,25 @@ async function enrichBatches(fid: string, batchNumbers: string[]): Promise<any[]
         rSnap.docs.forEach(doc => rawRevenues.push({ id: doc.id, ...doc.data() }));
     }
 
+    // Assigned-buyer responses may show the shipment identity and receipt
+    // attribution, but never join price, totals, or revenue identifiers.
+    const traceFinanceById = new Map<string, any>();
+    if (rawTraces.length) {
+        const financeRefs = rawTraces.map(trace => db.collection('farms').doc(fid)
+            .collection('traceability_finance').doc(`batch-${trace.id}`));
+        const financeDocs = await db.getAll(...financeRefs);
+        financeDocs.forEach(doc => {
+            if (doc.exists) {
+                const data = doc.data() || {};
+                traceFinanceById.set(doc.id.slice('batch-'.length), {
+                    buyer: data.buyer || null, destination: data.destination || null,
+                    receivedBy: data.receivedBy || null,
+                });
+            }
+        });
+        for (const trace of rawTraces) Object.assign(trace, traceFinanceById.get(String(trace.id)) || {});
+    }
+
     const moveBatchIds = [...new Map(rawBatches.flatMap(batch => {
         const id = String(batch.id);
         const numeric = Number(id);
@@ -2615,6 +2634,15 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 if (masterSnap.empty) continue;
                 const selected = masterSnap.docs.map(d => ({ ...d.data(), id: d.id })).reduce(preferredTrace);
                 const m: any = selected;
+                const privateMaster = await db.collection('farms').doc(fid).collection('traceability_finance')
+                    .doc(`master-${m.id}`).get();
+                if (privateMaster.exists) {
+                    const data = privateMaster.data() || {};
+                    m.buyer = data.buyer || null;
+                    m.destination = data.destination || null;
+                    m.shipmentName = data.shipmentName || 'Master shipment';
+                    m.receivedBy = data.receivedBy || null;
+                }
                 masters.push({
                     masterBatchNumber: m.masterBatchNumber,
                     shipmentName: m.shipmentName || null,
@@ -2641,6 +2669,16 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .where('masterBatchNumber', '==', master.masterBatchNumber).get();
                 if (masterSnap.empty) continue;
                 const masterCandidates = masterSnap.docs.map(d => ({ ...d.data(), id: d.id }));
+                const masterFinanceDocs = await db.getAll(...masterCandidates.map(candidate =>
+                    db.collection('farms').doc(fid).collection('traceability_finance').doc(`master-${candidate.id}`)));
+                masterFinanceDocs.forEach((doc, index) => {
+                    if (!doc.exists) return;
+                    const data = doc.data() || {};
+                    Object.assign(masterCandidates[index], {
+                        buyer: data.buyer || null, destination: data.destination || null,
+                        shipmentName: data.shipmentName || 'Master shipment', receivedBy: data.receivedBy || null,
+                    });
+                });
                 const masterData = masterCandidates.reduce(preferredTrace);
                 const childBatchNumbers = parseMasterBatchNumbers(masterData.batchNumbers);
                 const children = await enrichBatches(fid, childBatchNumbers);

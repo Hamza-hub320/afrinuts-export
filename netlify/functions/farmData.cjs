@@ -1,5 +1,6 @@
 const admin = require('firebase-admin');
-const { canReadFinancialSummaries } = require('./_lib/roles.cjs');
+const { canReadFinancialSummaries, canReadInvestorFinancialSummary } = require('./_lib/roles.cjs');
+const { buildInvestorFinancialSummary } = require('./_lib/investorFinancialSummary.cjs');
 
 // Initialize Firebase Admin only once
 if (!admin.apps.length) {
@@ -195,7 +196,7 @@ exports.handler = async (event, context) => {
             };
         }
 
-        // Revenue Summary - accessible by internal roles and NDA-signed or invested investors.
+        // Revenue rows are chief-only. Investor tiers use the aggregate-only action below.
         if (action === 'getRevenueSummary' && canReadSummaries) {
             const revenuesSnapshot = await db.collection('farms').doc(actorFarmId).collection('revenues').get();
             const revenues = [];
@@ -210,7 +211,7 @@ exports.handler = async (event, context) => {
             };
         }
 
-        // Expense Summary - accessible by internal roles and NDA-signed or invested investors.
+        // Expense rows are chief-only. Investor tiers use the aggregate-only action below.
         if (action === 'getExpenseSummary' && canReadSummaries) {
             const expensesSnapshot = await db.collection('farms').doc(actorFarmId).collection('expenses').get();
             const expenses = [];
@@ -223,6 +224,18 @@ exports.handler = async (event, context) => {
                 headers,
                 body: JSON.stringify({ success: true, expenses, totalExpenses }),
             };
+        }
+
+        if (action === 'getInvestorFinancialSummary' && canReadInvestorFinancialSummary(userData)) {
+            const farmRef = db.collection('farms').doc(actorFarmId);
+            const [revenuesSnapshot, expensesSnapshot] = await Promise.all([
+                farmRef.collection('revenues').get(), farmRef.collection('expenses').get(),
+            ]);
+            const summary = buildInvestorFinancialSummary(
+                revenuesSnapshot.docs.map(doc => doc.data()),
+                expensesSnapshot.docs.map(doc => doc.data()),
+            );
+            return { statusCode: 200, headers, body: JSON.stringify({ success: true, summary }) };
         }
 
         return {
