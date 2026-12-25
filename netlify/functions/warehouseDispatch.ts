@@ -5,6 +5,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { readFinanceData, saleProjection } from './_lib/financeProjection';
 import { approvedReferences } from './_lib/dispatchEligibility';
+import { financeCapacity } from './_lib/finance';
 
 if (!getApps().length) initializeApp({ credential: cert({
     projectId: process.env.FIREBASE_PROJECT_ID,
@@ -17,7 +18,7 @@ const reply = (statusCode: number, body: unknown) => ({
     statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body),
 });
 
-// Return only the warehouse projection, never prices, contacts or full buyer records.
+// Warehouse projection carries no prices or buyer identity except to CEO/CFO capacity.
 export const handler: Handler = async event => {
     if (event.httpMethod !== 'POST') return reply(405, { error: 'method_not_allowed' });
     const auth = event.headers.authorization || event.headers.Authorization;
@@ -40,24 +41,44 @@ export const handler: Handler = async event => {
                 !offer.batchIds.includes(body.batchId)) return reply(404, { error: 'sale_not_found' });
             const finance = await readFinanceData(db, farmId);
             const summary = saleProjection({ ...offer, offerId: doc.id }, [], finance.records, finance.revenues, finance.moves, finance.quality);
-            return reply(200, { verified: true, expectedUpfront: summary.expectedUpfront,
-                received: summary.received, outstanding: summary.outstanding,
-                isSimulation: summary.isSimulation, shortfall: Math.max(0, summary.expectedUpfront - summary.received),
-                allowed: summary.upfrontReceived || Boolean(summary.waiver), waived: Boolean(summary.waiver) });
+            const result: Record<string, unknown> = {
+                verified: true,
+                isSimulation: summary.isSimulation,
+                allowed: summary.upfrontReceived || Boolean(summary.waiver),
+                waived: Boolean(summary.waiver),
+            };
+            const capacity = financeCapacity(user);
+            const financeVisible = capacity === 'CEO' || capacity === 'CFO' ||
+                (capacity === 'COMMERCIAL_DIRECTOR' && offer.createdBy === uid);
+            if (financeVisible) Object.assign(result, {
+                expectedUpfront: summary.expectedUpfront,
+                received: summary.received,
+                outstanding: summary.outstanding,
+                shortfall: Math.max(0, summary.expectedUpfront - summary.received),
+            });
+            return reply(200, result);
         }
         const offers = await farm.collection('sale_offers').where('status', '==', 'ACCEPTED').get();
         const buyers = new Map<string, any>();
         const dispatches: object[] = [];
+        const capacity = financeCapacity(user);
         for (const doc of offers.docs) {
             const offer = doc.data();
             if (!offer.buyerId || !Array.isArray(offer.batchIds)) continue;
             if (!buyers.has(offer.buyerId))
                 buyers.set(offer.buyerId, (await farm.collection('buyers').doc(offer.buyerId).get()).data());
             const buyer = buyers.get(offer.buyerId);
-            for (const id of approvedReferences(offer, buyer)) dispatches.push({
-                batchId: id, buyerId: offer.buyerId, buyerName: buyer.companyName,
-                offerReference: offer.offerNumber || offer.offerId || doc.id, saleId: doc.id,
-            });
+            const financeVisible = capacity === 'CEO' || capacity === 'CFO' ||
+                (capacity === 'COMMERCIAL_DIRECTOR' && offer.createdBy === uid);
+            for (const id of approvedReferences(offer, buyer)) {
+                dispatches.push({
+                    batchId: id,
+                    buyerId: offer.buyerId,
+                    buyerName: financeVisible ? buyer.companyName : '',
+                    offerReference: financeVisible ? offer.offerNumber || offer.offerId || doc.id : '',
+                    saleId: doc.id,
+                });
+            }
         }
         return reply(200, { dispatches });
     } catch { return reply(500, { error: 'lookup_failed' }); }
