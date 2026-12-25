@@ -20,6 +20,8 @@ const FARM_ID = '1';
 const INTERNAL_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']);
 const SUSTAINABILITY_TARGET_METRICS = new Set(['water', 'waste', 'carbon', 'organic', 'soil', 'biodiversity']);
 const VALIDATABLE_COLLECTIONS = new Set(['audits', 'inspections', 'verifications']);
+const CERTS_PUBLISH_ROLES = new Set(['OWNER', 'CEO', 'COMPLIANCE_OFFICER']);
+const CERTS_VALIDATE_ROLES = CERTS_PUBLISH_ROLES;
 const PUBLIC_REGISTRY_URLS: Record<string, string> = {
     'ecocert': 'https://certificat.ecocert.com',
     "halal côte d'ivoire": 'https://halalci.org/',
@@ -361,7 +363,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'publishProgrammeToPublic') {
-            if (gate.actorRole !== 'CEO' && gate.actorRole !== 'COMPLIANCE_OFFICER') {
+            if (!CERTS_PUBLISH_ROLES.has(gate.actorRole)) {
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'publish_not_authorized' }) };
             }
             const certificationId = typeof params.certificationId === 'string' ? params.certificationId.trim() : '';
@@ -383,7 +385,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'publishProgrammeToBuyers') {
-            if (gate.actorRole !== 'CEO' && gate.actorRole !== 'COMPLIANCE_OFFICER') {
+            if (!CERTS_PUBLISH_ROLES.has(gate.actorRole)) {
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'publish_not_authorized' }) };
             }
 
@@ -502,6 +504,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
         }
 
         if (action === 'validateComplianceRecord') {
+            if (!CERTS_VALIDATE_ROLES.has(gate.actorRole)) {
+                return { statusCode: 403, headers, body: JSON.stringify({ error: 'validation_not_authorized' }) };
+            }
             const collection = params.collection;
             const docId = typeof params.docId === 'string' ? params.docId.trim() : '';
             if (typeof collection !== 'string' || !VALIDATABLE_COLLECTIONS.has(collection)) {

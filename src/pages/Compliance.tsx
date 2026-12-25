@@ -293,10 +293,10 @@ function safeFileUrl(value: unknown): string | null {
 
 const Compliance: React.FC = () => {
     const { certificationId } = useParams<{ certificationId: string }>();
-    const { user, isOwner, isCEO, isComplianceOfficer, isManager } = useAuth();
+    const { user, isOwner, isCEO, isComplianceOfficer } = useAuth();
     const navigate = useNavigate();
-    const canValidate = isOwner || isCEO || isComplianceOfficer || isManager;
-    const canPublish = user?.role === 'CEO' || user?.role === 'COMPLIANCE_OFFICER';
+    const canValidate = isOwner || isCEO || isComplianceOfficer;
+    const canPublish = isOwner || isCEO || isComplianceOfficer;
     const canEditTargets = isOwner || isCEO || isComplianceOfficer;
 
     const [programmes, setProgrammes] = useState<Programme[]>([]);
