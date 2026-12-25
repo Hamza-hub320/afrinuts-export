@@ -1145,6 +1145,7 @@ function paymentSummaryForOffer(offer: any, finance: { records: any[] }) {
 }
 
 export const handler: Handler = async (event: HandlerEvent) => {
+    // Buyer portal door is public only for signed-in buyers; every private action resolves an active buyer record and its assigned lots.
     const headers = {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',

@@ -72,6 +72,7 @@ const getDeviceInfo = (userAgent) => {
 const getTimestamp = () => Date.now();
 
 exports.handler = async (event, context) => {
+    // Public auth door is limited to sign-in; session verification requires a valid token and provisioned active user.
     // Handle preflight OPTIONS request
     if (event.httpMethod === 'OPTIONS') {
         return { statusCode: 204, headers, body: '' };
