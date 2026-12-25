@@ -76,7 +76,7 @@ const DashboardGlassCard: React.FC<{ children: React.ReactNode; className?: stri
 
 const Dashboard: React.FC = () => {
     const { user, logout } = useAuth();
-    const showFinancials = canViewFinancials(user?.role, user?.businessRoles);
+    const showFinancials = canViewFinancials(user?.role, user?.businessRoles, user?.investorTier);
     const navigate = useNavigate();
 
     const [farmData, setFarmData] = useState<any>(null);

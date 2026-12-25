@@ -110,7 +110,7 @@ const DashboardNavbar: React.FC = () => {
     const canSeeLink = (link: DashboardNavLink) => link.path === '/dashboard/plant'
         ? canViewPlant(user?.role, user?.businessRoles)
         : ['/dashboard/financials', '/dashboard/buyers', '/investor'].includes(link.path)
-            ? canViewPortalPath(link.path, user?.role, user?.businessRoles)
+            ? canViewPortalPath(link.path, user?.role, user?.businessRoles, user?.investorTier)
             : !link.roles || link.roles.includes(user?.role || '');
     const filteredItems: DashboardNavItem[] = navItems.flatMap((item): DashboardNavItem[] => 'children' in item
         ? (() => {

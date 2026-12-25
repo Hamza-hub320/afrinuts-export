@@ -21,8 +21,8 @@ export function canDeleteBuyer(role: PortalRole): boolean {
     return role === 'OWNER' || role === 'CEO';
 }
 
-export function canViewFinancials(role: PortalRole, businessRoles: unknown): boolean {
-    return role === 'INVESTOR' || ['CEO', 'CFO'].includes(portalFinanceCapacity(role, businessRoles) || '');
+export function canViewFinancials(role: PortalRole, businessRoles: unknown, investorTier?: string | null): boolean {
+    return (role === 'INVESTOR' && investorTier === 'NDA_SIGNED') || ['CEO', 'CFO'].includes(portalFinanceCapacity(role, businessRoles) || '');
 }
 
 export function canViewInvestor(role: PortalRole): boolean {
@@ -35,9 +35,9 @@ export function canViewPlantManagement(role: PortalRole, businessRoles: unknown)
     return normalizedBusinessRoles(businessRoles).some(value => ['COO', 'CFO', 'NDC_MANAGER'].includes(value));
 }
 
-export function canViewPortalPath(path: string, role: PortalRole, businessRoles: unknown): boolean {
+export function canViewPortalPath(path: string, role: PortalRole, businessRoles: unknown, investorTier?: string | null): boolean {
     if (path === '/dashboard/buyers') return canManageBuyerManagement(role, businessRoles);
-    if (path === '/dashboard/financials') return canViewFinancials(role, businessRoles);
+    if (path === '/dashboard/financials') return canViewFinancials(role, businessRoles, investorTier);
     if (path === '/investor') return canViewInvestor(role);
     if (path === '/dashboard/plant') return canViewPlantManagement(role, businessRoles) || role === 'COMPLIANCE_OFFICER';
     return true;
