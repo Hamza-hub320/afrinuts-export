@@ -15,7 +15,8 @@ import { InfoCard } from '@/components/InfoCard/InfoCard';
 import DashboardNavbar from '@/components/DashboardNavbar/DashboardNavbar';
 import Section from '@/components/Section/Section';
 import { fadeIn, staggerContainer } from '@/utils/animations';
-import { getAdminData } from '@/services/api';
+import { ApiResponseError, getAdminData } from '@/services/api';
+import { canDeleteBuyer, canManageBuyerManagement } from '@/lib/portalAccess';
 import { GiFarmer } from 'react-icons/gi';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { auditFilter, auditLabel, financeFilter, financeTone, financeWaiting, saleOfferNextStep, shortLotId, sortFinanceSales } from '@/utils/portalFinanceCards';
@@ -40,6 +41,9 @@ interface Buyer {
     pendingAssignments?: any[];
     auditTrail?: any[];
 }
+
+const isForbiddenResponse = (error: unknown): error is ApiResponseError =>
+    error instanceof ApiResponseError && error.status === 403;
 
 const Pager = ({ page, pages, setPage }: { page: number; pages: number; setPage: React.Dispatch<React.SetStateAction<number>> }) => (
     <div className="mt-4 flex items-center justify-between gap-3">
@@ -154,9 +158,11 @@ const AdminBuyers: React.FC = () => {
     const [saleOffersPage, setSaleOffersPage] = useState(1);
     const [financePage, setFinancePage] = useState(1);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<'refused' | 'failure' | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { user } = useAuth();
+    const canManageBuyers = canManageBuyerManagement(user?.role, user?.businessRoles);
+    const canDeleteBuyers = canDeleteBuyer(user?.role);
 
     const [createOpen, setCreateOpen] = useState(false);
     const [editBuyer, setEditBuyer] = useState<Buyer | null>(null);
@@ -245,7 +251,7 @@ const AdminBuyers: React.FC = () => {
                 if (fresh) setAssignBuyer(fresh);
             }
         } catch (err: any) {
-            setError(err.message || 'Failed to load data');
+            setError(isForbiddenResponse(err) ? 'refused' : 'failure');
         } finally {
             setLoading(false);
         }
@@ -310,6 +316,7 @@ const AdminBuyers: React.FC = () => {
             setFormContact('');
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             setFormError(err.message || 'Failed to create buyer');
         } finally {
             setSaving(false);
@@ -407,6 +414,7 @@ const AdminBuyers: React.FC = () => {
             });
             setTimeout(() => setLastNotified(null), 6000);
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             setSaleOfferError(err?.message || 'Failed to send sale offer');
         } finally {
             setSaleOfferSaving(false);
@@ -429,6 +437,7 @@ const AdminBuyers: React.FC = () => {
             setEditBuyer(null);
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             setFormError(err.message || 'Failed to update');
         } finally {
             setSaving(false);
@@ -464,6 +473,7 @@ const AdminBuyers: React.FC = () => {
 
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             const raw = err?.message || '';
             if (raw.includes('already_assigned_to_other_buyer')) {
                 alert(raw.replace('already_assigned_to_other_buyer', '').trim() || 'Already assigned to another buyer.');
@@ -485,6 +495,7 @@ const AdminBuyers: React.FC = () => {
             await getAdminData('admin_deleteBuyer', { buyerId: buyer.id });
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             alert('Failed to delete: ' + err.message);
         }
     };
@@ -498,6 +509,7 @@ const AdminBuyers: React.FC = () => {
             }
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             const raw = err?.message || 'Approval failed';
             alert(raw.replace(/^[a-z_]+:\s*/i, '') || raw);
         }
@@ -520,6 +532,7 @@ const AdminBuyers: React.FC = () => {
             setRejectReason('');
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             alert(err?.message || 'Rejection failed');
         }
     };
@@ -536,6 +549,7 @@ const AdminBuyers: React.FC = () => {
             await getAdminData('admin_withdrawAssignment', { buyerId, pendingId });
             await loadData();
         } catch (err: any) {
+            if (isForbiddenResponse(err)) { setError('refused'); return; }
             alert(err?.message || 'Withdrawal failed');
         }
     };
@@ -648,14 +662,21 @@ const AdminBuyers: React.FC = () => {
                 <DashboardNavbar />
                 <Section className="py-12">
                     <div className="max-w-md mx-auto">
-                        <InfoCard icon={FaUserShield} title="Access Error" variant="accent" showInfoBadge={false}>
-                            <Typography variant="body" className="text-gray-700 mb-4 text-sm">{error}</Typography>
-                            <button
-                                onClick={() => window.location.reload()}
-                                className="bg-primary text-white px-6 py-2 rounded-full text-sm font-medium"
-                            >
-                                Retry
-                            </button>
+                        <InfoCard icon={FaUserShield} title={error === 'refused' ? 'Not part of your role' : 'Access Error'} variant="accent" showInfoBadge={false}>
+                            <Typography variant="body" className="text-gray-700 mb-4 text-sm">
+                                {error === 'refused'
+                                    ? "This page isn't shown for your role. If you need it for your work, ask Hamza."
+                                    : 'Something went wrong loading this page. Try again.'}
+                            </Typography>
+                            {error === 'refused' ? (
+                                <button onClick={() => { window.location.href = '/dashboard'; }} className="bg-primary text-white px-6 py-2 rounded-full text-sm font-medium">
+                                    Go to Dashboard
+                                </button>
+                            ) : (
+                                <button onClick={() => { setError(null); setLoading(true); void loadData(); }} className="bg-primary text-white px-6 py-2 rounded-full text-sm font-medium">
+                                    Retry
+                                </button>
+                            )}
                         </InfoCard>
                     </div>
                 </Section>
@@ -998,7 +1019,7 @@ const AdminBuyers: React.FC = () => {
                         />
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
-                        {['OWNER', 'CEO', 'MANAGER'].includes(user?.role || '') && (
+                        {canManageBuyers && (
                             <button
                                 onClick={() => { resetSaleOfferForm(); setSaleOfferOpen(true); }}
                                 className="flex items-center justify-center gap-2 border border-primary bg-white text-primary px-5 py-3 rounded-full font-medium hover:bg-primary/5 transition text-sm"
@@ -1006,12 +1027,12 @@ const AdminBuyers: React.FC = () => {
                                 New Sale Offer
                             </button>
                         )}
-                        <button
+                        {canManageBuyers && <button
                             onClick={() => { setCreateOpen(true); setFormError(null); setFormEmail(''); setFormCompany(''); setFormContact(''); }}
                             className="flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-accent text-white px-5 py-3 rounded-full font-medium shadow-md hover:shadow-lg transition text-sm"
                         >
                             <FaUserPlus /> Create Buyer
-                        </button>
+                        </button>}
                     </div>
                 </div>
 
@@ -1030,7 +1051,7 @@ const AdminBuyers: React.FC = () => {
                                     ? 'Create your first buyer to start granting portal access.'
                                     : 'Try a different search term.'}
                             </Typography>
-                            {buyers.length === 0 && (
+                            {buyers.length === 0 && canManageBuyers && (
                                 <button
                                     onClick={() => setCreateOpen(true)}
                                     className="bg-gradient-to-r from-primary to-accent text-white px-6 py-2.5 rounded-full text-sm font-medium inline-flex items-center gap-2"
@@ -1170,27 +1191,27 @@ const AdminBuyers: React.FC = () => {
                                                 </div>
 
                                                 <div className="flex gap-2 flex-wrap md:flex-nowrap md:items-start">
-                                                    <button
+                                                    {canManageBuyers && <button
                                                         onClick={() => openAssign(buyer)}
                                                         className="px-3 py-2 bg-primary/10 text-primary rounded-lg text-xs font-medium hover:bg-primary/20 transition flex items-center gap-1.5"
                                                     >
                                                         <FaBox className="text-[10px]" />
                                                         Assign
-                                                    </button>
-                                                    <button
+                                                    </button>}
+                                                    {canManageBuyers && <button
                                                         onClick={() => openEdit(buyer)}
                                                         className="px-3 py-2 bg-white/70 border border-gray-200 rounded-lg text-xs font-medium hover:bg-white transition flex items-center gap-1.5"
                                                     >
                                                         <FaEdit className="text-[10px]" />
                                                         Edit
-                                                    </button>
-                                                    <button
+                                                    </button>}
+                                                    {canDeleteBuyers && <button
                                                         onClick={() => handleDelete(buyer)}
                                                         className="px-3 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-medium hover:bg-red-100 transition flex items-center gap-1.5"
                                                     >
                                                         <FaTrash className="text-[10px]" />
                                                         Delete
-                                                    </button>
+                                                    </button>}
                                                 </div>
                                             </div>
                                         </div>

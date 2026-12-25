@@ -2,6 +2,18 @@
 import { auth } from './firebase';
 import {getMockData} from "@/services/mockData";
 
+export class ApiResponseError extends Error {
+    readonly status: number;
+    readonly code: string | null;
+
+    constructor(status: number, code: string | null, message: string) {
+        super(message);
+        this.name = 'ApiResponseError';
+        this.status = status;
+        this.code = code;
+    }
+}
+
 // Determine if we're in development
 const isDevelopment = import.meta.env.DEV;
 
@@ -234,7 +246,8 @@ export const getAdminData = async (action: string, params?: any) => {
         });
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
-            throw new Error(err.hint || err.error || `Request failed: ${response.status}`);
+            throw new ApiResponseError(response.status, typeof err.error === 'string' ? err.error : null,
+                err.hint || err.error || `Request failed: ${response.status}`);
         }
         return response.json();
     }
@@ -247,7 +260,8 @@ export const getAdminData = async (action: string, params?: any) => {
     );
     if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.hint || err.error || `Request failed: ${response.status}`);
+        throw new ApiResponseError(response.status, typeof err.error === 'string' ? err.error : null,
+            err.hint || err.error || `Request failed: ${response.status}`);
     }
     return response.json();
 };

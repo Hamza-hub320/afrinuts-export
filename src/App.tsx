@@ -5,6 +5,8 @@ import Layout from './components/Layout/Layout';
 import { I18nextProvider } from 'react-i18next';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { canManageBuyerManagement, canViewFinancials, canViewInvestor } from './lib/portalAccess';
+import { canViewPlant } from './lib/plantAccess';
 import AccessibilityToolbar from './components/AccessibilityToolbar/AccessibilityToolbar';
 import FeedbackButton from './components/FeedbackButton/FeedbackButton';
 import BuyerLogin from '@/pages/BuyerPortal/BuyerLogin';
@@ -150,6 +152,7 @@ function App(): ReactElement {
                                 <Route path="dashboard/financials" element={
                                     <ProtectedRoute
                                         allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'INVESTOR']}
+                                        accessCheck={canViewFinancials}
                                         allowedInvestorTiers={['NDA_SIGNED']}
                                         investorTierRedirects={{ INVESTED: '/investor', PROSPECT: '/login', NONE: '/login' }}
                                     >
@@ -158,7 +161,8 @@ function App(): ReactElement {
                                 } />
                                 <Route path="investor" element={
                                     <ProtectedRoute
-                                        allowedRoles={['INVESTOR', 'OWNER', 'CEO', 'MANAGER']}
+                                        allowedRoles={['INVESTOR', 'OWNER', 'CEO']}
+                                        accessCheck={(role) => canViewInvestor(role)}
                                         allowedInvestorTiers={['INVESTED']}
                                         investorTierRedirects={{ NDA_SIGNED: '/dashboard', PROSPECT: '/login', NONE: '/login' }}
                                     >
@@ -183,7 +187,7 @@ function App(): ReactElement {
                                     }
                                 />
                                 <Route path="dashboard/plant" element={
-                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'MANAGER', 'COMPLIANCE_OFFICER']}>
+                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'MANAGER', 'COMPLIANCE_OFFICER']} accessCheck={canViewPlant}>
                                         <Plant />
                                     </ProtectedRoute>
                                 } />
@@ -238,7 +242,7 @@ function App(): ReactElement {
                                     }
                                 />
                                 <Route path="dashboard/buyers" element={
-                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER']}>
+                                    <ProtectedRoute allowedRoles={['OWNER', 'CEO', 'MANAGER']} accessCheck={canManageBuyerManagement}>
                                         <AdminBuyers />
                                     </ProtectedRoute>
                                 } />

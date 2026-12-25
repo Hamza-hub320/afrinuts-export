@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { GiFarmer } from "react-icons/gi";
 import NotificationsBell from './NotificationsBell';
 import { canViewPlant } from '../../lib/plantAccess';
+import { canViewPortalPath } from '../../lib/portalAccess';
 import { FaIndustry } from 'react-icons/fa';
 
 type DashboardNavLink = {
@@ -108,7 +109,9 @@ const DashboardNavbar: React.FC = () => {
 
     const canSeeLink = (link: DashboardNavLink) => link.path === '/dashboard/plant'
         ? canViewPlant(user?.role, user?.businessRoles)
-        : !link.roles || link.roles.includes(user?.role || '');
+        : ['/dashboard/financials', '/dashboard/buyers', '/investor'].includes(link.path)
+            ? canViewPortalPath(link.path, user?.role, user?.businessRoles)
+            : !link.roles || link.roles.includes(user?.role || '');
     const filteredItems: DashboardNavItem[] = navItems.flatMap((item): DashboardNavItem[] => 'children' in item
         ? (() => {
             const children = item.children.filter(canSeeLink);

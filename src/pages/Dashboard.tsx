@@ -38,6 +38,7 @@ import {
 } from 'recharts';
 import { getMockData } from '../services/mockData';
 import { callApi, getComplianceData, getWorkforceData } from '../services/api';
+import { canViewFinancials } from '../lib/portalAccess';
 import {InfoCard} from "@/components/InfoCard/InfoCard";
 import Section from '@/components/Section/Section';
 import { motion } from 'framer-motion';
@@ -75,6 +76,7 @@ const DashboardGlassCard: React.FC<{ children: React.ReactNode; className?: stri
 
 const Dashboard: React.FC = () => {
     const { user, logout } = useAuth();
+    const showFinancials = canViewFinancials(user?.role, user?.businessRoles);
     const navigate = useNavigate();
 
     const [farmData, setFarmData] = useState<any>(null);
@@ -771,7 +773,7 @@ const Dashboard: React.FC = () => {
                 )}
 
                 {/* Top 3 Performing Blocks */}
-                {harvestedBlocks > 0 && (
+                {showFinancials && harvestedBlocks > 0 && (
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}

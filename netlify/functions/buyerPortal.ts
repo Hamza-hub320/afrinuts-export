@@ -210,16 +210,6 @@ async function findBuyerOwner(
     return null;
 }
 
-// ── Helper: check if the viewer is an admin (reuses users/{uid}.role) ──
-const ADMIN_ROLES = new Set(['OWNER', 'CEO', 'MANAGER']);
-
-async function isAdmin(uid: string): Promise<boolean> {
-    const userDoc = await db.collection('users').doc(uid).get();
-    if (!userDoc.exists) return false;
-    const role = userDoc.data()?.role;
-    return typeof role === 'string' && ADMIN_ROLES.has(role);
-}
-
 // ── Role hierarchy ──────────────────────────────────────────
 const ROLE_RANK: Record<string, number> = { OWNER: 2, CEO: 2, MANAGER: 1 };
 
@@ -1201,8 +1191,22 @@ export const handler: Handler = async (event: HandlerEvent) => {
         ];
 
         if (adminActions.includes(action || '')) {
-            const adminOk = await isAdmin(viewerUid);
-            if (!adminOk) {
+            const profile = await getUserProfile(viewerUid);
+            const capacity = financeCapacity(profile);
+            const active = !!profile && profile.isActive !== false;
+            const ownerOrCeo = active && (profile?.role === 'OWNER' || profile?.role === 'CEO');
+            const anyBuyerCapacity = active && capacity !== null;
+            const financeApprovalCapacity = active && (capacity === 'CEO' || capacity === 'CFO');
+            const allowed = action === 'finance_listSales'
+                ? anyBuyerCapacity
+                : action === 'admin_deleteBuyer'
+                    ? ownerOrCeo
+                    : action === 'admin_approveAssignment' || action === 'admin_rejectAssignment'
+                        ? financeApprovalCapacity
+                        : action === 'admin_withdrawAssignment'
+                            ? active && ['OWNER', 'CEO', 'MANAGER'].includes(profile?.role || '')
+                            : anyBuyerCapacity;
+            if (!allowed) {
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             }
 
