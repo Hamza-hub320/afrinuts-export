@@ -1,5 +1,5 @@
 const admin = require('firebase-admin');
-const { canReadFinancialSummaries, canReadInvestorFinancialSummary } = require('./_lib/roles.cjs');
+const { canReadFinancialSummaries, canReadAccountingLedger, canReadInvestorFinancialSummary } = require('./_lib/roles.cjs');
 const { buildInvestorFinancialSummary } = require('./_lib/investorFinancialSummary.cjs');
 
 // Initialize Firebase Admin only once
@@ -111,6 +111,18 @@ exports.handler = async (event, context) => {
         const canReadInvestorMonitoring = userRole === 'INVESTOR' && investorTier === 'NDA_SIGNED';
         const canReadInvestorPortalData = isInternalRole || (userRole === 'INVESTOR' && (investorTier === 'NDA_SIGNED' || investorTier === 'INVESTED'));
         const canReadSummaries = canReadFinancialSummaries(userData);
+
+        if (action === 'getAccountingLedger') {
+            if (!canReadAccountingLedger(userData)) return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Accounting ledger is available to Owner, CEO and CFO capacities only.' }) };
+            const [accountsSnap, entriesSnap] = await Promise.all([
+                db.collection('farms').doc(actorFarmId).collection('accounts').get(),
+                db.collection('farms').doc(actorFarmId).collection('journal_entries').get(),
+            ]);
+            return { statusCode: 200, headers, body: JSON.stringify({ success: true,
+                accounts: accountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })),
+                entries: entriesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })),
+            }) };
+        }
 
         // Farm summary is available to internal roles and NDA-signed or invested investors.
         if (action === 'getFarmSummary' && canReadInvestorPortalData) {

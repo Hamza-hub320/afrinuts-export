@@ -129,6 +129,17 @@ const Financials: React.FC = () => {
     const [supplierPage, setSupplierPage] = useState(1);
     const [batchesBySupplier, setBatchesBySupplier] = useState<Record<string, any[]>>({});
     const [investorSummary, setInvestorSummary] = useState<any>(null);
+    const [accountingOpen, setAccountingOpen] = useState(false);
+    const [accountingLedger, setAccountingLedger] = useState<{accounts:any[];entries:any[]}|null>(null);
+    const [accountingBusy, setAccountingBusy] = useState(false);
+    const [showSimAccounting, setShowSimAccounting] = useState(false);
+    const isAccountingChief = user?.role === 'OWNER' || user?.role === 'CEO' || (user?.role === 'MANAGER' && (user?.businessRoles || []).some((r: string) => r.toUpperCase() === 'CFO'));
+    const openAccounting = async () => {
+        setAccountingOpen(true); if (accountingLedger || accountingBusy) return; setAccountingBusy(true);
+        try { const data = await callApi('farmData', { action: 'getAccountingLedger', farmId: '1' }); setAccountingLedger({ accounts: data.accounts || [], entries: data.entries || [] }); }
+        catch (error) { console.error('Could not load accounting ledger', error); setAccountingLedger({ accounts: [], entries: [] }); }
+        finally { setAccountingBusy(false); }
+    };
     const SUPPLIER_ITEMS_PER_PAGE = 10;
 
 
@@ -388,6 +399,26 @@ const Financials: React.FC = () => {
     return (
         <div className="min-h-screen relative overflow-hidden pt-[72px]">
             <DashboardNavbar />
+
+            {isAccountingChief && <Section className="py-4" animate={false}><div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+                <button type="button" onClick={() => accountingOpen ? setAccountingOpen(false) : void openAccounting()} className="rounded-xl border border-primary/20 bg-white/80 px-5 py-3 font-semibold text-text-dark">{accountingOpen ? 'Hide accounting' : 'Open accounting · read-only'}</button>
+                {accountingOpen && <div className="mt-5 space-y-4">
+                    <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h2 className="text-xl font-semibold">Accounting · read-only</h2><p className="mt-1 text-sm text-text-muted">Books are recorded in Farm OS. This portal has no posting, edit, reversal or delete controls.</p><label className="mt-4 inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={showSimAccounting} onChange={e => setShowSimAccounting(e.target.checked)} /> Show labelled SIM entries</label></div>
+                    {accountingBusy && <p>Loading accounting records…</p>}
+                    {!accountingBusy && accountingLedger && (() => {
+                        const entries = accountingLedger.entries.filter(e => showSimAccounting || !e.simulation);
+                        const balances = new Map<string, number>(); let debits = 0, credits = 0, revenue = 0, costs = 0;
+                        for (const entry of entries) for (const line of entry.lines || []) { const d = Number(line.debit || 0), c = Number(line.credit || 0); balances.set(String(line.code), (balances.get(String(line.code)) || 0) + d - c); if (d) debits += d; if (c) credits += c; if (String(line.code).startsWith('7')) revenue += c - d; if (String(line.code).startsWith('6') || line.code === '831') costs += d - c; }
+                        const money = (n:number) => `${new Intl.NumberFormat('fr-FR').format(Math.abs(n))} FCFA`;
+                        const filteredAccounts = accountingLedger.accounts;
+                        return <>
+                            <div className="grid gap-3 md:grid-cols-2"><div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="font-semibold">Trial balance</h3><p className="mt-2">Debits {money(debits)} · Credits {money(credits)} {debits === credits ? '✓ balanced' : '· difference flagged'}</p></div><div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="font-semibold">Profit &amp; loss</h3><p className="mt-2">{revenue-costs < 0 ? '−' : '+'}{money(revenue-costs)} · provisional</p></div><div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="font-semibold">Balance sheet</h3><p className="mt-2">Assets and liabilities from posted account balances · equality {debits === credits ? '✓' : 'needs review'}</p></div><div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="font-semibold">Who owes whom</h3><p className="mt-2">Buyers · 411 Clients: {money(balances.get('411') || 0)}<br/>Suppliers · 401 Fournisseurs: {money(-(balances.get('401') || 0))}</p></div></div>
+                            <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="text-lg font-semibold">Chart of accounts</h3>{filteredAccounts.length ? filteredAccounts.map(a => <div key={a.id || a.code} className="mt-3 flex flex-wrap justify-between gap-2 border-b border-primary/10 pb-2"><div><b>{a.name}</b><div className="text-sm text-text-muted">{a.code} · {a.label}</div></div><span>{money(balances.get(String(a.code)) || 0)} · {(balances.get(String(a.code)) || 0) < 0 ? 'credit' : 'debit'}</span></div>) : <p className="mt-3 text-text-muted">No data yet.</p>}</div>
+                            <div className="rounded-2xl border border-primary/15 bg-white/80 p-5"><h3 className="text-lg font-semibold">Journals · newest first</h3>{entries.length ? [...entries].sort((a,b) => Number(b.date||0)-Number(a.date||0)).map(e => <details key={e.id} className="mt-3 border-b border-primary/10 pb-3"><summary className="cursor-pointer"><b>{e.number || 'Number pending sync'} · {e.narration}</b> {e.simulation && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs">SIM</span>}</summary><div className="mt-2 text-sm">{(e.lines || []).map((line:any,i:number) => <div key={i}>{line.name} · {line.code} · {line.label} — Dr {money(Number(line.debit||0))} / Cr {money(Number(line.credit||0))}</div>)}</div></details>) : <p className="mt-3 text-text-muted">No data yet.</p>}</div>
+                        </>;
+                    })()}
+                </div>}
+            </div></Section>}
 
             {/* Hero Header */}
             <Section className="flex items-center justify-center min-h-[40vh] relative" animate={false}>

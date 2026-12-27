@@ -10,9 +10,10 @@ function financialSummaryCapacity(user) {
     return normalizeBusinessRoles(user.businessRoles).includes('CFO') ? 'CFO' : null;
 }
 function canReadFinancialSummaries(user) { return financialSummaryCapacity(user) !== null; }
+function canReadAccountingLedger(user) { return financialSummaryCapacity(user) !== null; }
 function canReadInvestorFinancialSummary(user) {
     if (!user || user.isActive === false) return false;
     return financialSummaryCapacity(user) !== null
         || (user.role === 'INVESTOR' && ['NDA_SIGNED', 'INVESTED'].includes(user.investorTier));
 }
-module.exports = { normalizeBusinessRoles, financialSummaryCapacity, canReadFinancialSummaries, canReadInvestorFinancialSummary };
+module.exports = { normalizeBusinessRoles, financialSummaryCapacity, canReadFinancialSummaries, canReadAccountingLedger, canReadInvestorFinancialSummary };
