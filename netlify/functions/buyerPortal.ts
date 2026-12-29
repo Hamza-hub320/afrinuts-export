@@ -2,6 +2,7 @@ import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { dispatchMoveForBatch, eventTimestamp, isDispatched, isReceivedAfterDispatch, isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
+import { canReadTraceSaleState, traceSaleStatePayload } from './_lib/traceShipmentState';
 import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays, normalizeBusinessRoles } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
@@ -1765,11 +1766,68 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .where('status', '==', 'ACCEPTED')
                     .limit(1)
                     .get();
+                const farm = db.collection('farms').doc(fid);
+                const profileCapacity = financeCapacity(await getUserProfile(viewerUid));
+                const isChief = profileCapacity === 'CEO' || profileCapacity === 'CFO';
+                const buyersSnapshot = await farm.collection('buyers').get();
+                const pendingAssignment = buyersSnapshot.docs.some(doc => {
+                    const buyer = doc.data() || {};
+                    return (Array.isArray(buyer.pendingAssignments) ? buyer.pendingAssignments : []).some((pending: any) =>
+                        pending?.kind === 'batch' && pending?.mode !== 'remove' && pending?.status === 'pending'
+                        && (isChief || pending?.requestedBy === viewerUid)
+                        && (Array.isArray(pending?.items) ? pending.items : []).some((id: unknown) => String(id) === batchNumber));
+                });
                 if (accepted.empty) {
-                    return { statusCode: 200, headers, body: JSON.stringify({ offer: null }) };
+                    const matchingOffers = await farm.collection('sale_offers')
+                        .where('batchIds', 'array-contains', batchNumber).get();
+                    const saleOffered = matchingOffers.docs.some(doc => {
+                        const candidate = doc.data() || {};
+                        return candidate.status !== 'ACCEPTED' && candidate.status !== 'REJECTED'
+                            && candidate.status !== 'WITHDRAWN'
+                            && (isChief || candidate.createdBy === viewerUid);
+                    });
+                    return { statusCode: 200, headers, body: JSON.stringify({
+                        offer: null,
+                        saleState: { state: 'PENDING', approved: false, pendingAssignment, saleOffered,
+                            invoiceNumber: '', expectedUpfront: 0, receivedUpfront: 0,
+                            dispatchedAt: 0, receivedAt: 0, deliveredAt: 0 },
+                    }) };
                 }
 
-                const offer = accepted.docs[0].data();
+                const offerDoc = accepted.docs[0];
+                const offer = offerDoc.data();
+                if (!canReadTraceSaleState(profileCapacity, viewerUid, offer)) {
+                    return { statusCode: 200, headers, body: JSON.stringify({ offer: null,
+                        saleState: { state: 'PENDING', approved: false, pendingAssignment: false,
+                            saleOffered: false, invoiceNumber: '', expectedUpfront: 0,
+                            receivedUpfront: 0, dispatchedAt: 0, receivedAt: 0, deliveredAt: 0 } }) };
+                }
+                const [buyerDoc, finance, batches, traces] = await Promise.all([
+                    offer.buyerId ? farm.collection('buyers').doc(String(offer.buyerId)).get() : Promise.resolve(null),
+                    readFinanceData(db, fid),
+                    getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : [], true),
+                    farm.collection('batch_traceability').where('batchNumber', '==', batchNumber).get(),
+                ]);
+                const buyerData = buyerDoc?.data() || {};
+                const approvedBatchIds = approvedReferences(offer, buyerData);
+                const approved = (offer.batchIds || []).length > 0
+                    && approvedBatchIds.length === (offer.batchIds || []).length;
+                const sale = saleProjection({ ...offer, offerId: offer.offerId || offerDoc.id, approved },
+                    batches, finance.records, finance.revenues, finance.moves, finance.quality);
+                const approvalStamps = (Array.isArray(buyerData.auditTrail) ? buyerData.auditTrail : [])
+                    .filter((entry: any) => entry?.action === 'pending_assign_approved'
+                        && entry?.payload?.kind === 'batch'
+                        && (Array.isArray(entry?.payload?.items) ? entry.payload.items : []).some((id: unknown) =>
+                            approvedBatchIds.includes(String(id))))
+                    .map((entry: any) => eventTimestamp(entry.ts)).filter((stamp: number) => stamp > 0);
+                const dispatchMove = dispatchMoveForBatch(batchNumber, finance.moves, finance.quality);
+                const dispatchedAt = eventTimestamp(dispatchMove?.movedAt);
+                const receiptStamps = traces.docs.map(doc => eventTimestamp(doc.data()?.receivedAt))
+                    .filter((stamp: number) => isReceivedAfterDispatch(stamp, dispatchedAt));
+                const receivedAt = receiptStamps.length ? Math.min(...receiptStamps) : 0;
+                const deliveredAt = receivedAt || (sale.state === 'DELIVERED'
+                    ? eventTimestamp(sale.delivery?.createdAt || sale.delivery?.receivedAt || sale.delivery?.deliveryDate)
+                    : 0);
                 let invoiceNumber = String(offer.invoiceNumber || '').trim();
                 if (!invoiceNumber) {
                     const revenues = await db.collection('farms').doc(fid).collection('revenues').get();
@@ -1777,14 +1835,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                 }
                 let buyer = { companyName: '', contactPerson: '' };
                 if (offer.buyerId) {
-                    const buyerDoc = await db.collection('farms').doc(fid).collection('buyers').doc(offer.buyerId).get();
-                    if (buyerDoc.exists) {
-                        const buyerData = buyerDoc.data() || {};
-                        buyer = {
-                            companyName: buyerData.companyName || '',
-                            contactPerson: buyerData.contactPerson || '',
-                        };
-                    }
+                    buyer = {
+                        companyName: buyerData.companyName || '',
+                        contactPerson: buyerData.contactPerson || '',
+                    };
                 }
 
                 return {
@@ -1801,6 +1855,15 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             contactPerson: offer.contactPerson || buyer.contactPerson || '',
                         },
                         buyer,
+                        saleState: traceSaleStatePayload({ ...sale, invoiceNumber: sale.invoiceNumber || invoiceNumber || '' }, {
+                            approved,
+                            approvedAt: approvalStamps.length ? Math.max(...approvalStamps) : 0,
+                            dispatchedAt,
+                            receivedAt,
+                            deliveredAt,
+                            pendingAssignment,
+                            saleOffered: false,
+                        }),
                     }),
                 };
             }
