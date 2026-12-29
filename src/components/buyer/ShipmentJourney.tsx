@@ -5,6 +5,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { JourneyRoute } from '@/components/buyer/JourneyRoute';
 import { buildBulkRouteSteps } from '@/components/buyer/buildBulkRouteSteps';
 import { getBuyerPortalData } from '@/services/api';
+import { buyerPortalErrorMessage } from '@/services/buyerPortalErrors';
 import type { MasterBatch, MyBatch, MyBatchesResponse } from '@/pages/BuyerPortal/BuyerDashboard';
 
 interface ShipmentJourneyProps {
@@ -63,7 +64,7 @@ export const ShipmentJourney: React.FC<ShipmentJourneyProps> = ({ master, batche
             setReceivedAt(persistedAt);
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
-            setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');
+            setReceiptMessage(buyerPortalErrorMessage(error, 'Could not confirm receipt. Please try again.'));
         } finally {
             setSavingReceipt(false);
         }

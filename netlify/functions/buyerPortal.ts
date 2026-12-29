@@ -1,8 +1,8 @@
 import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { dispatchMoveForBatch, eventTimestamp, isDispatched, isReceivedAfterDispatch, isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
-import { approvedReferences } from './_lib/dispatchEligibility';
-import { canReadTraceSaleState, canonicalTraceVerificationCode, traceSaleStatePayload } from './_lib/traceShipmentState';
+import { approvedReferences, lotKey } from './_lib/dispatchEligibility';
+import { canReadTraceSaleState, canonicalTraceVerificationCode, saleListStatePayload, traceSaleStatePayload } from './_lib/traceShipmentState';
 import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays, normalizeBusinessRoles } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
@@ -1734,16 +1734,28 @@ export const handler: Handler = async (event: HandlerEvent) => {
             if (action === 'admin_listSaleOffers') {
                 const profile = await getUserProfile(viewerUid);
                 const capacity = financeCapacity(profile);
-                const snapshot = await db.collection('farms').doc(fid).collection('sale_offers')
-                    .orderBy('createdAt', 'desc').get();
+                const farm = db.collection('farms').doc(fid);
+                const [snapshot, finance] = await Promise.all([
+                    farm.collection('sale_offers').orderBy('createdAt', 'desc').get(),
+                    readFinanceData(db, fid),
+                ]);
                 const offers = await Promise.all(snapshot.docs.filter(doc => capacity !== 'COMMERCIAL_DIRECTOR' || doc.data().createdBy === viewerUid).map(async doc => {
                     const offer = doc.data();
                     const batches = await getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : []);
                     const totalWeightKg = batches.reduce((sum, batch) => sum + batch.saleWeightKg, 0);
+                    const offerId = offer.offerId || doc.id;
+                    const buyerSnapshot = offer.buyerId ? await farm.collection('buyers').doc(String(offer.buyerId)).get() : null;
+                    const approvedIds = approvedReferences({ ...offer, offerId }, buyerSnapshot?.data() || {});
+                    const projection = saleProjection({ ...offer, offerId }, batches, finance.records,
+                        finance.revenues, finance.moves, finance.quality);
                     return {
                         ...offer,
-                        offerId: offer.offerId || doc.id,
-                        batches,
+                        offerId,
+                        batches: batches.map((batch: any) => ({
+                            ...batch,
+                            saleState: saleListStatePayload(projection,
+                                approvedIds.some(id => lotKey(id) === lotKey(batch.batchId))),
+                        })),
                         totalWeightKg,
                         totalFcfa: Number(offer.pricePerKgFcfa || 0) * totalWeightKg,
                     };
@@ -2704,7 +2716,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
 
             const receipt = await confirmBuyerReceipt(db, fid, buyer, viewerUid, batchNumber, masterBatchNumber, parseMasterBatchNumbers);
             if ('forbidden' in receipt) return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
-            if ('missing' in receipt) return { statusCode: 404, headers, body: JSON.stringify({ error: 'batch_not_shipped' }) };
+            if ('unknownLot' in receipt) return { statusCode: 404, headers, body: JSON.stringify({ error: 'shipment_not_found' }) };
             if ('notDispatched' in receipt) return { statusCode: 409, headers, body: JSON.stringify({ error: 'not_dispatched' }) };
             return { statusCode: 200, headers, body: JSON.stringify({ success: true, ...receipt }) };
         }

@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { isConfirmedDispatch, renderDispatchEmail } from '../netlify/functions/_lib/dispatchEmailContent.ts';
 
 test('only confirmed outbound dispatch triggers email', () => {
-    assert.equal(isConfirmedDispatch({fromCode:'DSP-C01-01-1',toCode:null,reason:'Dispatch → out · Buyer · OFFER-1'}), true);
+    for (const reason of ['Dispatch → out', 'Dispatch → out · Supervisor confirmed',
+        'Dispatch → out · FIFO override · Supervisor confirmed', 'Dispatch → out · 1 of 5 · 120 bags'])
+        assert.equal(isConfirmedDispatch({fromCode:'DSP-C01-01-1',toCode:null,reason}), true, reason);
     for (const move of [
         {fromCode:'FIN-A-01-1',toCode:'DSP-C01-01-1',reason:'Pick'},
         {fromCode:'DSP-C01-01-1',toCode:null,reason:'Approval'},
         {fromCode:'DSP-C01-01-1',toCode:'FIN-A-01-1',reason:'Dispatch → out · Buyer'},
+        {fromCode:'DSP-C01-01-1',toCode:null,reason:'Disposal → out'},
         {},
     ]) assert.equal(isConfirmedDispatch(move), false);
 });

@@ -11,6 +11,7 @@ import { GiFarmer, GiFruitTree } from 'react-icons/gi';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Typography } from '@/components/Typography/Typography';
 import { getBuyerPortalData } from '@/services/api';
+import { buyerPortalErrorMessage } from '@/services/buyerPortalErrors';
 import { InfoCard } from '@/components/InfoCard/InfoCard';
 import { BatchFarmerCard } from '@/components/batch/BatchFarmerCard';
 import { BatchSustainabilityCard } from '@/components/batch/BatchSustainabilityCard';
@@ -161,7 +162,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
             setBulkReceivedAt(persistedAt);
             setBulkReceiptMessage('Receipt confirmed.');
         } catch (error) {
-            setBulkReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');
+            setBulkReceiptMessage(buyerPortalErrorMessage(error, 'Could not confirm receipt. Please try again.'));
         } finally {
             setSavingBulkReceipt(false);
         }
@@ -182,7 +183,7 @@ export const BatchDossier: React.FC<BatchDossierProps> = ({ batch, master, bulkS
             setBatchReceivedAt(persisted?.receivedAt || new Date(persistedAt).toISOString());
             setReceiptMessage('Receipt confirmed.');
         } catch (error) {
-            setReceiptMessage(error instanceof Error ? error.message : 'Could not confirm receipt.');
+            setReceiptMessage(buyerPortalErrorMessage(error, 'Could not confirm receipt. Please try again.'));
         } finally {
             setSavingReceipt(false);
         }

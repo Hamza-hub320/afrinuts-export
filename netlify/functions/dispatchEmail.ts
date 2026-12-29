@@ -47,7 +47,7 @@ export const handler: Handler = async event => {
         for (const doc of offers.docs) {
             const offer = doc.data();
             const reference = String(offer.offerNumber || offer.offerId || doc.id);
-            if (!String(move!.reason).includes(' · ' + reference) || !offer.buyerId) continue;
+            if (!offer.buyerId) continue;
             const buyer = (await farm.collection('buyers').doc(String(offer.buyerId)).get()).data();
             if (approvedReferences(offer, buyer).some(id => lotKey(id) === lotKey(batch.batchNumber)))
                 matches.push({ offer, buyer, id: reference });

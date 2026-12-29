@@ -2,7 +2,7 @@ import { emailCard, emailGreeting, emailHeading, emailNumber, escapeEmail as esc
 
 export function isConfirmedDispatch(m: any): boolean {
     return typeof m?.fromCode === 'string' && m.fromCode.startsWith('DSP-') && !m.toCode
-        && typeof m.reason === 'string' && m.reason.startsWith('Dispatch → out · ');
+        && typeof m.reason === 'string' && (m.reason === 'Dispatch → out' || m.reason.startsWith('Dispatch → out · '));
 }
 export function renderDispatchEmail(p: {
     contact: unknown; lot: unknown; kg: number; cartons: unknown; grade: unknown; destination: unknown;

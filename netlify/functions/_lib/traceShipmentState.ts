@@ -46,3 +46,26 @@ export function canonicalTraceVerificationCode(docs: any[]): string {
         && doc.data.verificationCode.trim() !== '')?.data?.verificationCode;
     return typeof code === 'string' ? code.trim() : '';
 }
+
+export function saleListStatePayload(sale: any, approved: boolean) {
+    const stamp = (value: any): number => {
+        if (typeof value?.toMillis === 'function') return Number(value.toMillis()) || 0;
+        if (typeof value?.toDate === 'function') return Number(value.toDate()?.getTime()) || 0;
+        if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+        const numeric = Number(value);
+        if (Number.isFinite(numeric) && numeric > 0) return numeric;
+        const parsed = Date.parse(String(value ?? ''));
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    };
+    const delivery = sale?.delivery || null;
+    const expectedUpfront = Number(sale?.expectedUpfront) || 0;
+    return {
+        state: String(sale?.state || 'PENDING'),
+        approved: !!approved,
+        upfrontWaived: !!sale?.waiver,
+        expectedUpfront,
+        receivedUpfront: Math.min(Number(sale?.received) || 0, expectedUpfront),
+        dispatchedAt: stamp(sale?.dispatchedAt),
+        deliveredAt: stamp(delivery?.createdAt || delivery?.receivedAt || delivery?.deliveryDate),
+    };
+}
