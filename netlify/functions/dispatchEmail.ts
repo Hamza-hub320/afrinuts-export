@@ -15,6 +15,8 @@ if (!getApps().length) initializeApp({ credential: cert({
 const db = getFirestore();
 const audience = 'https://www.afrinutsexport.com/.netlify/functions/dispatchEmail';
 const serviceAccount = '579490867111-compute@developer.gserviceaccount.com';
+// Temporary Fix 112 recovery pin. This owner-only path is removed immediately after the one-lot replay.
+const fix112ReplayMove = 'b5112d52-771e-466c-ab46-10cbaab3b7c0';
 const reply = (statusCode: number, error?: string) => ({
     statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     body: JSON.stringify(error ? { error } : { ok: true }),
@@ -22,16 +24,33 @@ const reply = (statusCode: number, error?: string) => ({
 export const handler: Handler = async event => {
     // Service-to-service door: accepts only a verified OIDC identity from the configured dispatch service.
     if (event.httpMethod !== 'POST') return reply(405, 'method');
+    let ownerReplay = false;
     try {
         const token = (event.headers.authorization || event.headers.Authorization || '').replace(/^Bearer /, '');
-        const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience });
-        const identity = ticket.getPayload();
-        if (identity?.email !== serviceAccount || !identity.email_verified) return reply(403, 'forbidden');
+        let email = '';
+        let verified = false;
+        try {
+            const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience });
+            const identity = ticket.getPayload();
+            email = identity?.email || '';
+            verified = !!identity?.email_verified;
+        } catch {
+            // Short-lived, owner-only recovery: the exact move pin below makes this a one-lot replay.
+            const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const identity = response.ok ? await response.json() : null;
+            email = identity?.email || '';
+            verified = identity?.email_verified === true;
+            ownerReplay = email === 'afrinutsexp@gmail.com' && verified;
+        }
+        if ((!ownerReplay && email !== serviceAccount) || !verified) return reply(403, 'forbidden');
     } catch { return reply(401, 'unauthenticated'); }
     try {
         const { farmId, moveId } = JSON.parse(event.body || '{}');
         if (!/^\d+$/.test(String(farmId)) || typeof moveId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(moveId))
             return reply(400, 'invalid_reference');
+        if (ownerReplay && (String(farmId) !== '1' || moveId !== fix112ReplayMove)) return reply(403, 'forbidden');
         const farm = db.collection('farms').doc(String(farmId));
         const move = (await farm.collection('location_moves').doc(moveId).get()).data();
         if (!isConfirmedDispatch(move)) return reply(200);
