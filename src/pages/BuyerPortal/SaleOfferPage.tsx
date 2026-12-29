@@ -62,6 +62,7 @@ const SaleOfferPage: React.FC = () => {
     const [offer, setOffer] = useState<SaleOffer | null>(null);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
+    const [wrongAccount, setWrongAccount] = useState(false);
     const [loadError, setLoadError] = useState('');
     const [confirmDecision, setConfirmDecision] = useState<Decision | null>(null);
     const [deciding, setDeciding] = useState(false);
@@ -70,14 +71,18 @@ const SaleOfferPage: React.FC = () => {
     const loadOffer = useCallback(async () => {
         setLoading(true);
         setNotFound(false);
+        setWrongAccount(false);
         setLoadError('');
         try {
             const response = await getBuyerPortalData('getSaleOffer', { offerId });
             setOffer(response.offer as SaleOffer);
         } catch (error: any) {
             const reason = String(error?.message || '');
-            if (['offer_not_found', 'not_authorized', 'not_a_buyer'].includes(reason)) {
+            if (reason === 'offer_not_found') {
                 setNotFound(true);
+                setOffer(null);
+            } else if (['not_authorized', 'not_a_buyer'].includes(reason)) {
+                setWrongAccount(true);
                 setOffer(null);
             } else {
                 setLoadError('We could not load this offer. Please try again.');
@@ -103,8 +108,11 @@ const SaleOfferPage: React.FC = () => {
         } catch (error: any) {
             if (error?.message === 'offer_already_decided') {
                 await loadOffer();
-            } else if (['offer_not_found', 'not_authorized', 'not_a_buyer'].includes(String(error?.message || ''))) {
+            } else if (String(error?.message || '') === 'offer_not_found') {
                 setNotFound(true);
+                setOffer(null);
+            } else if (['not_authorized', 'not_a_buyer'].includes(String(error?.message || ''))) {
+                setWrongAccount(true);
                 setOffer(null);
             } else {
                 setDecisionError(error?.message || 'Your decision could not be saved. Please try again.');
@@ -120,6 +128,10 @@ const SaleOfferPage: React.FC = () => {
 
     if (notFound) {
         return <main className="min-h-screen flex items-center justify-center px-4 py-12"><div className="max-w-xl w-full"><GlassCard><div className="flex items-center gap-2.5 mb-3"><div className="min-w-0"><Typography variant="small" className="font-semibold text-gray-900 leading-tight">Sale offer</Typography></div></div><p className="text-gray-700">Offer not found.</p></GlassCard></div></main>;
+    }
+
+    if (wrongAccount) {
+        return <main className="min-h-screen flex items-center justify-center px-4 py-12"><div className="max-w-xl w-full"><GlassCard><div className="flex items-center gap-2.5 mb-3"><div className="min-w-0"><Typography variant="small" className="font-semibold text-gray-900 leading-tight">Sale offer</Typography></div></div><p className="text-gray-700">This offer belongs to a different account. Open the link from the email we sent to the buyer's address, and make sure you are not signed in with a staff account. If the link has expired, ask us to resend the offer.</p></GlassCard></div></main>;
     }
 
     if (loadError || !offer) {

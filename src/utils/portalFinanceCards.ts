@@ -68,7 +68,14 @@ export function saleOfferNextStep(offer: any, audits: any[]): { text: string; ki
         };
         return { text: `Buyer accepted ${relative(offer.decidedAt || offer.updatedAt || offer.createdAt)} · awaiting CFO/CEO approval`, kind: 'accepted' };
     }
-    return { text: `Waiting on buyer · offer link sent ${relative(offer.createdAt)}`, kind: 'pending' };
+    if (offer.lastOfferEmailOk === true) return { text: `Waiting on buyer · offer link sent ${relative(offer.lastOfferEmailAt)}`, kind: 'pending' };
+    if (offer.lastOfferEmailOk === false) {
+        const code = String(offer.lastOfferEmailError || '');
+        const reason = code === 'email_bounced' ? 'address bounced' :
+            ['no_api_key', 'secure_link_failed'].includes(code) || code.startsWith('resend_') ? 'sending failed' : 'sending failed';
+        return { text: `Waiting on buyer · offer email failed (${reason}) — resend the offer`, kind: 'pending' };
+    }
+    return { text: 'Waiting on buyer · email delivery not recorded — resend if the buyer has no link', kind: 'pending' };
 }
 export function auditLabel(kind: unknown): string {
     const labels: Record<string, string> = {

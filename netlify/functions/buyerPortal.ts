@@ -12,6 +12,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
 import { buyerDocuments } from './_lib/traceDocuments';
 import { authenticate } from './_lib/auth';
+import { buyerAccountIsDisabled, buyerOfferEmailMatches, buyerOfferRoleIsRefused, saleOfferResendError } from './_lib/saleOfferAccess';
 
 if (!getApps().length) {
     initializeApp({
@@ -53,7 +54,9 @@ interface BuyerRecord {
 
 async function getBuyerRecord(fid: string, uid: string): Promise<BuyerRecord | null> {
     const actor = await db.collection('users').doc(uid).get();
-    if (!actor.exists || actor.data()?.isActive === false) return null;
+    // Buyers authenticate through the buyers collection and do not have staff
+    // users/{uid} records. An existing, explicitly disabled account stays blocked.
+    if (buyerAccountIsDisabled(actor.exists, actor.data()?.isActive)) return null;
     let snapshot = await db.collection('farms').doc(fid).collection('buyers').where('uid', '==', uid).where('isActive', '==', true).limit(1).get();
 
     if (!snapshot.empty) {
@@ -1214,6 +1217,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             'admin_rejectAssignment',
             'admin_withdrawAssignment',
             'admin_createSaleOffer',
+            'admin_resendSaleOffer',
             'admin_getAcceptedOfferForBatch',
             'admin_listSaleOffers',
             'finance_listSales',
@@ -1618,6 +1622,10 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     createdByName: creator?.name || 'Admin',
                     createdByEmail,
                     createdAt,
+                    lastOfferEmailAt: null,
+                    lastOfferEmailOk: null,
+                    lastOfferEmailError: null,
+                    offerEmailSendCount: 0,
                     decidedAt: null,
                     decidedBy: null,
                 };
@@ -1634,7 +1642,49 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     totalFcfa,
                     paymentTerms,
                 });
+                await db.collection('farms').doc(fid).collection('sale_offers').doc(offerId).update({
+                    lastOfferEmailAt: new Date().toISOString(),
+                    lastOfferEmailOk: emailResult.ok,
+                    lastOfferEmailError: emailResult.error || null,
+                    offerEmailSendCount: 1,
+                });
                 return { statusCode: 200, headers, body: JSON.stringify({ success: true, offerId, emailSent: emailResult.ok }) };
+            }
+
+            if (action === 'admin_resendSaleOffer') {
+                if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
+                const body = JSON.parse(event.body || '{}');
+                const offerId = typeof body.offerId === 'string' ? body.offerId.trim() : '';
+                if (!offerId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'offerId_required' }) };
+                const offerRef = db.collection('farms').doc(fid).collection('sale_offers').doc(offerId);
+                const offerDoc = await offerRef.get();
+                const offer = offerDoc.data() || {};
+                const resendError = saleOfferResendError(offerDoc.exists ? offer : null, capacity, viewerUid);
+                if (resendError) return {
+                    statusCode: resendError === 'offer_not_found' ? 404 : resendError === 'offer_already_decided' ? 409 : resendError === 'resend_too_soon' ? 429 : 403,
+                    headers, body: JSON.stringify({ error: resendError }),
+                };
+                const batchIds = Array.isArray(offer.batchIds) ? offer.batchIds : [];
+                const batches = await getSaleOfferBatchDetails(fid, batchIds, true);
+                const buyerDoc = await db.collection('farms').doc(fid).collection('buyers').doc(String(offer.buyerId || '')).get();
+                const emailResult = await sendSaleOfferEmail({
+                    to: String(offer.buyerEmail || ''),
+                    emailBounced: buyerDoc.data()?.emailBounced === true,
+                    buyerName: String(offer.buyerName || buyerDoc.data()?.companyName || 'Buyer'),
+                    offerId,
+                    batches,
+                    pricePerKgFcfa: Number(offer.pricePerKgFcfa || 0),
+                    totalWeightKg: Number(offer.totalWeightKg || batches.reduce((sum, batch) => sum + batch.saleWeightKg, 0)),
+                    totalFcfa: Number(offer.totalFcfa || 0),
+                    paymentTerms: String(offer.paymentTerms || ''),
+                });
+                await offerRef.update({
+                    lastOfferEmailAt: new Date().toISOString(),
+                    lastOfferEmailOk: emailResult.ok,
+                    lastOfferEmailError: emailResult.error || null,
+                    offerEmailSendCount: Number(offer.offerEmailSendCount || 0) + 1,
+                });
+                return { statusCode: 200, headers, body: JSON.stringify({ success: true, offerId, emailSent: emailResult.ok, ...(emailResult.error ? { error: emailResult.error } : {}) }) };
             }
 
             if (action === 'finance_listSales') {
@@ -2480,7 +2530,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
         if (['getSaleOffer', 'acceptSaleOffer', 'rejectSaleOffer'].includes(action || '')) {
             const roleDoc = await db.collection('users').doc(viewerUid).get();
             const viewerRole = roleDoc.exists ? roleDoc.data()?.role : null;
-            if (['OWNER', 'CEO', 'COMPLIANCE_OFFICER', 'MANAGER', 'FIELD_OFFICER', 'WORKER'].includes(viewerRole)) {
+            if (buyerOfferRoleIsRefused(viewerRole)) {
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_a_buyer' }) };
             }
             if (event.httpMethod !== 'GET') return { statusCode: 405, headers, body: JSON.stringify({ error: 'method_not_allowed' }) };
@@ -2491,7 +2541,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
             const offerDoc = await offerRef.get();
             if (!offerDoc.exists) return { statusCode: 404, headers, body: JSON.stringify({ error: 'offer_not_found' }) };
             const offer = offerDoc.data() || {};
-            if (String(offer.buyerEmail || '').toLowerCase() !== String(buyer.email || '').toLowerCase()) {
+            if (!buyerOfferEmailMatches(offer.buyerEmail, buyer.email)) {
                 return { statusCode: 403, headers, body: JSON.stringify({ error: 'not_authorized' }) };
             }
 
