@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canReadTraceSaleState, traceSaleStatePayload } from './traceShipmentState.ts';
+import { canReadTraceSaleState, canonicalTraceVerificationCode, traceSaleStatePayload } from './traceShipmentState.ts';
 
 test('trace sale status returns approved sale facts and only allowed amounts', () => {
     const payload = traceSaleStatePayload({
@@ -34,4 +34,22 @@ test('commercial director can read only their own sale state; chief can read any
     assert.equal(canReadTraceSaleState('COMMERCIAL_DIRECTOR', 'manager-b', offer), false);
     assert.equal(canReadTraceSaleState('CFO', 'manager-b', offer), true);
     assert.equal(canReadTraceSaleState('CEO', 'manager-b', offer), true);
+});
+
+test('canonical trace code prefers a code-bearing record, then earliest minted record', () => {
+    const docs = [
+        { id: '20', data: { createdAt: 20, verificationCode: 'LATER' } },
+        { id: '10', data: { createdAt: 10, verificationCode: 'EARLIER' } },
+        { id: '1', data: { createdAt: 1, verificationCode: '', duplicateOfTraceId: null } },
+    ];
+    assert.equal(canonicalTraceVerificationCode(docs), 'EARLIER');
+});
+
+test('canonical trace code ignores marked duplicate documents', () => {
+    const docs = [
+        { id: '10', data: { createdAt: 1, verificationCode: 'CANONICAL' } },
+        { id: '20', data: { createdAt: 2, verificationCode: 'DUPLICATE', duplicateOfTraceId: 10 } },
+    ];
+    assert.equal(canonicalTraceVerificationCode(docs), 'CANONICAL');
+    assert.equal(canonicalTraceVerificationCode([{ id: '1', data: { verificationCode: null } }]), '');
 });

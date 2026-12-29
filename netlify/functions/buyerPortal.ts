@@ -2,7 +2,7 @@ import { confirmBuyerReceipt, preferredTrace } from './_lib/buyerReceipt';
 import { dispatchMoveForBatch, eventTimestamp, isDispatched, isReceivedAfterDispatch, isSimulation, readFinanceData, saleProjection } from './_lib/financeProjection';
 import { legacyInvoice, invoiceSequence, formatInvoice } from './_lib/saleInvoice';
 import { approvedReferences } from './_lib/dispatchEligibility';
-import { canReadTraceSaleState, traceSaleStatePayload } from './_lib/traceShipmentState';
+import { canReadTraceSaleState, canonicalTraceVerificationCode, traceSaleStatePayload } from './_lib/traceShipmentState';
 import { financeCapacity, saleApprovalGate, upfrontPercent, paymentSummary, validBalanceDueDays, balanceDueDays, normalizeBusinessRoles } from './_lib/finance';
 import { checkedOfferTotal, renderSaleOfferEmail } from './_lib/saleOfferEmailContent';
 import { canReadProcessingQueue, processingQueueStatus } from './_lib/processingQueueStatus';
@@ -333,6 +333,7 @@ async function getSaleOfferBatchDetails(fid: string, batchIds: string[], include
         });
         return {
             batchId: data.batchNumber || batchId,
+            qualityBatchId: Number(numericBatchId),
             qualityGrade: data.qualityGrade ?? null,
             korGPerKg: data.korGPerKg ?? null,
             moistureContent: data.moistureContent ?? null,
@@ -1802,12 +1803,20 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             saleOffered: false, invoiceNumber: '', expectedUpfront: 0,
                             receivedUpfront: 0, dispatchedAt: 0, receivedAt: 0, deliveredAt: 0 } }) };
                 }
-                const [buyerDoc, finance, batches, traces] = await Promise.all([
+                const [buyerDoc, finance, batches] = await Promise.all([
                     offer.buyerId ? farm.collection('buyers').doc(String(offer.buyerId)).get() : Promise.resolve(null),
                     readFinanceData(db, fid),
                     getSaleOfferBatchDetails(fid, Array.isArray(offer.batchIds) ? offer.batchIds : [], true),
-                    farm.collection('batch_traceability').where('batchNumber', '==', batchNumber).get(),
                 ]);
+                const traceCollection = farm.collection('batch_traceability');
+                const traceSnapshots = await Promise.all([
+                    traceCollection.where('batchNumber', '==', batchNumber).get(),
+                    ...batches.map((batch: any) => traceCollection
+                        .where('qualityBatchId', '==', Number(batch.qualityBatchId)).get()),
+                ]);
+                const traceDocsById = new Map<string, any>();
+                traceSnapshots.forEach(snapshot => snapshot.docs.forEach(doc => traceDocsById.set(doc.id, doc)));
+                const traceDocs = Array.from(traceDocsById.values());
                 const buyerData = buyerDoc?.data() || {};
                 const approvedBatchIds = approvedReferences(offer, buyerData);
                 const approved = (offer.batchIds || []).length > 0
@@ -1822,7 +1831,7 @@ export const handler: Handler = async (event: HandlerEvent) => {
                     .map((entry: any) => eventTimestamp(entry.ts)).filter((stamp: number) => stamp > 0);
                 const dispatchMove = dispatchMoveForBatch(batchNumber, finance.moves, finance.quality);
                 const dispatchedAt = eventTimestamp(dispatchMove?.movedAt);
-                const receiptStamps = traces.docs.map(doc => eventTimestamp(doc.data()?.receivedAt))
+                const receiptStamps = traceDocs.map(doc => eventTimestamp(doc.data()?.receivedAt))
                     .filter((stamp: number) => isReceivedAfterDispatch(stamp, dispatchedAt));
                 const receivedAt = receiptStamps.length ? Math.min(...receiptStamps) : 0;
                 const deliveredAt = receivedAt || (sale.state === 'DELIVERED'
@@ -1855,7 +1864,8 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             contactPerson: offer.contactPerson || buyer.contactPerson || '',
                         },
                         buyer,
-                        saleState: traceSaleStatePayload({ ...sale, invoiceNumber: sale.invoiceNumber || invoiceNumber || '' }, {
+                        saleState: {
+                            ...traceSaleStatePayload({ ...sale, invoiceNumber: sale.invoiceNumber || invoiceNumber || '' }, {
                             approved,
                             approvedAt: approvalStamps.length ? Math.max(...approvalStamps) : 0,
                             dispatchedAt,
@@ -1863,7 +1873,9 @@ export const handler: Handler = async (event: HandlerEvent) => {
                             deliveredAt,
                             pendingAssignment,
                             saleOffered: false,
-                        }),
+                            }),
+                            verificationCode: canonicalTraceVerificationCode(traceDocs),
+                        },
                     }),
                 };
             }

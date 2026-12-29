@@ -26,3 +26,23 @@ export function traceSaleStatePayload(sale: any, input: {
         saleOffered: input.saleOffered,
     };
 }
+
+export function canonicalTraceVerificationCode(docs: any[]): string {
+    const active = (Array.isArray(docs) ? docs : [])
+        .map((doc: any) => ({
+            id: String(doc?.id || ''),
+            data: typeof doc?.data === 'function' ? (doc.data() || {}) : (doc?.data || doc || {}),
+        }))
+        .filter((doc: any) => doc.data?.duplicateOfTraceId == null);
+    active.sort((a: any, b: any) => {
+        const aCode = typeof a.data?.verificationCode === 'string' && a.data.verificationCode.trim() !== '';
+        const bCode = typeof b.data?.verificationCode === 'string' && b.data.verificationCode.trim() !== '';
+        if (aCode !== bCode) return aCode ? -1 : 1;
+        const aCreated = Number(a.data?.createdAt) || Number.MAX_SAFE_INTEGER;
+        const bCreated = Number(b.data?.createdAt) || Number.MAX_SAFE_INTEGER;
+        return aCreated - bCreated || a.id.localeCompare(b.id);
+    });
+    const code = active.find((doc: any) => typeof doc.data?.verificationCode === 'string'
+        && doc.data.verificationCode.trim() !== '')?.data?.verificationCode;
+    return typeof code === 'string' ? code.trim() : '';
+}
